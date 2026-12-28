@@ -151,14 +151,20 @@ its band to the neutral values; `enabled` does nothing.
 
 ### 3.6 The visualizer
 
-- `Visualizer.getFft()` needs the microphone permission. Without it the graph has no spectrum and offers, quietly, to turn it on.
+- `Visualizer` needs the microphone permission. Without it the graph has no spectrum and offers, quietly, to turn it on. The app says why before Android asks.
 - **Only in the foreground:** it is created when Tune becomes visible (`ON_RESUME`) and released at once when it does not (`ON_PAUSE`), for the battery and because
   Android shows the microphone indicator meanwhile.
-- It is drawn on a Compose `Canvas` behind the EQ and Band Dynamics graphs, with each active range's threshold as a line across it.
-- The horizontal axis is logarithmic, 20 Hz to 20 kHz, and the vertical one in dBFS. The curve is smoothed over time and interpolated over the coarse bins at the low end, and
-  peaks are held and fall slowly.
-- **Where it taps depends on its session.** On the session of the player it sees the sound before `DynamicsProcessing`, at full scale at every volume. On session 0 it sees
-  what is played: after the effect, and lowered by the volume. Milestone 4 chooses, and Diagnostics says which it is.
+- **The spectrum is our own FFT of `getWaveForm()`, and not `getFft()`.** AOSP's halves its values until they fit 8 bits, so a tone at full scale and one 12 dB below it look the same
+  (`docs/dsp-reference.md`). Those are the levels that thresholds are set at.
+- It is drawn on a Compose `Canvas` behind the EQ curve, with each active range's threshold as a line across it.
+- The horizontal axis is logarithmic, 20 Hz to 20 kHz, and the vertical one in dBFS, by RMS as the thresholds are. The curve is smoothed over time and interpolated over the coarse
+  bins at the low end, and peaks are held and fall slowly.
+- **Where it taps depends on its session.** On the session of a player it sees the sound before `DynamicsProcessing`, at full scale at every volume. On session 0 it sees
+  what is played: after the effect, and lowered by the volume.
+- **It shows a player's own session where one has sound, and session 0 otherwise.** Only the first can be compared with the thresholds. As nothing says which session plays, it listens to
+  the latest three and to session 0 at once, and shows the first with sound. In Legacy Mode it is session 0, before the effect that is on it.
+- What comes before the effect is drawn with the headroom and the AutoEq curve added, as that is what the thresholds are compared with. Each range also has a bar with the level of all
+  its sound, pre-gain included. A line below the graph says in words which sound it is.
 - `SCALING_MODE_AS_PLAYED` is the default, as it shows the real level. On session 0 that can be compared with the thresholds only at full volume or with absolute volume, and quiet
   sound is lost in its 8 bits. A setting switches to `SCALING_MODE_NORMALIZED`.
 
@@ -224,6 +230,9 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 - **The profile switcher is at the bottom,** in reach of the thumb: a pill with the active profile and the detected output, above the bottom bar or near the foot of the rail. It is never in the
   top bar. It opens a sheet to switch profiles, turn automatic switching on or off, and bind an unknown connection.
+- **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
+  high enough it stays while the cards scroll.
+- With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.
 - Orientation and aspect ratio are never locked, as Android 17 ignores that on large screens.
 
 ### 5.2 Outside the app

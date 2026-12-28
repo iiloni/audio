@@ -10,16 +10,19 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
-import org.iloni.audio.data.ProfileId
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.ui.AudioApp
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
 import org.iloni.audio.ui.profiles.profileIdOf
 import org.iloni.audio.ui.profiles.toSwitcherState
 import org.iloni.audio.ui.theme.AudioAppTheme
+import org.iloni.audio.ui.tune.TuneDestination
 
 class MainActivity : ComponentActivity() {
+    private var creating: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -32,7 +35,18 @@ class MainActivity : ComponentActivity() {
             settings?.let { settings ->
                 library?.let { library ->
                     AudioAppTheme(settings.appearance) {
-                        AudioApp(container.appInfo, library.toSwitcherState(stringResource(R.string.bypass)), actions)
+                        AudioApp(
+                            appInfo = container.appInfo,
+                            switcher = library.toSwitcherState(stringResource(R.string.bypass)),
+                            switcherActions = actions,
+                        ) { onOpenSwitcher ->
+                            TuneDestination(
+                                sources = container.tuneSources,
+                                isDev = container.appInfo.isDev,
+                                onChooseProfile = onOpenSwitcher,
+                                onCreateProfile = { createProfile(container.profiles) },
+                            )
+                        }
                     }
                 }
             }
@@ -48,22 +62,29 @@ class MainActivity : ComponentActivity() {
         (application as AudioApplication).container.processing.startIfOn()
     }
 
+    /** A second tap before the first has shown an effect would make another one. */
+    private fun createProfile(profiles: ProfileRepository) {
+        if (creating?.isActive == true) return
+        creating =
+            lifecycleScope.launch {
+                orSayWhy { profiles.select(profiles.create(getString(R.string.first_profile))) }
+            }
+    }
+
     /** The output is not known yet, so the sheet offers nothing that would call the others. */
     private fun switcherActions(profiles: ProfileRepository) =
         ProfileSwitcherActions(
-            onSelectProfile = { id -> lifecycleScope.launch { select(profiles, profileIdOf(id)) } },
+            onSelectProfile = { id -> lifecycleScope.launch { orSayWhy { profiles.select(profileIdOf(id)) } } },
             onAutoSwitchChange = {},
             onBindOutput = { _, _ -> },
             onCreateProfile = {},
         )
 
-    private suspend fun select(
-        profiles: ProfileRepository,
-        id: ProfileId,
-    ) = try {
-        profiles.select(id)
-    } catch (_: SQLiteException) {
-        // As with full storage. The sheet goes on showing the profile that is still active.
-        Toast.makeText(this, R.string.select_failed, Toast.LENGTH_LONG).show()
-    }
+    private suspend fun orSayWhy(change: suspend () -> Unit) =
+        try {
+            change()
+        } catch (_: SQLiteException) {
+            // As with full storage. The sheet goes on showing the profile that is still active.
+            Toast.makeText(this, R.string.select_failed, Toast.LENGTH_LONG).show()
+        }
 }

@@ -49,9 +49,11 @@ interface ActiveProfile {
 class SelectedProfile(
     private val profiles: ProfileRepository,
     private val settings: SettingsRepository,
+    /** What is applied: [profiles]' own, or one that also has changes that are not stored yet. */
+    library: Flow<ProfileLibrary> = profiles.library,
 ) : ActiveProfile {
     override val current: Flow<ActiveProcessing> =
-        combine(profiles.library, settings.settings) { library, settings -> library to settings.lastProfile }
+        combine(library, settings.settings) { library, settings -> library to settings.lastProfile }
             .transform { (library, last) ->
                 emit(library.toActive(last))
                 // Bypass can be selected in the app too, and Resume should then know what was active before.

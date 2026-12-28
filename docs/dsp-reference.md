@@ -19,6 +19,7 @@ all of it, and what the two target devices really do goes in `docs/hardware-prob
 | Java API | `frameworks/base`, `media/java/android/media/audiofx/DynamicsProcessing.java` | the same |
 | Effect chains | `frameworks/av`, `services/audioflinger/Effects.cpp` | `android-17.0.0_r2`, and `android-16.0.0_r4` where named |
 | Visualizer | `frameworks/av`, `media/libeffects/visualizer/EffectVisualizer.cpp`, and `VisualizerContext.cpp` of the AIDL one | both |
+| Visualizer's FFT | `frameworks/base`, `media/jni/audioeffect/Visualizer.cpp` (`doFft`), and `system/media`, `audio_utils/fixedfft.cpp` | the same tags, and equal in both |
 
 The tag `android-17.0.0_r2` is commit `358ba8a2ab5c` of `frameworks/av`, and `android-16.0.0_r4` is `22fd1c5d895e`.
 
@@ -176,6 +177,9 @@ quieter by the volume, and is zero at volume 0.
 - One on **session 0** sees the mix of the output, after all effects on sessions and after the volume. With an effect on session 0 itself, it is before that one.
 - `getMeasurementPeakRms` averages the last 25 buffers, about half a second at 960 frames. It is computed in floating point and reads far below -96 dB; exactly -96.00 stands for silence.
 - `getFft` and `getWaveForm` have 8 bits. On session 0 they lose quiet sound at a low volume, unless the scaling is `NORMALIZED`, which hides the level.
+- **`getFft` is no measure of the level** (read, and simulated with its arithmetic). It is the waveform of `getWaveForm` after an FFT in 16-bit integers, whose values are then halved, each on its
+  own, until they fit 8 bits. Tones at 0, -3, -6, -9 and -12 dBFS all read between about 90 and 180, those at 0 and -12 both about 128, and one at -50 dBFS reads 0. An FFT of `getWaveForm` in
+  floating point keeps the differences, so the app has its own (`CaptureAnalyzer`).
 
 ## What this changed in the spec
 
@@ -187,6 +191,7 @@ quieter by the volume, and is zero at volume 0.
 | 3.4: live changes of everything but the number of bands | Right, and a new output rate needs a new effect as well. |
 | 1: thresholds mean the same at every volume thanks to absolute volume | They do on any output, since the effect applies the volume last. |
 | 3.6: where the Visualizer taps | Before the effect on its session, after it on session 0. |
+| 3.6: `getFft` for the spectrum | It loses the level of loud sound. The app works the spectrum out from `getWaveForm`. |
 | 3.3: 32 pre-EQ bands under some AIDL HALs | Not in AOSP, which takes 128. |
 
 The spec and `docs/rules/dsp.md` have been corrected accordingly. What the devices have confirmed so far is in [hardware-probes.md](hardware-probes.md); the new output rate is not among

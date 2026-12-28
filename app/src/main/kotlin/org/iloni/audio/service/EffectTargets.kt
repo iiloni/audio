@@ -3,6 +3,7 @@ package org.iloni.audio.service
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import org.iloni.audio.data.AudioSession
+import org.iloni.audio.visualizer.SpectrumTargets
 
 /**
  * Which sessions should have an effect now: players' own, or the global mix. Never both, as a player's sound would then
@@ -26,6 +27,13 @@ sealed interface EffectTargets {
         val NONE: EffectTargets = Players(emptyList())
     }
 }
+
+/** What a spectrum can be taken of. The latest sessions are the likeliest to play. */
+fun EffectTargets.toSpectrumTargets(): SpectrumTargets =
+    when (this) {
+        is EffectTargets.Players -> SpectrumTargets(players = sessions.map { it.id }.reversed())
+        EffectTargets.GlobalMix -> SpectrumTargets(isEffectOnMix = true)
+    }
 
 /** Has no value until [legacyMode] has one, so that a start in Legacy Mode does not touch players' sessions first. */
 fun effectTargets(

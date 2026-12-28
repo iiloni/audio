@@ -27,6 +27,8 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - `AppContainer` creates what lives as long as the process, by hand (ADR 0001). A class takes what it needs in its constructor.
   Only Android's entry points (the application, activities, services, receivers, tiles) reach the container.
 - Create members lazily: the system can start the process for a broadcast alone.
+- **Change a profile's settings from the screen through `ProfileEditor`,** which is heard at once and stores the last step only. What applies them follows `ProfileEditor.library`, and not the
+  repository's, which has a change only once it is stored.
 
 ## The user's data
 
@@ -58,4 +60,5 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 ## Tests
 
 - Test a screen through its composable and plain state. `./scripts/dev.sh test` runs the dev flavor's.
+- In Robolectric, a dialog's window with a text field in it never becomes idle. Make its content a composable of its own, and test that.
 - Robolectric has no audio effects. Keep what needs them behind an interface, and test the math without Android.
