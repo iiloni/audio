@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -21,6 +22,7 @@ import kotlin.time.Duration.Companion.seconds
 data class AppSettings(
     /** One effect on the global mix, for players that announce no session (docs/spec.md, 3.5). */
     val legacyMode: Boolean = false,
+    val appearance: Appearance = Appearance(),
 )
 
 interface SettingsRepository {
@@ -29,6 +31,12 @@ interface SettingsRepository {
 
     /** Throws an [IOException] when the setting could not be stored, and then nothing has changed. */
     suspend fun setLegacyMode(on: Boolean)
+
+    /** Throws like [setLegacyMode]. */
+    suspend fun setThemeMode(mode: ThemeMode)
+
+    /** Throws like [setLegacyMode]. */
+    suspend fun setUseDynamicColor(on: Boolean)
 }
 
 class DataStoreSettingsRepository(
@@ -49,15 +57,37 @@ class DataStoreSettingsRepository(
                         true
                     },
             )
-        }.map { AppSettings(legacyMode = it[LEGACY_MODE] ?: false) }
+        }.map(::toSettings)
             .distinctUntilChanged()
 
     override suspend fun setLegacyMode(on: Boolean) {
         store.edit { it[LEGACY_MODE] = on }
     }
 
+    override suspend fun setThemeMode(mode: ThemeMode) {
+        store.edit { it[THEME_MODE] = mode.name }
+    }
+
+    override suspend fun setUseDynamicColor(on: Boolean) {
+        store.edit { it[DYNAMIC_COLOR] = on }
+    }
+
+    private fun toSettings(stored: Preferences): AppSettings {
+        val defaults = Appearance()
+        return AppSettings(
+            legacyMode = stored[LEGACY_MODE] ?: false,
+            appearance =
+                Appearance(
+                    themeMode = ThemeMode.entries.find { it.name == stored[THEME_MODE] } ?: defaults.themeMode,
+                    useDynamicColor = stored[DYNAMIC_COLOR] ?: defaults.useDynamicColor,
+                ),
+        )
+    }
+
     private companion object {
         val LEGACY_MODE = booleanPreferencesKey("legacy_mode")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         const val QUICK_RETRIES = 3L
         val QUICK_RETRY_AFTER = 200.milliseconds
         val RETRY_AFTER = 5.seconds

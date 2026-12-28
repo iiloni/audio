@@ -3,6 +3,7 @@ package org.iloni.audio
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Context
+import android.media.AudioManager
 import android.provider.Settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -22,6 +23,8 @@ import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
 import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.diagnostics.AppInfo
+import org.iloni.audio.dsp.DynamicsProcessingEffects
+import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.service.AnnouncedSessions
 import org.iloni.audio.service.DumpPermission
 import org.iloni.audio.service.DumpReader
@@ -69,6 +72,10 @@ class AppContainer(
             }
         effectTargets(players, settings.settings.map { it.legacyMode })
             .stateIn(scope, SharingStarted.Eagerly, EffectTargets.NONE)
+    }
+
+    val effectController: EffectController by lazy {
+        EffectController(DynamicsProcessingEffects(appContext.getSystemService(AudioManager::class.java)))
     }
 
     private fun missingAccess(): Set<EnhancedAccess> =

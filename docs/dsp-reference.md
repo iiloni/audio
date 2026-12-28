@@ -17,7 +17,7 @@ all of it, and what the two target devices really do goes in `docs/hardware-prob
 | AIDL effect | Android 17: `hardware/interfaces`, `audio/aidl/default/dynamicProcessing/`. Android 16: `frameworks/av`, `media/libeffects/dynamicsproc/aidl/` | the same |
 | AIDL conversion | `frameworks/av`, `media/libaudiohal/impl/effectsAidlConversion/AidlConversionDynamicsProcessing.cpp` | the same |
 | Java API | `frameworks/base`, `media/java/android/media/audiofx/DynamicsProcessing.java` | the same |
-| Effect chains | `frameworks/av`, `services/audioflinger/Effects.cpp` | `android-17.0.0_r2` |
+| Effect chains | `frameworks/av`, `services/audioflinger/Effects.cpp` | `android-17.0.0_r2`, and `android-16.0.0_r4` where named |
 | Visualizer | `frameworks/av`, `media/libeffects/visualizer/EffectVisualizer.cpp`, and `VisualizerContext.cpp` of the AIDL one | both |
 
 The tag `android-17.0.0_r2` is commit `358ba8a2ab5c` of `frameworks/av`, and `android-16.0.0_r4` is `22fd1c5d895e`.
@@ -61,6 +61,42 @@ rate it was created with, also for bands that are changed later.
 
 Inferred: an edge at 4000 Hz set up at 48 kHz lies at 3682 Hz once the output runs at 44.1 kHz, and attack and release are off by the same 9 %. An app has to create the effect
 again whenever the rate of its output changes. The hardware test app's probe `rate` tests this.
+
+### What a wrong idea of the rate does
+
+An app sends cutoffs in Hz, and the effect turns them into bins with its own rate. So if the effect is new and only the app is wrong about the rate, an edge stays at its frequency and is
+rounded once more, by at most half a bin. The 8 % above need an old effect. Two things still go wrong:
+
+- **Computed for 44.1 kHz at a real 48 kHz,** two edges that are one bin apart can round to the same one, and the band between them does nothing. The other way round this cannot happen, since the
+  bins of 48 kHz are the wider ones.
+- **A last cutoff of 24 kHz at a real 44.1 kHz** is above half the rate, with the effects named above on Android 16.
+
+`FftBins` therefore uses the bins of 48 kHz and stays below 22.05 kHz as long as the rate is uncertain.
+
+### Where to read the rate
+
+| Source | What it is | Needs |
+| --- | --- | --- |
+| `AudioManager.PROPERTY_OUTPUT_SAMPLE_RATE` | The rate of the **primary** output, whatever is connected (`AudioSystem::getPrimaryOutputSamplingRate`) | Nothing |
+| `AudioTrack.getNativeOutputSampleRate(STREAM_MUSIC)` | The rate of an output on the devices that media goes to now (`AudioPolicyManager::getOutput`). With several outputs there, a player's own may be another one, as a comment in the code warns | Nothing |
+| `Visualizer.getSamplingRate()` on session 0 | The rate of the mix | The microphone permission |
+
+Read in `android-17.0.0_r2`: `AudioManager.java`, `android_media_AudioTrack.cpp`, `AudioPolicyManager.cpp`. The second one is not measured on a device yet, so the app takes it as a guess.
+
+**An effect that is created before its player has a track** waits in an "orphan" chain and is set up for 48 kHz (`AudioFlinger::createOrphanEffect_l`, `EffectCallback::sampleRate`, in `android-16.0.0_r4`).
+When the track comes, it moves to the real output and, like any other, keeps its bins (inferred). It has to be created again then.
+
+## One session, several effects
+
+Read in `Effects.cpp` and `AudioEffect.cpp`, `android-16.0.0_r4`.
+
+- Two `DynamicsProcessing` objects on one session share **one engine**. The one with the higher priority, and the newest among equals, controls it; the others get errors. So release an effect before creating
+  its successor.
+- `hasControl()` turns false when another app takes over, and also when the audio server has died. When that app lets go, control comes back **with that app's values**, and `hasControl()` is true
+  again. So remember that it was lost (`setControlStatusListener`) and create a new effect.
+- Session 0 needs `MODIFY_AUDIO_SETTINGS` (`AudioFlinger::createEffect`). A player's session needs no permission.
+- **A constructor that throws leaks.** The Java constructor attaches the effect first and sets it up after. If the setup is refused, there is no object to release, and the native effect stays until it is garbage
+  collected. On a player's session it then keeps the engine in place. So nothing is tried out on a player's session: `findEffectLimits` uses new sessions of its own.
 
 ## Input gain, pre-EQ and post-EQ
 
