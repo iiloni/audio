@@ -6,8 +6,10 @@ import org.iloni.audio.routing.MediaOutput
 /** What happens to the sound now, for the screens, the notification, the tile and Diagnostics. */
 data class ProcessingState(
     val status: ProcessingStatus = ProcessingStatus.Off,
-    /** The active profile, or null if there is none or the service is not running. */
+    /** The active profile, or null for Bypass or without the service. */
     val profileName: String? = null,
+    /** Whether Resume has a profile to go back to. */
+    val canResume: Boolean = false,
     /** Null while it is unknown, which it always is without the service. */
     val output: MediaOutput? = null,
     /** The sessions the service follows, with what became of the effect on each. */

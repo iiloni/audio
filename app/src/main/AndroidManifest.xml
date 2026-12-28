@@ -17,6 +17,9 @@
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
 
+    <!-- For the paired devices, which profiles are bound to. The app works without it, and asks where it is of use. -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+
     <!-- Not backed up: device bindings hold Bluetooth addresses. Profiles move between devices as JSON (docs/spec.md). -->
     <application
         android:name=".AudioApplication"

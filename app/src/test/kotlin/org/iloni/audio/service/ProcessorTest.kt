@@ -25,10 +25,10 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProcessorTest {
     private class FakeProfile : ActiveProfile {
-        override val current = MutableStateFlow(ActiveProcessing("Headphones", ProcessingSettings()))
+        override val current = MutableStateFlow(HEADPHONES)
 
         override suspend fun setBypassed(isBypassed: Boolean) {
-            current.value = current.value.copy(isBypassed = isBypassed)
+            current.value = if (isBypassed) ActiveProcessing(null, null) else HEADPHONES
         }
     }
 
@@ -225,4 +225,8 @@ class ProcessorTest {
             val gains = effect.writes.filterIsInstance<EffectParameter.InputGain>().distinct()
             assertEquals(1, gains.size)
         }
+
+    private companion object {
+        val HEADPHONES = ActiveProcessing("Headphones", ProcessingSettings())
+    }
 }

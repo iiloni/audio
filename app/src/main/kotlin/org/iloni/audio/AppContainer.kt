@@ -26,12 +26,18 @@ import org.iloni.audio.autoeq.AutoEqCatalog
 import org.iloni.audio.autoeq.AutoEqDatabase
 import org.iloni.audio.autoeq.GraphicEqImporter
 import org.iloni.audio.autoeq.RoomAutoEqCatalog
+import org.iloni.audio.data.BackupFiles
 import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
+import org.iloni.audio.data.ProfileRepository
+import org.iloni.audio.data.RoomProfileRepository
 import org.iloni.audio.data.SettingsRepository
+import org.iloni.audio.data.UserDatabase
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
+import org.iloni.audio.routing.AndroidPairedDevices
+import org.iloni.audio.routing.PairedDevices
 import org.iloni.audio.routing.playback
 import org.iloni.audio.service.ActiveProfile
 import org.iloni.audio.service.AndroidServiceHost
@@ -41,11 +47,11 @@ import org.iloni.audio.service.DumpReader
 import org.iloni.audio.service.EffectTargets
 import org.iloni.audio.service.EnhancedAccess
 import org.iloni.audio.service.EnhancedSessions
-import org.iloni.audio.service.NeutralProfile
 import org.iloni.audio.service.PlayerListenerService
 import org.iloni.audio.service.Processing
 import org.iloni.audio.service.ProcessingNotifications
 import org.iloni.audio.service.Processor
+import org.iloni.audio.service.SelectedProfile
 import org.iloni.audio.service.ShizukuApp
 import org.iloni.audio.service.allSessions
 import org.iloni.audio.service.effectTargets
@@ -71,11 +77,19 @@ class AppContainer(
 
     val settings: SettingsRepository by lazy { DataStoreSettingsRepository(preferences("settings")) }
 
+    val profiles: ProfileRepository by lazy {
+        RoomProfileRepository(settings) { UserDatabase.open(appContext, appContext.getString(R.string.first_profile)) }
+    }
+
+    val backupFiles: BackupFiles by lazy { BackupFiles(appContext.contentResolver) }
+
+    val pairedDevices: PairedDevices by lazy { AndroidPairedDevices(appContext) }
+
     val announcedSessions: AnnouncedSessions by lazy {
         AnnouncedSessions(DataStoreSessionRepository(preferences("sessions"), ::bootCount), scope)
     }
 
-    val activeProfile: ActiveProfile by lazy { NeutralProfile(settings) }
+    val activeProfile: ActiveProfile by lazy { SelectedProfile(profiles, settings) }
 
     val dumpPermission: DumpPermission by lazy {
         DumpPermission(appContext, ShizukuApp(appContext)) { enhancedSessions.refresh() }

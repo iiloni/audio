@@ -70,6 +70,7 @@ class Processing(
     /** The service sees the setting, stops and releases every effect. */
     fun turnOff(): Job = inOrder { switchOff() }
 
+    /** See [ActiveProfile.setBypassed]. */
     fun setBypassed(isBypassed: Boolean): Job = inOrder { profile.setBypassed(isBypassed) }
 
     /**
@@ -103,8 +104,6 @@ class Processing(
     }
 
     private suspend fun switchOn() {
-        // Whoever turns it on wants to hear it, whatever they had bypassed before they turned it off.
-        if (!settings.settings.first().isProcessingOn) profile.setBypassed(false)
         settings.setProcessingOn(true)
         // Even if it seems to run: it can be about to stop, and a start then keeps it.
         start(isAskedByUser = true)
@@ -156,6 +155,7 @@ private fun stateOf(
     return ProcessingState(
         status = if (input.active.isBypassed) ProcessingStatus.Bypassed else ProcessingStatus.Running,
         profileName = input.active.profileName,
+        canResume = input.active.canResume,
         output = input.playback.output,
         sessions =
             input.targets.sessionIds.map { id ->

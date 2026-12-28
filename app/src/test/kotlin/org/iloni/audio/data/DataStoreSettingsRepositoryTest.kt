@@ -42,7 +42,7 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
-    fun `the processing is off until it is turned on, and that and Bypass are stored`() =
+    fun `the processing is off until it is turned on, and that and the last profile are stored`() =
         runTest {
             val store =
                 PreferenceDataStoreFactory.create(
@@ -50,11 +50,31 @@ class DataStoreSettingsRepositoryTest {
                 ) { folder.root.resolve("c.preferences_pb") }
             val repository = DataStoreSettingsRepository(store)
 
-            assertEquals(AppSettings(isProcessingOn = false, isBypassed = false), repository.settings.first())
+            assertEquals(AppSettings(isProcessingOn = false, lastProfile = null), repository.settings.first())
             repository.setProcessingOn(true)
-            repository.setBypassed(true)
+            repository.setLastProfile(ProfileId(4))
             assertEquals(
-                AppSettings(isProcessingOn = true, isBypassed = true),
+                AppSettings(isProcessingOn = true, lastProfile = ProfileId(4)),
+                DataStoreSettingsRepository(store).settings.first(),
+            )
+        }
+
+    @Test
+    fun `all settings of a backup can be replaced at once, and the processing stays as it is`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("all.preferences_pb") }
+            val repository = DataStoreSettingsRepository(store)
+            repository.setProcessingOn(true)
+            repository.setLastProfile(ProfileId(4))
+            val settings = AppSettings(legacyMode = true, Appearance(ThemeMode.Light, useDynamicColor = false))
+
+            repository.replaceAll(settings)
+
+            assertEquals(
+                settings.copy(isProcessingOn = true, lastProfile = ProfileId(4)),
                 DataStoreSettingsRepository(store).settings.first(),
             )
         }

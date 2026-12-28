@@ -3,12 +3,13 @@ package org.iloni.audio.service
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
-import org.iloni.audio.data.AppSettings
 import org.iloni.audio.data.AudioSession
 import org.iloni.audio.dsp.ControllerState
+import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.SessionState
 import org.iloni.audio.routing.MediaOutput
 import org.iloni.audio.routing.Playback
@@ -42,20 +43,30 @@ class ProcessingTest {
         }
     }
 
+    private class FakeProfile : ActiveProfile {
+        override val current = emptyFlow<ActiveProcessing>()
+        var bypassed: Boolean? = null
+
+        override suspend fun setBypassed(isBypassed: Boolean) {
+            bypassed = isBypassed
+        }
+    }
+
     private val settings = FakeSettings()
+    private val profile = FakeProfile()
     private val input = MutableStateFlow<ProcessingInput?>(null)
     private val effects = MutableStateFlow(ControllerState())
     private val host = FakeHost()
 
     private fun TestScope.processing() =
-        Processing(settings, NeutralProfile(settings), input, effects, host, backgroundScope).also { runCurrent() }
+        Processing(settings, profile, input, effects, host, backgroundScope).also { runCurrent() }
 
     private val isOn get() = settings.settings.value.isProcessingOn
 
-    private fun input(isBypassed: Boolean = false) =
+    private fun input(active: ActiveProcessing = ActiveProcessing("Headphones", ProcessingSettings())) =
         ProcessingInput(
             EffectTargets.Players(listOf(AudioSession(7, "com.example.player"), AudioSession(9))),
-            ActiveProcessing("Headphones", NeutralProfile.NEUTRAL, isBypassed),
+            active,
             Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0, 0),
         )
 
@@ -181,17 +192,15 @@ class ProcessingTest {
         }
 
     @Test
-    fun `turning it on ends an old bypass, and starting it again does not`() =
+    fun `turning it on and off leaves the profile alone`() =
         runTest {
-            settings.settings.value = AppSettings(isBypassed = true)
             val processing = processing()
-
             processing.turnOn()
-            assertFalse(settings.settings.value.isBypassed)
+            processing.turnOff()
+            assertNull(profile.bypassed)
 
             processing.setBypassed(true)
-            processing.startIfOn()
-            assertTrue(settings.settings.value.isBypassed)
+            assertEquals(true, profile.bypassed)
         }
 
     @Test
@@ -219,6 +228,7 @@ class ProcessingTest {
                 ProcessingState(
                     ProcessingStatus.Running,
                     "Headphones",
+                    canResume = false,
                     MediaOutput(MediaOutput.Kind.SPEAKER),
                     listOf(
                         ProcessedSession(7, "com.example.player", SessionState.Processing()),
@@ -228,8 +238,9 @@ class ProcessingTest {
                 processing.state.value,
             )
 
-            input.value = input(isBypassed = true)
+            input.value = input(ActiveProcessing(null, null, canResume = true))
             runCurrent()
             assertEquals(ProcessingStatus.Bypassed, processing.state.value.status)
+            assertTrue(processing.state.value.canResume)
         }
 }

@@ -20,6 +20,9 @@ import kotlinx.coroutines.runBlocking
 import org.iloni.audio.AudioApplication
 import org.iloni.audio.MainActivity
 import org.iloni.audio.data.AudioSession
+import org.iloni.audio.data.ProfileId
+import org.iloni.audio.dsp.HeadroomSettings
+import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.SessionState
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -75,6 +78,13 @@ class ProcessingServiceTest {
                 .isProcessingOn
         }
 
+    private fun activeProfile() =
+        runBlocking {
+            container.profiles.library
+                .first()
+                .activeId
+        }
+
     private fun startedService() = shadowOf(app).nextStartedService?.component
 
     private fun startService(): ServiceController<ProcessingService> {
@@ -96,8 +106,8 @@ class ProcessingServiceTest {
         val shadow = shadowOf(startService().get())
         val notification = shadow.lastForegroundNotification
 
-        assertEquals("No profile", notification.title)
-        assertEquals("No output detected", notification.text)
+        await("It has the profile") { shown()?.title == "My profile" }
+        assertEquals("No output detected", shown()?.text)
         assertEquals("Bypass", notification.actions.single().title)
         assertEquals(
             ComponentName(app, MainActivity::class.java),
@@ -114,13 +124,37 @@ class ProcessingServiceTest {
         controller.get().onStartCommand(bypass.savedIntent, 0, 2)
         await("It offers Resume") { shown()?.actions?.single()?.title == "Resume" }
         assertEquals(ProcessingStatus.Bypassed, status)
-        assertEquals("Bypassed · No output detected", shown()?.text)
+        assertEquals("Bypass / Off", shown()?.title)
+        assertEquals("The app shows the same", ProfileId.BYPASS, activeProfile())
         assertFalse("Bypass keeps the service", shadowOf(controller.get()).isStoppedBySelf)
 
         controller.get().onStartCommand(shadowOf(shown()!!.actions.single().actionIntent).savedIntent, 0, 3)
         await("It offers Bypass") { shown()?.actions?.single()?.title == "Bypass" }
+        assertEquals("My profile", shown()?.title)
         assertEquals(ProcessingStatus.Running, status)
     }
+
+    @Test
+    fun `a profile that is selected and changed in the app is applied`() {
+        startService()
+        container.announcedSessions.announce(SessionAnnouncement.Opened(AudioSession(41)))
+        val profiles = container.profiles
+        val car = runBlocking { profiles.create("Car", quieterBy(7f)) }
+
+        runBlocking { profiles.select(car) }
+        await("It is applied") { shown()?.title == "Car" && inputGainDb() == -7f }
+
+        runBlocking { profiles.update(car, quieterBy(4f)) }
+        await("The change is applied") { inputGainDb() == -4f }
+    }
+
+    private fun quieterBy(db: Float) = ProcessingSettings(HeadroomSettings(isAutomatic = false, manualGainDb = -db))
+
+    private fun inputGainDb() =
+        container.effectController.state.value.plan
+            ?.spec
+            ?.inputGain
+            ?.leftDb
 
     @Test
     fun `a session gets an effect, and turning the processing off releases it and stops the service`() {

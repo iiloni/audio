@@ -5,6 +5,7 @@ import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -17,17 +18,17 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** What the user has set for the whole app, rather than in a profile. A new setting is a field with its default here. */
+/** What the user has set for the whole app, rather than in a profile. A new setting is a field with its default here, and in backups. */
 data class AppSettings(
-    /** False for the defaults that stand in for settings that cannot be read, which say nothing about what the user wants. */
-    val isRead: Boolean = true,
-    /** Whether the service should run. Off until the user turns it on. */
-    val isProcessingOn: Boolean = false,
-    /** Whether the running service leaves the sound alone. */
-    val isBypassed: Boolean = false,
     /** One effect on the global mix, for players that announce no session (docs/spec.md, 3.5). */
     val legacyMode: Boolean = false,
     val appearance: Appearance = Appearance(),
+    /** Whether the service should run. Off until the user turns it on. This is not in backups, like all below. */
+    val isProcessingOn: Boolean = false,
+    /** The last active profile that was not Bypass, which Resume goes back to. */
+    val lastProfile: ProfileId? = null,
+    /** False for the defaults that stand in for settings that cannot be read, which say nothing about what the user wants. */
+    val isRead: Boolean = true,
 )
 
 interface SettingsRepository {
@@ -38,7 +39,7 @@ interface SettingsRepository {
     suspend fun setProcessingOn(on: Boolean)
 
     /** Throws like [setProcessingOn]. */
-    suspend fun setBypassed(on: Boolean)
+    suspend fun setLastProfile(id: ProfileId)
 
     /** Throws like [setProcessingOn]. */
     suspend fun setLegacyMode(on: Boolean)
@@ -48,6 +49,9 @@ interface SettingsRepository {
 
     /** Throws like [setProcessingOn]. */
     suspend fun setUseDynamicColor(on: Boolean)
+
+    /** Takes the place of all settings that backups have, at once. Throws like [setProcessingOn]. */
+    suspend fun replaceAll(settings: AppSettings)
 }
 
 class DataStoreSettingsRepository(
@@ -75,8 +79,8 @@ class DataStoreSettingsRepository(
         store.edit { it[PROCESSING_ON] = on }
     }
 
-    override suspend fun setBypassed(on: Boolean) {
-        store.edit { it[BYPASSED] = on }
+    override suspend fun setLastProfile(id: ProfileId) {
+        store.edit { it[LAST_PROFILE] = id.value }
     }
 
     override suspend fun setLegacyMode(on: Boolean) {
@@ -91,23 +95,31 @@ class DataStoreSettingsRepository(
         store.edit { it[DYNAMIC_COLOR] = on }
     }
 
+    override suspend fun replaceAll(settings: AppSettings) {
+        store.edit {
+            it[LEGACY_MODE] = settings.legacyMode
+            it[THEME_MODE] = settings.appearance.themeMode.name
+            it[DYNAMIC_COLOR] = settings.appearance.useDynamicColor
+        }
+    }
+
     private fun toSettings(stored: Preferences): AppSettings {
         val defaults = Appearance()
         return AppSettings(
-            isProcessingOn = stored[PROCESSING_ON] ?: false,
-            isBypassed = stored[BYPASSED] ?: false,
             legacyMode = stored[LEGACY_MODE] ?: false,
             appearance =
                 Appearance(
                     themeMode = ThemeMode.entries.find { it.name == stored[THEME_MODE] } ?: defaults.themeMode,
                     useDynamicColor = stored[DYNAMIC_COLOR] ?: defaults.useDynamicColor,
                 ),
+            isProcessingOn = stored[PROCESSING_ON] ?: false,
+            lastProfile = stored[LAST_PROFILE]?.let(::ProfileId),
         )
     }
 
     private companion object {
         val PROCESSING_ON = booleanPreferencesKey("processing_on")
-        val BYPASSED = booleanPreferencesKey("bypassed")
+        val LAST_PROFILE = longPreferencesKey("last_profile")
         val LEGACY_MODE = booleanPreferencesKey("legacy_mode")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")

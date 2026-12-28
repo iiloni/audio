@@ -28,6 +28,15 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
   Only Android's entry points (the application, activities, services, receivers, tiles) reach the container.
 - Create members lazily: the system can start the process for a broadcast alone.
 
+## The user's data
+
+- `UserDatabase` is never dropped or recreated. A new version needs a migration, its exported schema in `app/schemas`, and its part in `UserDatabaseMigrationTest`.
+- A profile's settings are one JSON document with its version, in the format that backups have too (`SettingsJson.kt`). **The format of a version never changes once it has shipped.** What
+  changes it, such as a new module, a new app setting or a tighter limit in `dsp`, adds a `FormatUpgrade`, which gives old documents a value that leaves their sound as it was.
+  It needs no migration.
+- A backup is untrusted. Whatever is read from one is checked before anything is stored.
+- Bluetooth addresses are personal. Keep them in `BluetoothAddress`, which does not print them, and never log its `value` or a message of the JSON library, which quotes its input. Tests use invented ones.
+
 ## Screens
 
 - Strings live in resources. Design for touch first: targets of at least 48 dp, primary controls at the bottom, edge-to-edge with

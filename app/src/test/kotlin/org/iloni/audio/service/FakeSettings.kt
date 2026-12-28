@@ -2,6 +2,7 @@ package org.iloni.audio.service
 
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.iloni.audio.data.AppSettings
+import org.iloni.audio.data.ProfileId
 import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.data.ThemeMode
 import java.io.IOException
@@ -20,7 +21,7 @@ class FakeSettings(
 
     override suspend fun setProcessingOn(on: Boolean) = change { it.copy(isProcessingOn = on) }
 
-    override suspend fun setBypassed(on: Boolean) = change { it.copy(isBypassed = on) }
+    override suspend fun setLastProfile(id: ProfileId) = change { it.copy(lastProfile = id) }
 
     override suspend fun setLegacyMode(on: Boolean) = change { it.copy(legacyMode = on) }
 
@@ -29,4 +30,7 @@ class FakeSettings(
 
     override suspend fun setUseDynamicColor(on: Boolean) =
         change { it.copy(appearance = it.appearance.copy(useDynamicColor = on)) }
+
+    override suspend fun replaceAll(settings: AppSettings) =
+        change { it.copy(legacyMode = settings.legacyMode, appearance = settings.appearance) }
 }

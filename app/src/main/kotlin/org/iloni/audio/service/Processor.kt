@@ -65,7 +65,7 @@ class Processor(
                 withContext(worker) {
                     // Also when only a player has started or stopped: it tries again where an effect was refused or lost.
                     controller.setSessions(input.targets.sessionIds)
-                    controller.apply(input.active.settings.takeUnless { input.active.isBypassed })
+                    controller.apply(input.active.settings)
                     // While bypassed too, as the controller keeps the output's rate for when it goes on.
                     if (effectsAge.areOutdatedBy(input)) controller.outputChanged()
                 }

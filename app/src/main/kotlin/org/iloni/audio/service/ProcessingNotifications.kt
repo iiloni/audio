@@ -19,21 +19,21 @@ class ProcessingNotifications(
 
     fun running(state: ProcessingState): Notification {
         val isBypassed = state.status == ProcessingStatus.Bypassed
-        val output = state.output?.label(context) ?: context.getString(R.string.no_output)
-        val action =
-            if (isBypassed) {
-                action(R.string.resume, ProcessingService.ACTION_RESUME)
-            } else {
-                action(R.string.bypass, ProcessingService.ACTION_BYPASS)
-            }
-        return builder()
-            .setContentTitle(state.profileName ?: context.getString(R.string.no_profile))
-            .setContentText(if (isBypassed) context.getString(R.string.bypassed_output, output) else output)
-            .setOngoing(true)
-            // Android would otherwise hold it back for ten seconds.
-            .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
-            .addAction(action)
-            .build()
+        // The app's name only for the moment before the profile is read.
+        val title = state.profileName ?: context.getString(if (isBypassed) R.string.bypass else R.string.app_name)
+        val builder =
+            builder()
+                .setContentTitle(title)
+                .setContentText(state.output?.label(context) ?: context.getString(R.string.no_output))
+                .setOngoing(true)
+                // Android would otherwise hold it back for ten seconds.
+                .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+        if (!isBypassed) {
+            builder.addAction(action(R.string.bypass_action, ProcessingService.ACTION_BYPASS))
+        } else if (state.canResume) {
+            builder.addAction(action(R.string.resume, ProcessingService.ACTION_RESUME))
+        }
+        return builder.build()
     }
 
     fun updateRunning(state: ProcessingState) = manager.notify(RUNNING_ID, running(state))
