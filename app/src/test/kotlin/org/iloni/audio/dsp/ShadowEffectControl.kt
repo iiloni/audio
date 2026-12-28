@@ -16,6 +16,8 @@ import java.util.Optional
  */
 @Implements(AudioEffect::class)
 open class ShadowEffectControl : ShadowAudioEffect() {
+    /** Robolectric finds it by the platform's name. */
+    @Suppress("ktlint:standard:function-naming", "FunctionName")
     @Implementation
     fun native_hasControl(): Boolean = !isHeldByOther
 
