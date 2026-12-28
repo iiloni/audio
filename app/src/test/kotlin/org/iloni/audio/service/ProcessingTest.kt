@@ -1,0 +1,200 @@
+package org.iloni.audio.service
+
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.runCurrent
+import kotlinx.coroutines.test.runTest
+import org.iloni.audio.data.AppSettings
+import org.iloni.audio.data.AudioSession
+import org.iloni.audio.dsp.ControllerState
+import org.iloni.audio.dsp.SessionState
+import org.iloni.audio.routing.MediaOutput
+import org.iloni.audio.routing.Playback
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(AndroidJUnit4::class)
+class ProcessingTest {
+    /** Stands in for Android and the service. */
+    private class FakeHost : ServiceHost {
+        var starts = 0
+        var isRefusing = false
+        var shown: ServiceFailure? = null
+
+        override fun start() {
+            starts++
+            if (isRefusing) throw IllegalStateException("not from the background")
+        }
+
+        override fun showFailure(failure: ServiceFailure) {
+            shown = failure
+        }
+
+        override fun hideFailure() {
+            shown = null
+        }
+    }
+
+    private val settings = FakeSettings()
+    private val input = MutableStateFlow<ProcessingInput?>(null)
+    private val effects = MutableStateFlow(ControllerState())
+    private val host = FakeHost()
+
+    private fun TestScope.processing() =
+        Processing(settings, NeutralProfile(settings), input, effects, host, backgroundScope).also { runCurrent() }
+
+    private val isOn get() = settings.settings.value.isProcessingOn
+
+    private fun input(isBypassed: Boolean = false) =
+        ProcessingInput(
+            EffectTargets.Players(listOf(AudioSession(7, "com.example.player"), AudioSession(9))),
+            ActiveProcessing("Headphones", NeutralProfile.NEUTRAL, isBypassed),
+            Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0),
+        )
+
+    @Test
+    fun `it is off until the user turns it on`() =
+        runTest {
+            val processing = processing()
+
+            processing.startIfOn()
+            assertEquals(0, host.starts)
+            assertEquals(ProcessingState(), processing.state.value)
+
+            processing.toggle()
+            assertTrue(isOn)
+            assertEquals(1, host.starts)
+        }
+
+    @Test
+    fun `a tap turns it off when it runs, and the setting is what ends the service`() =
+        runTest {
+            val processing = processing()
+            processing.toggle()
+            processing.onServiceRunning()
+
+            processing.toggle()
+
+            assertFalse(isOn)
+            processing.onServiceDestroyed()
+            runCurrent()
+            assertEquals(ProcessingStatus.Off, processing.state.value.status)
+        }
+
+    @Test
+    fun `it is started again only when it should run and does not`() =
+        runTest {
+            settings.setProcessingOn(true)
+            val processing = processing()
+
+            processing.startIfOn()
+            assertEquals(1, host.starts)
+            processing.onServiceRunning()
+            processing.startIfOn()
+
+            assertEquals(1, host.starts)
+        }
+
+    @Test
+    fun `a refused start is no crash, and is shown until it runs`() =
+        runTest {
+            settings.setProcessingOn(true)
+            host.isRefusing = true
+            val processing = processing()
+
+            processing.startIfOn()
+            runCurrent()
+            assertEquals(ServiceFailure.START_REFUSED, host.shown)
+            assertEquals(
+                ProcessingStatus.Failed(ServiceFailure.START_REFUSED, "not from the background"),
+                processing.state.value.status,
+            )
+
+            host.isRefusing = false
+            processing.toggle()
+            assertTrue("A tap after a failure tries again", isOn)
+            assertEquals(2, host.starts)
+            processing.onServiceRunning()
+            runCurrent()
+            assertNull(host.shown)
+            assertEquals(ProcessingStatus.Running, processing.state.value.status)
+        }
+
+    @Test
+    fun `a failure outlives the service, and goes when the processing is turned off`() =
+        runTest {
+            val processing = processing()
+            processing.turnOn()
+            processing.onServiceRunning()
+            processing.onServiceFailed(ServiceFailure.ERROR, IllegalStateException())
+            processing.onServiceDestroyed()
+            runCurrent()
+            assertTrue(processing.state.value.status is ProcessingStatus.Failed)
+
+            processing.turnOff()
+            runCurrent()
+
+            assertEquals(ProcessingStatus.Off, processing.state.value.status)
+            assertNull(host.shown)
+        }
+
+    @Test
+    fun `turning it on ends an old bypass, and starting it again does not`() =
+        runTest {
+            settings.settings.value = AppSettings(isBypassed = true)
+            val processing = processing()
+
+            processing.turnOn()
+            assertFalse(settings.settings.value.isBypassed)
+
+            processing.setBypassed(true)
+            processing.startIfOn()
+            assertTrue(settings.settings.value.isBypassed)
+        }
+
+    @Test
+    fun `a setting that cannot be stored changes nothing`() =
+        runTest {
+            settings.isStorageBroken = true
+            val processing = processing()
+
+            processing.turnOn()
+
+            assertEquals(0, host.starts)
+            assertEquals(ProcessingStatus.Off, processing.state.value.status)
+        }
+
+    @Test
+    fun `the state has the profile, the output and what became of each session`() =
+        runTest {
+            val processing = processing()
+            processing.onServiceRunning()
+            input.value = input()
+            effects.value = ControllerState(sessions = mapOf(7 to SessionState.Processing()))
+            runCurrent()
+
+            assertEquals(
+                ProcessingState(
+                    ProcessingStatus.Running,
+                    "Headphones",
+                    MediaOutput(MediaOutput.Kind.SPEAKER),
+                    listOf(
+                        ProcessedSession(7, "com.example.player", SessionState.Processing()),
+                        ProcessedSession(9, null, SessionState.Bypassed),
+                    ),
+                ),
+                processing.state.value,
+            )
+
+            input.value = input(isBypassed = true)
+            runCurrent()
+            assertEquals(ProcessingStatus.Bypassed, processing.state.value.status)
+        }
+}

@@ -27,6 +27,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Android always allows it while the app is on the screen, so a start that was refused is made up for here. */
+    override fun onStart() {
+        super.onStart()
+        (application as AudioApplication).container.processing.startIfOn()
+    }
+
     private companion object {
         /** Without profiles and outputs, the switcher offers nothing that would call these. */
         val NO_ACTIONS =

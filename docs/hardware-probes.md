@@ -107,7 +107,7 @@ On the Fold 7, a `mediaPlayback` service kept an effect on Spotify's session for
 | The speakers | Both | `a`, `b`, `path` | Everything above, which was measured on headphones |
 | Input gain by channel | Fold 7 | `b` | Channel balance |
 | Visualizer sizes and real rate | Both | `f` | The spectrum |
-| A `specialUse` service | Fold 7 | `e` | Which service type to declare |
+| A `specialUse` service, the type that the app declares ([ADR 0002](decisions/0002-foreground-service.md)) | Fold 7 | `e` | Processing with the screen off |
 | An effect on session 0 | Both | `d` | The legacy mode for players that announce nothing |
 | An effect on Spotify's session, and the service | Tab S8+ | `d`, `e` | The same as on the Fold 7 |
 | The car: Android Auto by cable and wireless, and plain Bluetooth | Fold 7 | `g` | Recognizing the car, and how late it appears |

@@ -22,10 +22,15 @@ import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
+import org.iloni.audio.routing.playback
 import org.iloni.audio.service.ActiveProfile
+import org.iloni.audio.service.AndroidServiceHost
 import org.iloni.audio.service.AnnouncedSessions
 import org.iloni.audio.service.EffectTargets
 import org.iloni.audio.service.NeutralProfile
+import org.iloni.audio.service.Processing
+import org.iloni.audio.service.ProcessingNotifications
+import org.iloni.audio.service.Processor
 import org.iloni.audio.service.effectTargets
 
 /**
@@ -38,6 +43,7 @@ class AppContainer(
     context: Context,
 ) {
     private val appContext = context.applicationContext
+    private val audioManager by lazy { appContext.getSystemService(AudioManager::class.java) }
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
 
     val appInfo: AppInfo by lazy { AppInfo.of(appContext) }
@@ -56,8 +62,18 @@ class AppContainer(
             .stateIn(scope, SharingStarted.Eagerly, EffectTargets.NONE)
     }
 
-    val effectController: EffectController by lazy {
-        EffectController(DynamicsProcessingEffects(appContext.getSystemService(AudioManager::class.java)))
+    val effectController: EffectController by lazy { EffectController(DynamicsProcessingEffects(audioManager)) }
+
+    val processor: Processor by lazy {
+        Processor(effectController, effectTargets, activeProfile, audioManager.playback())
+    }
+
+    val notifications: ProcessingNotifications by lazy { ProcessingNotifications(appContext) }
+
+    /** Turns the processing on and off. Its state is for the screens and Diagnostics. */
+    val processing: Processing by lazy {
+        val host = AndroidServiceHost(appContext, notifications)
+        Processing(settings, activeProfile, processor.input, effectController.state, host, scope)
     }
 
     /** One file of preferences. DataStore allows a single instance for each, so only the members above call this. */

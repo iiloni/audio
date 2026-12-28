@@ -42,6 +42,24 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `the processing is off until it is turned on, and that and Bypass are stored`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("c.preferences_pb") }
+            val repository = DataStoreSettingsRepository(store)
+
+            assertEquals(AppSettings(isProcessingOn = false, isBypassed = false), repository.settings.first())
+            repository.setProcessingOn(true)
+            repository.setBypassed(true)
+            assertEquals(
+                AppSettings(isProcessingOn = true, isBypassed = true),
+                DataStoreSettingsRepository(store).settings.first(),
+            )
+        }
+
+    @Test
     fun `the look follows the device and the wallpaper until it is chosen, and the choice is stored`() =
         runTest {
             val store =

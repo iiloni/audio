@@ -204,6 +204,9 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 - **Quick settings tile:** turns processing on and off. A long press opens the app.
 - **Notification** of the foreground service: active profile, detected output, and one action, Bypass or Resume.
+- **The service** has the type `specialUse` and runs for as long as processing is on, also while bypassed or while nothing plays. It starts again after a restart of the device and an update.
+  Where Android refuses a start, a notification and the tile say so, and opening the app makes up for it. It works without the permission for notifications. Why is in
+  [ADR 0002](decisions/0002-foreground-service.md).
 
 ### 5.3 Look
 
@@ -251,7 +254,7 @@ Milestone 0 has to answer the following. `docs/hardware-probes.md` has the answe
 2. Whether MBC compresses at all on the phone, and whether neutral bands pass sound unchanged.
 3. Exact block size, overlap and rounding of band edges, and the exact neutral values of an `MbcBand`.
 4. What Dolby Atmos does to the effect, and how to detect it and the other conflicts.
-5. Whether a `mediaPlayback` foreground service may attach and update effects with the screen off on Android 17, and which service type to declare.
+5. Whether a foreground service may attach and update effects with the screen off on Android 17. A `mediaPlayback` one may; the type to declare is `specialUse` (ADR 0002), which is still to be tested.
 6. Which of the source apps announce their sessions, and whether session 0 processes them over Bluetooth and Android Auto.
 7. The visualizer's capture size and rate, and where it taps the sound.
 8. What identifies the car in each way of connecting, and how late it appears.
