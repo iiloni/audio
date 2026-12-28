@@ -54,7 +54,7 @@ class ProbeEntryPointsTest {
         val found = packages.getPackageInfo(app.packageName, PackageManager.GET_SERVICES).services.orEmpty()
         val own = found.filter { it.name.startsWith("org.iloni.audio.probe") }
 
-        assertEquals(2, own.size)
+        assertEquals(3, own.size)
         for (service in own) assertFalse(service.name, service.exported)
     }
 
