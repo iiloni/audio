@@ -115,6 +115,24 @@ class EnhancedSessionsTest {
         }
 
     @Test
+    fun `a player that starts while another one stays silent is not kept waiting`() =
+        runTest {
+            dump = { Dumps.TABLET_IDLE }
+            val sessions = enhanced()
+            backgroundScope.launch { sessions.follow(players) }
+            runCurrent()
+            players.emit(setOf("com.example.silent"))
+            // Now it waits 3 seconds for its last attempt.
+            advanceTimeBy(1_600)
+            assertEquals(2, looks)
+
+            dump = { Dumps.PHONE_SPEAKER }
+            players.emit(setOf("com.example.silent", SPOTIFY))
+            advanceTimeBy(600)
+            assertEquals(listOf(1201), sessions.ids())
+        }
+
+    @Test
     fun `without access nothing is read, and the state says what is missing`() =
         runTest {
             missing += listOf(DUMP_PERMISSION, NOTIFICATION_ACCESS)

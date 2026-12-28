@@ -136,7 +136,7 @@ its band to the neutral values; `enabled` does nothing.
      keep running.
    - **Notifications are never received.** The access is only for the media sessions that Android ties to it: which app starts or stops playing. The manifest turns every
      type of notification off, and what plays is not read either.
-   - The app looks when a player starts or stops and when a session is announced or closed, not all the time. If a player says it plays but has no sound yet, it
+   - The app looks when a player starts, stops or goes on to something else and when a session is announced or closed, not all the time. If a player says it plays but has no sound yet, it
      looks twice more.
    - Only sessions of installed apps with media playback count: no calls, alarms, notifications or games, and nothing of the system.
    - The parser is a module of its own and returns nothing for what it does not recognize, as the format changes between versions.

@@ -10,7 +10,7 @@ import kotlin.system.exitProcess
 /**
  * Runs in a process of its own that Shizuku starts as the shell, and grants this app `android.permission.DUMP` there.
  *
- * The command is fixed, and no caller can change any part of it. Shizuku creates this class by its name, which
+ * The command is fixed but for the number of the user. Shizuku creates this class by its name, which
  * `proguard-rules.pro` keeps, and hands it to this app alone. It is no component of the app, and gets no context.
  */
 class DumpGrantService : Binder() {
@@ -23,7 +23,12 @@ class DumpGrantService : Binder() {
         when (code) {
             GRANT -> {
                 // Through a shell, which finds the command also where this process has no PATH.
-                val command = DumpPermission.command(BuildConfig.APPLICATION_ID).joinToString(" ")
+                val command =
+                    DumpPermission
+                        .command(
+                            BuildConfig.APPLICATION_ID,
+                            user = data.readInt(),
+                        ).joinToString(" ")
                 val process = ProcessBuilder("/system/bin/sh", "-c", command).inheritIO().start()
                 if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) process.destroyForcibly()
                 true
@@ -39,7 +44,7 @@ class DumpGrantService : Binder() {
         }
 
     companion object {
-        /** Returns when the command has ended. */
+        /** Takes the user as an `Int`, and returns when the command has ended. */
         const val GRANT = IBinder.FIRST_CALL_TRANSACTION
 
         /** Shizuku's own number for "end now". It does not end the process itself. */

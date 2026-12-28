@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.iloni.audio.BuildConfig
@@ -80,8 +81,9 @@ class ShizukuApp(
                     .tag("dump-grant")
                     .version(BuildConfig.VERSION_CODE)
                     .daemon(false)
-            val done = withTimeoutOrNull(TIMEOUT) { connections(service).first()?.let { grant(it) } }
-            if (done == null) Log.w(TAG, "Shizuku did not start the service")
+            // The service ends with the collection, so the command has to run inside it.
+            val done = withTimeoutOrNull(TIMEOUT) { connections(service).map { it != null && grant(it) }.first() }
+            if (done != true) Log.w(TAG, "The service for the grant did not run")
         }
     }
 
@@ -109,14 +111,16 @@ class ShizukuApp(
             }
         }
 
-    private suspend fun grant(service: IBinder) =
+    private suspend fun grant(service: IBinder): Boolean =
         withContext(Dispatchers.IO) {
             val data = Parcel.obtain()
             val reply = Parcel.obtain()
             try {
+                data.writeInt(DumpPermission.currentUser())
                 service.transact(DumpGrantService.GRANT, data, reply, 0)
             } catch (e: RemoteException) {
                 Log.w(TAG, "The service ended early", e)
+                false
             } finally {
                 reply.recycle()
                 data.recycle()

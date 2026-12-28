@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
@@ -55,7 +56,7 @@ sealed interface EnhancedDetection {
 /**
  * Finds the sessions of playing apps in the audio server's dump, also of those that announce none.
  *
- * It looks only when something changed: a player started or stopped ([follow]), a session was announced or closed, or
+ * It looks only when something changed: a player started, stopped or went on to something else ([follow]), a session was announced or closed, or
  * someone asked ([refresh]). Android tells no app that a permission was granted or revoked over ADB, so that is noticed
  * at the next of these. Without access nothing is read at all.
  */
@@ -104,11 +105,21 @@ class EnhancedSessions(
     private suspend fun lookAfterChanges() {
         var attempt = 0
         while (true) {
-            if (attempt == 0) changes.receive()
-            delay(LOOK_AFTER[attempt])
-            // What changed during the wait is covered by this look, but has all its attempts still to come.
-            if (changes.tryReceive().isSuccess) attempt = 0
-            attempt = if (look() || attempt == LOOK_AFTER.lastIndex) 0 else attempt + 1
+            val changed =
+                if (attempt ==
+                    0
+                ) {
+                    changes.receive()
+                } else {
+                    withTimeoutOrNull(RETRY_AFTER[attempt - 1]) { changes.receive() }
+                }
+            if (changed != null) {
+                attempt = 0
+                delay(SETTLE)
+                // The rest of the same burst.
+                changes.tryReceive()
+            }
+            attempt = if (look() || attempt == RETRY_AFTER.size) 0 else attempt + 1
         }
     }
 
@@ -142,8 +153,11 @@ class EnhancedSessions(
     private fun canLook() = synchronized(lock) { playing != null } && missingAccess().isEmpty()
 
     private companion object {
-        /** The first lets a burst of changes end. The others are for a player whose sound was not there yet. */
-        val LOOK_AFTER = listOf(500.milliseconds, 1.seconds, 3.seconds)
+        /** Changes come in bursts, and a player says that it plays a little before its sound begins. */
+        val SETTLE = 500.milliseconds
+
+        /** For a player whose sound was not there yet, and a dump that could not be read. */
+        val RETRY_AFTER = listOf(1.seconds, 3.seconds)
 
         fun withoutLooking(missing: Set<EnhancedAccess>): EnhancedDetection =
             if (missing.isEmpty()) EnhancedDetection.Waiting else EnhancedDetection.Unavailable(missing)

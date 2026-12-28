@@ -32,7 +32,7 @@ class DumpPermissionTest {
 
     @Test
     fun `the command names this very app`() {
-        assertEquals("adb shell pm grant ${app.packageName} android.permission.DUMP", permission.adbCommand)
+        assertEquals("adb shell pm grant --user 0 ${app.packageName} android.permission.DUMP", permission.adbCommand)
     }
 
     @Test

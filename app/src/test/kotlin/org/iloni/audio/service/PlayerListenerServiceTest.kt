@@ -4,7 +4,10 @@ import android.app.Application
 import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.pm.PackageManager
+import android.media.AudioAttributes
+import android.media.MediaMetadata
 import android.media.session.MediaController
+import android.media.session.MediaController.PlaybackInfo
 import android.media.session.MediaSession
 import android.media.session.MediaSessionManager
 import android.media.session.PlaybackState
@@ -20,6 +23,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.PlaybackInfoBuilder
 
 @RunWith(AndroidJUnit4::class)
 class PlayerListenerServiceTest {
@@ -37,6 +41,25 @@ class PlayerListenerServiceTest {
         shadowOf(controller).setPackageName(packageName)
         shadowOf(controller).setPlaybackState(playback(state))
         return controller
+    }
+
+    private fun MediaController.change(state: Int) {
+        shadowOf(this).setPlaybackState(playback(state))
+        shadowOf(this).executeOnPlaybackStateChanged(playback(state))
+        idle()
+    }
+
+    private fun MediaController.cast(on: Boolean) {
+        val type = if (on) PlaybackInfo.PLAYBACK_TYPE_REMOTE else PlaybackInfo.PLAYBACK_TYPE_LOCAL
+        val info =
+            PlaybackInfoBuilder
+                .newBuilder()
+                .setVolumeType(type)
+                .setAudioAttributes(AudioAttributes.Builder().build())
+                .build()
+        shadowOf(this).setPlaybackInfo(info)
+        shadowOf(this).callbacks.forEach { it.onAudioInfoChanged(info) }
+        idle()
     }
 
     private fun playback(state: Int) = PlaybackState.Builder().setState(state, 0, 1f).build()
@@ -57,17 +80,26 @@ class PlayerListenerServiceTest {
         assertEquals(setOf(SPOTIFY), seen.last())
         assertEquals(2, seen.size)
 
-        shadowOf(other).executeOnPlaybackStateChanged(playback(PlaybackState.STATE_PLAYING))
-        idle()
+        other.change(PlaybackState.STATE_PLAYING)
         assertEquals(setOf(SPOTIFY, "com.example.player"), seen.last())
 
-        // A new position is no change.
-        shadowOf(other).executeOnPlaybackStateChanged(playback(PlaybackState.STATE_PLAYING))
-        idle()
+        // A new position is no change, but a new title can have a new session.
+        other.change(PlaybackState.STATE_PLAYING)
         assertEquals(3, seen.size)
-
-        shadowOf(spotify).executeOnPlaybackStateChanged(playback(PlaybackState.STATE_PAUSED))
+        shadowOf(other).executeOnMetadataChanged(MediaMetadata.Builder().build())
         idle()
+        assertEquals(4, seen.size)
+
+        spotify.change(PlaybackState.STATE_PAUSED)
+        assertEquals(setOf("com.example.player"), seen.last())
+        shadowOf(spotify).executeOnMetadataChanged(MediaMetadata.Builder().build())
+        idle()
+        assertEquals(5, seen.size)
+
+        // Casting moves the sound to another device, and back.
+        other.cast(true)
+        assertEquals(emptySet<String>(), seen.last())
+        other.cast(false)
         assertEquals(setOf("com.example.player"), seen.last())
 
         scope.cancel()

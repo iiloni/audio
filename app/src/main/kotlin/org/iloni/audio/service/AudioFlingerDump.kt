@@ -56,7 +56,9 @@ private class AudioFlingerParser {
     private val tracks = mutableListOf<Track>()
 
     private var tablesRead = 0
-    private var tablesUnknown = 0
+
+    /** Tables and rows. */
+    private var unknown = 0
 
     fun take(line: String) {
         val wasInClients = inClients
@@ -75,7 +77,8 @@ private class AudioFlingerParser {
 
             rowsLeft > 0 -> {
                 rowsLeft--
-                track(line)?.let(tracks::add)
+                val row = TRACK.find(line)
+                if (row == null) unknown++ else track(row)?.let(tracks::add)
             }
 
             thread != null -> {
@@ -94,8 +97,8 @@ private class AudioFlingerParser {
 
     fun result(): List<DetectedSession>? {
         endTable()
-        // An unknown table may be the very one with the music in it, so "nothing plays" would be a guess.
-        if (tablesRead == 0 || (tracks.isEmpty() && tablesUnknown > 0)) return null
+        // What was not understood may be the very track with the music, so "nothing plays" would be a guess.
+        if (tablesRead == 0 || (tracks.isEmpty() && unknown > 0)) return null
         return tracks
             .groupBy { it.sessionId }
             .map { (id, tracks) ->
@@ -129,7 +132,7 @@ private class AudioFlingerParser {
     }
 
     private fun skipTable() {
-        tablesUnknown++
+        unknown++
         rowsLeft = 0
     }
 
@@ -141,8 +144,9 @@ private class AudioFlingerParser {
         return true
     }
 
-    private fun track(line: String): Track? {
-        val (active, pid, uid, session, streamType, usage) = TRACK.find(line)?.destructured ?: return null
+    /** The track in [row] if it is media playback of an app. */
+    private fun track(row: MatchResult): Track? {
+        val (active, pid, uid, session, streamType, usage) = row.destructured
         // Android 14 has the process alone.
         val app = (if (uid.isEmpty()) uids[pid.toIntOrNull()] else uid.toIntOrNull()) ?: return null
         val id = session.toIntOrNull()?.takeIf { it > 0 } ?: return null
@@ -189,7 +193,7 @@ private fun isMedia(
     usage: Int?,
 ) = usage == USAGE_MEDIA || (usage == USAGE_UNKNOWN && streamType == STREAM_MUSIC)
 
-private const val UIDS_PER_USER = 100_000
+internal const val UIDS_PER_USER = 100_000
 private const val FIRST_APP_UID = 10_000
 private const val LAST_APP_UID = 19_999
 

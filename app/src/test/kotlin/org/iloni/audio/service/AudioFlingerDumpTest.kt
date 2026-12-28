@@ -113,6 +113,8 @@ class AudioFlingerDumpTest {
             "    Type     Id Active Session Client(pid/uid) Port Id S  Flags   Format Chn mask  SRate ST Usg CT  G db"
         assertNull(parseAudioFlingerDump(CLIENTS + outputThread() + outputThread(spotify(), header = reordered)))
         assertNull(parseAudioFlingerDump(CLIENTS + outputThread(spotify()).substringBefore("    Type")))
+        // The columns as they were, with something else in them.
+        assertNull(parseAudioFlingerDump(CLIENTS + outputThread(spotify().replace(" yes ", " true "))))
     }
 
     @Test

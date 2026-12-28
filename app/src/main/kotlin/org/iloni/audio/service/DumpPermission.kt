@@ -3,6 +3,7 @@ package org.iloni.audio.service
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Process
 import kotlinx.coroutines.flow.Flow
 
 /** Whether [DumpPermission.grantThroughShizuku] can work now. */
@@ -51,7 +52,7 @@ class DumpPermission(
         get() = context.checkSelfPermission(Manifest.permission.DUMP) == PackageManager.PERMISSION_GRANTED
 
     /** For the user to run on a computer. */
-    val adbCommand: String = (listOf("adb", "shell") + command(context.packageName)).joinToString(" ")
+    val adbCommand: String = (listOf("adb", "shell") + command(context.packageName, currentUser())).joinToString(" ")
 
     /** Only for a user who asked for it, as Shizuku may show them its question. */
     suspend fun grantThroughShizuku(): Result {
@@ -74,7 +75,13 @@ class DumpPermission(
         if (shizuku.currentState() == ShizukuState.NOT_RUNNING) Result.SHIZUKU_NOT_RUNNING else Result.REFUSED
 
     companion object {
-        /** What grants the permission, in Android's shell. */
-        fun command(packageName: String) = listOf("pm", "grant", packageName, Manifest.permission.DUMP)
+        /** What grants the permission, in Android's shell. Without a user it would be for the first one. */
+        fun command(
+            packageName: String,
+            user: Int,
+        ) = listOf("pm", "grant", "--user", "$user", packageName, Manifest.permission.DUMP)
+
+        /** Android's number for the user, or the work profile, that this app runs for. */
+        fun currentUser() = Process.myUid() / UIDS_PER_USER
     }
 }
