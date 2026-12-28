@@ -5,6 +5,7 @@ import fcntl
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -18,6 +19,7 @@ from fake_machine import FakeMachine  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 PHONE = "R5CX"
+NETWORK_PHONE = "192.0.2.7:5555"
 
 # Notes its arguments and who holds the slots, and waits if asked to.
 FAKE_GRADLEW = """#!/usr/bin/env bash
@@ -27,11 +29,31 @@ while [[ -e $FAKE_LOG.gate ]]; do sleep 0.05; done
 """
 FAKE_ADB = f"""#!/usr/bin/env bash
 if [[ $1 == devices ]]; then
-    printf 'List of devices attached\\n{PHONE}\\tdevice\\nemulator-5554\\tdevice\\nGONE\\toffline\\n'
+    printf 'List of devices attached\\n{PHONE}\\tdevice\\nemulator-5554\\tdevice\\n{NETWORK_PHONE}\\tdevice\\nGONE\\toffline\\n'
+elif [[ $1 == install ]]; then
+    echo "adb for $ANDROID_SERIAL: $*" >> "$FAKE_LOG"
+    [[ -z ${{FAKE_SAID:-}} ]] || echo "$FAKE_SAID" >&2
+    # Ends at once, as adb does. Bash alone goes on if the signal comes just as its sleep ends.
+    trap 'trap - INT; kill -INT $$' INT
+    # Until everything has been sent, if ss has anything to say.
+    while [[ -s $FAKE_LOG.sent ]]; do sleep 0.05; done
+    # The reader still has to print what it saw last.
+    sleep 0.3
+    [[ ${{FAKE_INSTALL_CODE:-0}} != 0 ]] || echo Success
+    exit "${{FAKE_INSTALL_CODE:-0}}"
 else
     echo "adb $*" >> "$FAKE_LOG"
     [[ $* != *"am start"* ]] || {{ echo "${{FAKE_START:-Starting}}"; exit "${{FAKE_START_CODE:-0}}"; }}
 fi
+"""
+# Each call takes the next line of the file: how many bytes the device has confirmed on two connections.
+FAKE_SS = """#!/usr/bin/env bash
+echo "ss $*" >> "$FAKE_LOG.ss"
+echo "$PPID" >> "$FAKE_LOG.reader"
+read -r one two < "$FAKE_LOG.sent" || exit 1
+echo "0 0 192.0.2.1:40000 192.0.2.7:5555 cubic bytes_sent:99999999 bytes_acked:$one segs_out:9"
+echo "0 0 192.0.2.1:40002 192.0.2.7:5555 cubic bytes_acked:$two"
+[[ -e $FAKE_LOG.hold ]] || sed -i 1d "$FAKE_LOG.sent"
 """
 FAKE_JAVA = """#!/usr/bin/env bash
 echo "    java.specification.version = 21" >&2
@@ -72,10 +94,10 @@ class DevTest(unittest.TestCase):
             "AUDIO_POLL": "0.05",
             "FAKE_LOG": str(self.log),
         }
-        for name in ("JAVA_HOME", "ANDROID_SERIAL", "GITHUB_ACTIONS", "AUDIO_TEST_SLOTS", "AUDIO_BUILD_MEMORY_MB"):
+        for name in ("JAVA_HOME", "ANDROID_SERIAL", "INSTALL_STEP", "GITHUB_ACTIONS", "AUDIO_TEST_SLOTS", "AUDIO_BUILD_MEMORY_MB"):
             self.env.pop(name, None)
 
-    def start(self, *args: str, **env: str) -> subprocess.Popen:
+    def start(self, *args: str, new_session: bool = False, **env: str) -> subprocess.Popen:
         process = subprocess.Popen(
             [str(self.checkout / "scripts/dev.sh"), *args],
             env={**self.env, **env},
@@ -83,6 +105,7 @@ class DevTest(unittest.TestCase):
             stdout=subprocess.PIPE,
             stderr=subprocess.STDOUT,
             text=True,
+            start_new_session=new_session,
         )
         self.addCleanup(process.stdout.close)
         self.addCleanup(process.wait)
@@ -240,7 +263,7 @@ class DevTest(unittest.TestCase):
             self.logged(),
             [
                 "gradle :app:assembleDevDebug",
-                f"adb -s {PHONE} install -r {apk}",
+                f"adb for {PHONE}: install -r {apk}",
                 f"adb -s {PHONE} shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity",
             ],
         )
@@ -263,6 +286,148 @@ class DevTest(unittest.TestCase):
                 code, output = self.run_dev("android", "--target", PHONE, FAKE_START=said, FAKE_START_CODE=exit_code)
                 self.assertEqual(code, 1)
                 self.assertIn(said, output)
+
+    # --- The progress of an install ---
+
+    def sending(self, *percents: int, size: int = 18_000_000):
+        """An app of that size, of which ss finds these percentages confirmed, one at each look."""
+        apk = self.checkout / "app/build/outputs/apk/dev/debug/app-dev-debug.apk"
+        apk.parent.mkdir(parents=True, exist_ok=True)
+        with apk.open("wb") as file:
+            file.truncate(size)
+        executable(self.root / "bin/ss", FAKE_SS)
+        # The connection has carried 7000 bytes before. A little more than the app itself is sent.
+        sent = [7000, *(7000 + size * percent // 100 + 100 for percent in percents)]
+        Path(f"{self.log}.sent").write_text("".join(f"{count - 1000} 1000\n" for count in sent), encoding="utf-8")
+
+    def progress(self, output: str) -> list[str]:
+        return [line for line in output.splitlines() if "Sending" in line]
+
+    def test_an_install_over_the_network_says_how_much_has_arrived(self):
+        self.sending(3, 12, 14, 45, 100)
+        code, output = self.run_dev("android", "--target", NETWORK_PHONE)
+        self.assertEqual(code, 0, output)
+        self.assertEqual(self.progress(output), [f"Sending the app: {percent}% of 18 MB" for percent in (10, 45, 100)])
+        self.assertIn("Success", output.splitlines())
+        self.assertIn(f"adb for {NETWORK_PHONE}: install -r ", self.logged()[1])
+        looks = Path(f"{self.log}.ss").read_text(encoding="utf-8").splitlines()
+        self.assertEqual(set(looks), {f"ss -tniH dst {NETWORK_PHONE}"})
+
+    def test_the_steps_of_the_progress_can_be_smaller(self):
+        self.sending(3, 4, 4, 6)
+        _, output = self.run_dev("android", "--target", NETWORK_PHONE, INSTALL_STEP="1")
+        self.assertEqual(self.progress(output), [f"Sending the app: {percent}% of 18 MB" for percent in (3, 4, 6)])
+
+    def test_the_progress_ends_at_100_if_more_than_the_app_was_sent(self):
+        self.sending(45, 103, 110)
+        # The reader stops looking at 100%, so the last look is left.
+        process = self.start("android", "--target", NETWORK_PHONE)
+        lines = []
+        while not lines or "100%" not in lines[-1]:
+            lines.append(process.stdout.readline())
+            self.assertTrue(lines[-1], lines)
+        Path(f"{self.log}.sent").write_text("", encoding="utf-8")
+        rest, _ = process.communicate(timeout=30)
+        self.assertEqual(self.progress("".join(lines) + rest), [f"Sending the app: {p}% of 18 MB" for p in (45, 100)])
+
+    def test_what_adb_says_is_not_held_back(self):
+        self.sending(45)
+        Path(f"{self.log}.hold").touch()
+        process = self.start("android", "--target", NETWORK_PHONE, new_session=True, FAKE_SAID="adb: a warning")
+        self.addCleanup(self.kill_group, process.pid)
+        self.assertIn("Installing", process.stdout.readline())
+        self.assertEqual(process.stdout.readline(), "adb: a warning\n")
+        self.assertIsNone(process.poll())
+
+    def test_a_terminal_shows_the_progress_in_one_line(self):
+        self.sending(3, 45, 97)
+        ours, theirs = os.openpty()
+        self.addCleanup(os.close, ours)
+        process = subprocess.Popen(
+            [str(self.checkout / "scripts/dev.sh"), "android", "--target", NETWORK_PHONE],
+            env=self.env,
+            stdin=subprocess.DEVNULL,
+            stdout=theirs,
+            stderr=theirs,
+        )
+        os.close(theirs)
+        output = b""
+        while True:
+            try:
+                output += os.read(ours, 4096)
+            except OSError:  # Everything that had the terminal open is gone.
+                break
+        self.assertEqual(process.wait(timeout=20), 0)
+        lines = "".join(f"\r\x1b[KSending the app: {percent}% of 18 MB. " for percent in (3, 45, 97))
+        self.assertIn(f"{lines}Success\r\n", output.decode())
+
+    def test_there_is_no_progress_over_usb_or_when_it_cannot_be_read(self):
+        self.sending(45)
+        # adb is not to wait for looks that never come.
+        Path(f"{self.log}.sent").write_text("", encoding="utf-8")
+        code, output = self.run_dev("android", "--target", PHONE)
+        self.assertEqual((code, self.progress(output)), (0, []), output)
+        self.assertFalse(Path(f"{self.log}.ss").exists())
+
+        for ss in ("exit 1", "echo nonsense", "kill -9 $PPID"):
+            with self.subTest(ss):
+                executable(self.root / "bin/ss", f"#!/usr/bin/env bash\n{ss}\n")
+                code, output = self.run_dev("android", "--target", NETWORK_PHONE)
+                self.assertEqual((code, self.progress(output)), (0, []), output)
+                self.assertIn("Success", output.splitlines())
+
+    def test_it_installs_without_ss(self):
+        # A PATH with everything these scripts need, but not ss.
+        tools = self.root / "tools"
+        tools.mkdir()
+        for name in ("bash", "env", "git", "flock", "awk", "grep", "dirname", "cat", "stat", "sleep"):
+            (tools / name).symlink_to(shutil.which(name))
+        code, output = self.run_dev("android", "--target", NETWORK_PHONE, PATH=f"{self.root / 'bin'}:{tools}")
+        self.assertEqual((code, self.progress(output)), (0, []), output)
+        self.assertIn(f"adb for {NETWORK_PHONE}: install -r ", self.logged()[1])
+
+    def test_a_failed_install_keeps_its_status_and_message(self):
+        said = "adb: failed to install: INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+        for serial in (PHONE, NETWORK_PHONE):
+            with self.subTest(serial):
+                self.log.unlink(missing_ok=True)
+                self.sending(45)
+                if serial == PHONE:
+                    Path(f"{self.log}.sent").unlink()
+                code, output = self.run_dev("android", "--target", serial, FAKE_SAID=said, FAKE_INSTALL_CODE="7")
+                self.assertEqual(code, 7, output)
+                self.assertEqual(output.splitlines().count(said), 1)
+                self.assertFalse(any("am start" in line for line in self.logged()), "It opened the app after all.")
+
+    def test_cancelling_ends_adb_and_the_reader(self):
+        for number in (signal.SIGINT, signal.SIGTERM):
+            with self.subTest(number):
+                for name in ("adb", "reader"):
+                    Path(f"{self.log}.{name}").unlink(missing_ok=True)
+                self.sending(45)
+                hold = Path(f"{self.log}.hold")
+                hold.touch()
+                self.addCleanup(hold.unlink, missing_ok=True)
+                process = self.start("android", "--target", NETWORK_PHONE, new_session=True)
+                self.addCleanup(self.kill_group, process.pid)
+                reader = Path(f"{self.log}.reader")
+                # The second look is from the loop, so the reader is well on its way.
+                self.wait_until(lambda: reader.exists() and len(reader.read_text(encoding="utf-8").splitlines()) > 1)
+                os.killpg(process.pid, number)
+                process.wait(timeout=20)
+                self.assertNotEqual(process.returncode, 0)
+                self.wait_until(lambda: not self.group_runs(process.pid))
+
+    def kill_group(self, group: int):
+        if self.group_runs(group):
+            os.killpg(group, signal.SIGKILL)
+
+    def group_runs(self, group: int) -> bool:
+        try:
+            os.killpg(group, 0)
+        except ProcessLookupError:
+            return False
+        return True
 
 
 if __name__ == "__main__":

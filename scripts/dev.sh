@@ -176,8 +176,9 @@ static_checks() {
 
 # --- android -------------------------------------------------------------------------------
 # Always the separate Audio Dev app: a debug-signed build under the released id would make the
-# installer remove that app and its data. And always through adb with the device's serial: Gradle's
-# install and connected tasks act on every attached device, and uninstall the app after.
+# installer remove that app and its data. And always through adb with the device's serial, in -s or
+# ANDROID_SERIAL: Gradle's install and connected tasks act on every attached device, and uninstall the
+# app after.
 
 # Prints the serial of the device to use: the one named, or the only one if a person is asking. The
 # phone that is connected is usually the owner's, so an agent has to name its device.
@@ -203,6 +204,48 @@ select_device() {
         return 1
     fi
     echo "$wanted"
+}
+
+# Runs `adb install … <apk>` on the device ANDROID_SERIAL names, and says on descriptor 3 how much of the
+# app has reached it, which adb itself does not. That takes ss, which is on Linux, and a device on the
+# network. Otherwise, or if anything about the progress fails, this just installs.
+adb_install() {
+    local apk=${!#}
+    # Without a name, adb would install on whichever device is connected.
+    : "${ANDROID_SERIAL:?names the device to install on}"
+    (
+        pid=$BASHPID
+        show_sent "$pid" "$(stat -Lc %s "$apk")" >&3 2>/dev/null &
+        # In this shell's place, so that the reader can follow it and sees when it is gone.
+        exec adb install "$@" 3>&-
+    )
+}
+
+# What the device has confirmed on its connections with adb's server so far, in bytes. Other use of
+# them during the install counts too, so the progress is an estimate.
+arrived() { ss -tniH dst "$ANDROID_SERIAL" | grep -o 'bytes_acked:[0-9]*' | awk -F: '{ sum += $2 } END { print sum + 0 }'; }
+
+# show_sent <process to follow> <size of the app in bytes>
+# adb takes in several MB, or most of the app, before they leave, so how far it is in the file says little.
+show_sent() {
+    local pid=$1 size=$2 begun percent shown=0 step=${INSTALL_STEP:-5} format='%s\n'
+    [[ $ANDROID_SERIAL == *:* ]] || return 0
+    begun=$(arrived)
+    ((begun > 0)) || return 0
+    # A log gets a line for every 5%, or every INSTALL_STEP. A terminal shows one line that changes, and
+    # what adb says next follows on it.
+    [[ ! -t 1 ]] || step=1 format='\r\e[K%s. '
+    while ((shown < 100)) && sleep 0.5; do
+        percent=$((($(arrived) - begun) * 100 / size))
+        ((percent <= 100)) || percent=100
+        # Last, so that nothing appears after adb's result.
+        [[ -d /proc/$pid/fd ]] || return 0
+        ((percent >= shown + step)) || continue
+        shown=$((percent - percent % step))
+        # In one write, as adb writes to the same place.
+        # shellcheck disable=SC2059
+        printf "$format" "Sending the app: $shown% of $(((size + 500000) / 1000000)) MB"
+    done
 }
 
 android() {
@@ -237,7 +280,7 @@ android() {
     )
     apk="$repo_root/app/build/outputs/apk/dev/$type/app-dev-$type.apk"
     echo "Installing Audio Dev ($type) on $serial."
-    adb -s "$serial" install -r "$apk"
+    ANDROID_SERIAL=$serial adb_install -r "$apk" 3>&1
     # am can also report a failure only in what it prints.
     if ! output=$(adb -s "$serial" shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity 2>&1) ||
         [[ $output == *Error* ]]; then
@@ -326,7 +369,9 @@ Usage: ./scripts/dev.sh <command>
                        Build Audio Dev, install it on the device named by --target or
                        ANDROID_SERIAL, and open it. --static builds the optimized devRelease,
                        which replaces devDebug and keeps its data. Without a name, it takes the
-                       only device connected, and only when run from a terminal
+                       only device connected, and only when run from a terminal. Over the
+                       network it shows how much of the app has arrived, in steps of 5% or
+                       INSTALL_STEP outside a terminal
 
 ANDROID_HOME defaults to ~/Android/Sdk. JDK 21 or newer is required.
 
