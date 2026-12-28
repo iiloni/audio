@@ -213,7 +213,7 @@ Versions are in `gradle/libs.versions.toml`.
 
 - **UI:** Kotlin, Jetpack Compose, Material 3 Expressive, `NavigationSuiteScaffold` and the adaptive pane scaffolds
 - **Dependencies:** wired by hand in `AppContainer`, with constructor injection (ADR 0001)
-- **Storage:** Room for profiles, bindings and the AutoEq catalog; Preferences DataStore for settings and dismissed banners
+- **Storage:** Room for profiles, bindings and the AutoEq catalog; Preferences DataStore for settings and dismissed banners, and in a file of its own the open sessions
 - **JSON:** `kotlinx.serialization`
 - **State:** coroutines, `StateFlow` and `SharedFlow`
 - **Car:** `androidx.car.app.connection`

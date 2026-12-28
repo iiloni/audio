@@ -136,6 +136,37 @@ class AnnouncedSessionsTest {
             assertEquals(listOf(1, 2), sessions.open.value.map { it.id })
         }
 
+    @Test
+    fun `saved sessions that could not be read at first are neither lost nor overwritten`() =
+        runTest {
+            repository.saved = listOf(AudioSession(1, PLAYER), AudioSession(2, PLAYER))
+            repository.beforeLoad = { throw IOException("load") }
+            val sessions = AnnouncedSessions(repository, backgroundScope)
+
+            sessions.announce(SessionAnnouncement.Closed(1)).join()
+            sessions.announce(opened(3)).join()
+            assertEquals(listOf(3), sessions.open.value.map { it.id })
+            assertEquals(listOf(1, 2), repository.saved.map { it.id })
+
+            repository.beforeLoad = {}
+            sessions.announce(opened(4)).join()
+            assertEquals(listOf(2, 3, 4), sessions.open.value.map { it.id })
+            assertEquals(sessions.open.value, repository.saved)
+        }
+
+    @Test
+    fun `what could not be saved is saved with the next announcement, even a repeated one`() =
+        runTest {
+            repository.beforeSave = { throw IOException("save") }
+            val sessions = AnnouncedSessions(repository, backgroundScope)
+            sessions.announce(opened(1)).join()
+
+            repository.beforeSave = {}
+            sessions.announce(opened(1)).join()
+
+            assertEquals(listOf(1), repository.saved.map { it.id })
+        }
+
     private class FakeSessionRepository : SessionRepository {
         var saved = emptyList<AudioSession>()
         var saves = 0

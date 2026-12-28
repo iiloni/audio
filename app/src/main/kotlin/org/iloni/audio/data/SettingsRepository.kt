@@ -9,8 +9,12 @@ import androidx.datastore.preferences.core.emptyPreferences
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.retryWhen
+import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
 /** What the user has set for the whole app, rather than in a profile. A new setting is a field with its default here. */
@@ -20,7 +24,7 @@ data class AppSettings(
 )
 
 interface SettingsRepository {
-    /** The current settings and every change. It never fails: settings that cannot be read are the defaults. */
+    /** The current settings and every change. It never fails: settings that stay unreadable are the defaults. */
     val settings: Flow<AppSettings>
 
     /** Throws an [IOException] when the setting could not be stored, and then nothing has changed. */
@@ -31,14 +35,21 @@ class DataStoreSettingsRepository(
     private val store: DataStore<Preferences>,
 ) : SettingsRepository {
     override val settings: Flow<AppSettings> =
-        store.data
-            .retryWhen { cause, _ ->
-                if (cause !is IOException) return@retryWhen false
-                // Go on trying: whoever collects this does so for as long as the process lives.
-                emit(emptyPreferences())
-                delay(RETRY_AFTER)
-                true
-            }.map { AppSettings(legacyMode = it[LEGACY_MODE] ?: false) }
+        flow {
+            var known = false
+            emitAll(
+                store.data
+                    .onEach { known = true }
+                    .retryWhen { cause, attempt ->
+                        if (cause !is IOException) return@retryWhen false
+                        // A default can switch what gets an effect, so it is the last resort and never replaces a known value.
+                        if (attempt == QUICK_RETRIES && !known) emit(emptyPreferences())
+                        // Go on trying: whoever collects this does so for as long as the process lives.
+                        delay(if (attempt < QUICK_RETRIES) QUICK_RETRY_AFTER else RETRY_AFTER)
+                        true
+                    },
+            )
+        }.map { AppSettings(legacyMode = it[LEGACY_MODE] ?: false) }
             .distinctUntilChanged()
 
     override suspend fun setLegacyMode(on: Boolean) {
@@ -47,6 +58,8 @@ class DataStoreSettingsRepository(
 
     private companion object {
         val LEGACY_MODE = booleanPreferencesKey("legacy_mode")
+        const val QUICK_RETRIES = 3L
+        val QUICK_RETRY_AFTER = 200.milliseconds
         val RETRY_AFTER = 5.seconds
     }
 }

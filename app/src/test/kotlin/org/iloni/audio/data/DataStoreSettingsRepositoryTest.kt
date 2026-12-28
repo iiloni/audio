@@ -7,9 +7,9 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
@@ -40,24 +40,41 @@ class DataStoreSettingsRepositoryTest {
             assertFalse(repository.settings.first().legacyMode)
         }
 
+    /** A store whose reads do these one after the other, and then nothing more. */
+    private fun storeReading(vararg reads: suspend FlowCollector<Preferences>.() -> Unit) =
+        object : DataStore<Preferences> {
+            private val next = reads.iterator()
+            override val data: Flow<Preferences> = flow { if (next.hasNext()) next.next()() }
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = error("unused")
+        }
+
+    private val on = preferencesOf(booleanPreferencesKey("legacy_mode") to true)
+    private val fail: suspend FlowCollector<Preferences>.() -> Unit = { throw IOException("busy") }
+
+    private suspend fun seen(store: DataStore<Preferences>) =
+        DataStoreSettingsRepository(store).settings.toList().map { it.legacyMode }
+
     @Test
-    fun `settings that cannot be read are the defaults until they can`() =
+    fun `a read that fails for a moment does not look like Legacy Mode being off`() =
         runTest {
-            var reads = 0
-            val store =
-                object : DataStore<Preferences> {
-                    override val data: Flow<Preferences> =
-                        flow {
-                            if (reads++ == 0) throw IOException("busy")
-                            emit(preferencesOf(booleanPreferencesKey("legacy_mode") to true))
-                        }
+            assertEquals(listOf(true), seen(storeReading(fail, fail, { emit(on) })))
+        }
 
-                    override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) =
-                        error("unused")
-                }
+    @Test
+    fun `settings that stay unreadable are the defaults until they can be read`() =
+        runTest {
+            assertEquals(listOf(false, true), seen(storeReading(fail, fail, fail, fail, fail, { emit(on) })))
+        }
 
-            val seen = DataStoreSettingsRepository(store).settings.take(2).toList()
+    @Test
+    fun `known settings stay when a later read fails`() =
+        runTest {
+            val failLater: suspend FlowCollector<Preferences>.() -> Unit = {
+                emit(on)
+                throw IOException("busy")
+            }
 
-            assertEquals(listOf(false, true), seen.map { it.legacyMode })
+            assertEquals(listOf(true), seen(storeReading(failLater, fail, fail, fail, fail)))
         }
 }

@@ -27,7 +27,12 @@ class AnnouncedSessions(
     private val scope: CoroutineScope,
 ) {
     private val mutex = Mutex()
-    private var restored = false
+
+    /** What storage holds, or null while it could not be read. */
+    private var stored: List<AudioSession>? = null
+
+    /** Taken in while storage could not be read, to be applied to its content once it can. */
+    private var early = emptyList<SessionAnnouncement>()
     private val mutableOpen = MutableStateFlow(emptyList<AudioSession>())
 
     /** The latest announced last. Empty until what was saved has been read. */
@@ -46,31 +51,43 @@ class AnnouncedSessions(
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutex.withLock {
                 restore()
-                val before = mutableOpen.value
-                val after = before.after(announcement)
-                if (after == before) return@withLock
-                mutableOpen.value = after
-                try {
-                    repository.save(after)
-                } catch (e: IOException) {
-                    Log.w(TAG, "Open sessions not saved", e)
+                mutableOpen.value = mutableOpen.value.after(announcement)
+                if (stored == null) {
+                    early = (early + announcement).takeLast(MAX_EARLY)
+                } else {
+                    save()
                 }
             }
         }
 
     private suspend fun restore() {
-        if (restored) return
+        if (stored != null) return
         try {
-            mutableOpen.value = repository.load().takeLast(MAX_SESSIONS)
+            val saved = repository.load()
+            stored = saved
+            mutableOpen.value = early.fold(saved.takeLast(MAX_SESSIONS)) { sessions, next -> sessions.after(next) }
+            early = emptyList()
         } catch (e: IOException) {
+            // The next announcement tries again. Until then nothing is saved over what could not be read.
             Log.w(TAG, "Open sessions not restored", e)
         }
-        restored = true
+    }
+
+    private suspend fun save() {
+        val sessions = mutableOpen.value
+        if (sessions == stored) return
+        try {
+            repository.save(sessions)
+            stored = sessions
+        } catch (e: IOException) {
+            Log.w(TAG, "Open sessions not saved", e)
+        }
     }
 
     companion object {
         /** Far more than play at once. Each can become an effect, and any app can announce any number of them. */
         const val MAX_SESSIONS = 16
+        private const val MAX_EARLY = 64
         private const val TAG = "AnnouncedSessions"
     }
 }
@@ -90,7 +107,10 @@ internal fun List<AudioSession>.after(announcement: SessionAnnouncement): List<A
         }
     }
 
-/** Drops the oldest session of the package that has the most, so that one that never closes any only loses its own. */
+/**
+ * Drops the oldest session of the package that has the most, so that a player that forgets to close its own pushes out no
+ * other's. This is no protection from a hostile app, which can use any package's name, or simply close the session.
+ */
 private fun List<AudioSession>.withinLimit(): List<AudioSession> {
     if (size <= AnnouncedSessions.MAX_SESSIONS) return this
     val counts = groupingBy { it.packageName }.eachCount()

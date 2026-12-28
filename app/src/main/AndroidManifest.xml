@@ -22,7 +22,10 @@
             </intent-filter>
         </activity>
 
-        <!-- Players send these themselves, so no permission can be asked of them, and what they say is not trusted. -->
+        <!--
+            Players send these themselves, so no permission can be asked of them, and what they say is not trusted. Both
+            actions reach a manifest receiver in the background: AOSP's framework-sysconfig.xml exempts them from the limit.
+        -->
         <receiver
             android:name=".service.SessionReceiver"
             android:exported="true">
