@@ -8,16 +8,20 @@ paths:
 
 # Audio processing
 
-`docs/spec.md`, "Processing", has the whole design. These are the rules that break sound, or the license, when forgotten.
+`docs/spec.md`, "Processing", has the whole design, `docs/dsp-reference.md` how AOSP's effect works, and `docs/hardware-probes.md` what the devices do. These are the rules that break sound, or the license, when forgotten.
 
 ## The platform
 
 - Only `android.media.audiofx.DynamicsProcessing` and `Visualizer`. No `MediaProjection`, no native DSP engine, no root (ADR 0001).
 - The order of the stages is fixed: input gain, pre-EQ, MBC, post-EQ, limiter. Each module has one place in it.
-- **A disabled `MbcBand` mutes its range.** Cover the whole spectrum with enabled bands, and make those in between neutral.
+- **Never turn an EQ or MBC band off with `enabled`.** A disabled `MbcBand` keeps its post-gain, and a disabled pre-EQ band applies the input gain twice. Cover the whole spectrum
+  with enabled bands, up to half the sample rate and never above it, and make those that should do nothing neutral.
+- **Set `preferredFrameDuration` to 40 ms,** for blocks of 2048 samples. The default of 10 ms makes bins of about 90 Hz.
+- **Create the effect again when the output's sample rate changes.** It does not follow by itself, and `PROPERTY_OUTPUT_SAMPLE_RATE` does not tell the current rate.
 - **The number of bands is fixed when the effect is created.** Another one means releasing it and creating it again.
 - Snap band edges to FFT bins, and keep every band at least one bin wide.
 - MBC and the limiter measure RMS, not peaks. Only the headroom in the input gain prevents clipping.
+- On AIDL, a value out of range is changed without an error. Compare what was set with what reads back.
 - A device can accept more bands than it processes. Go by what was probed on it, and show in Diagnostics what is missing.
 
 ## Structure
