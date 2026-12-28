@@ -99,7 +99,7 @@ fun SettingsDestination(
     val now = settings ?: return
     if (!now.isRead) {
         // The defaults stand in for them, and would look like the user's own.
-        DestinationScaffold(Destination.Settings, sources.appInfo.isDev, modifier) { insets ->
+        DestinationScaffold(Destination.Settings, modifier) { insets ->
             Text(stringResource(R.string.settings_unreadable), Modifier.padding(insets).padding(16.dp))
         }
         return
@@ -241,7 +241,6 @@ private fun DetectionPage(
         onCopyCommand = { context.copy(permission.adbCommand) },
         screens = remember(context) { SystemScreens(context) },
         onBack = onBack,
-        isDev = sources.appInfo.isDev,
         modifier = modifier,
     )
 }
@@ -296,7 +295,6 @@ private fun DiagnosticsPage(
         sections = report?.let { DiagnosticsText(resources, RealNames).sections(it, EVENTS_SHOWN) }.orEmpty(),
         onCopy = { report?.let { context.copy(it.debugBundle(resources)) } },
         onBack = onBack,
-        isDev = sources.appInfo.isDev,
         modifier = modifier,
     )
 }

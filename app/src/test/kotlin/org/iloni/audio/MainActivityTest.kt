@@ -61,7 +61,7 @@ class MainActivityTest {
     @Before
     fun awaitSettings() =
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("DEV").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Tune").fetchSemanticsNodes().isNotEmpty()
         }
 
     private fun awaitTune() =
@@ -82,9 +82,8 @@ class MainActivityTest {
     }
 
     @Test
-    fun `it opens on Tune with the badge, with the first profile and no output`() {
+    fun `it opens on Tune, with the first profile and no output`() {
         item("Tune").assertIsSelected()
-        compose.onNodeWithText("DEV").assertIsDisplayed()
         pill.assertIsDisplayed()
     }
 

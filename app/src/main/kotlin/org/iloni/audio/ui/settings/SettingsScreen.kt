@@ -82,7 +82,7 @@ fun SettingsScreen(
     screens: SystemScreens,
     appInfo: AppInfo,
     modifier: Modifier = Modifier,
-) = PageScaffold(stringResource(Destination.Settings.label), appInfo.isDev, modifier) { insets ->
+) = PageScaffold(stringResource(Destination.Settings.label), modifier) { insets ->
     SettingsColumn(insets) {
         MainSwitchGroup(state, actions, screens)
         state.conflicts.forEach { conflict ->

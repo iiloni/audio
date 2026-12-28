@@ -48,7 +48,7 @@ how the platform's effects behave, and AutoEq's data (MIT) is bundled with attri
 ### Two flavors
 
 `dev` and `stable`, without a preview channel: there is one release track and hardly any other users. They have separate application IDs, so both
-can be installed. Audio Dev is told apart by the light blue of the owner's other dev builds, in its icon and a badge, while the app
+can be installed. Audio Dev is told apart by the light blue of the owner's other dev builds, in its icon, while the app
 itself uses Material 3 Expressive with dynamic color.
 
 ## Consequences
