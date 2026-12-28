@@ -141,9 +141,9 @@ quieter by the volume, and is zero at volume 0.
 - `getMeasurementPeakRms` averages the last 25 buffers, about half a second at 960 frames. It is computed in floating point and reads far below -96 dB; exactly -96.00 stands for silence.
 - `getFft` and `getWaveForm` have 8 bits. On session 0 they lose quiet sound at a low volume, unless the scaling is `NORMALIZED`, which hides the level.
 
-## What this changes in the spec
+## What this changed in the spec
 
-| Spec | Finding |
+| The spec said | Finding |
 | --- | --- |
 | 3.4: a disabled `MbcBand` mutes its range | It does not. It keeps processing. Neutral means ratio 1 and post-gain 0. |
 | 3.4: a range narrower than one bin would be silent | It would do nothing. Snapping to bins stays right. |
@@ -153,4 +153,5 @@ quieter by the volume, and is zero at volume 0.
 | 3.6: where the Visualizer taps | Before the effect on its session, after it on session 0. |
 | 3.3: 32 pre-EQ bands under some AIDL HALs | Not in AOSP, which takes 128. |
 
-The spec and `docs/rules/dsp.md` are corrected once both devices have confirmed this.
+The spec and `docs/rules/dsp.md` have been corrected accordingly. What the devices have confirmed so far is in [hardware-probes.md](hardware-probes.md); the new output rate is not among
+it yet.
