@@ -43,7 +43,7 @@ Audio is a native Android app, without root, that replaces Wavelet for its owner
 | Feature | What it is |
 | --- | --- |
 | AutoEq | A bundled, searchable offline catalog and the import of Wavelet's `GraphicEQ:` `.txt` files. The app never downloads anything. |
-| Graphic EQ | 10 bands an octave apart: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz. Presets: Flat, Bass boost, Treble boost, Vocal boost |
+| Graphic EQ | 10 bands an octave apart: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz. Presets: Flat, Bass boost, Treble boost, Vocal boost, Clear (a strong V: more upper bass and treble, less around 1 kHz) |
 | Bass Tuner | A static low shelf (`Natural`): cutoff and gain. Transient and sustain are presets of Band Dynamics instead. |
 | Band Dynamics | Limiting or compression of chosen frequency ranges. Presets: Hard limiter, Soft limiter, Bass punch / Transient, Bass rumble / Sustain |
 | Limiter | Over the full band, last in the chain: attack, release, ratio, threshold, post-gain, and on or off |
