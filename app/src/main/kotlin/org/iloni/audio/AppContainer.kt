@@ -19,7 +19,6 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.job
 import kotlinx.coroutines.launch
@@ -50,6 +49,7 @@ import org.iloni.audio.routing.boundCars
 import org.iloni.audio.routing.carLink
 import org.iloni.audio.routing.connectedDevices
 import org.iloni.audio.routing.playback
+import org.iloni.audio.routing.sharedIn
 import org.iloni.audio.service.ActiveProfile
 import org.iloni.audio.service.AndroidServiceHost
 import org.iloni.audio.service.AnnouncedSessions
@@ -102,12 +102,7 @@ class AppContainer(
 
     val bluetoothAccess: BluetoothAccess by lazy { BluetoothAccess(appContext) }
 
-    /** Shared, but starts anew when nobody has followed it for a while: an old output must not count as the present one. */
-    private val playback by lazy {
-        audioManager
-            .playback(alsoAfter = bluetoothAccess.isGranted)
-            .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
-    }
+    private val playback by lazy { audioManager.playback(alsoAfter = bluetoothAccess.isGranted).sharedIn(scope) }
 
     /** Knows the output and selects its profile, while the service or the app on the screen follows it. */
     val router: Router by lazy {

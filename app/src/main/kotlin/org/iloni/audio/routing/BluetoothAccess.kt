@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 /**
  * Whether the app may know which Bluetooth devices are connected (`BLUETOOTH_CONNECT`, "Nearby devices"). Without it,
@@ -28,3 +30,19 @@ class BluetoothAccess(
         const val PERMISSION = Manifest.permission.BLUETOOTH_CONNECT
     }
 }
+
+/**
+ * Whether Android refused the permission without asking the user, which it does after two refusals and tells nobody. Only its
+ * settings help then.
+ *
+ * @param couldExplain what `shouldShowRequestPermissionRationale` said before the request, which is true after one refusal.
+ * @param canExplain what it says afterwards.
+ */
+internal fun isRefusedUnasked(
+    couldExplain: Boolean,
+    canExplain: Boolean,
+    after: Duration,
+): Boolean = !couldExplain && !canExplain && after < NOBODY_CLOSES_IT_WITHIN
+
+/** Closing the question without an answer looks the same otherwise. A busy device can take most of this to refuse. */
+private val NOBODY_CLOSES_IT_WITHIN = 1_500.milliseconds

@@ -42,9 +42,14 @@ internal class RoomProfileRepository(
     override suspend fun create(
         name: String,
         settings: ProcessingSettings,
+        connection: Connection?,
     ): ProfileId {
         requireValid(name)
-        return change { ProfileId(insert(freeName(name), settings)) }
+        return change {
+            val row = insert(freeName(name), settings)
+            if (connection != null) bindRow(connection, row)
+            ProfileId(row)
+        }
     }
 
     override suspend fun rename(
@@ -93,11 +98,16 @@ internal class RoomProfileRepository(
     override suspend fun bind(
         connection: Connection,
         id: ProfileId,
-    ) = changeIfThere(id) { row ->
+    ) = changeIfThere(id) { bindRow(connection, it) }
+
+    private suspend fun bindRow(
+        connection: Connection,
+        profile: Long?,
+    ) {
         dao.bindings().filter { it.address == null && it.toConnection().matches(connection) }.forEach {
             dao.unbind(it.connection)
         }
-        dao.bind(connection.toRow(row))
+        dao.bind(connection.toRow(profile))
     }
 
     override suspend fun unbind(connection: Connection) = change { unbind(connection, dao.bindings()) }
@@ -200,6 +210,7 @@ internal class RoomProfileRepository(
 
     private fun Rows.toLibrary(): ProfileLibrary {
         val read = profiles.map { it to it.settingsOrNull() }
+        val unreadable = read.filter { (_, settings) -> settings == null }.map { (row, _) -> row }
         return ProfileLibrary(
             profiles =
                 read
@@ -208,7 +219,8 @@ internal class RoomProfileRepository(
             bindings = bindings.map { Binding(it.toConnection(), it.profileId.toProfileId()) },
             defaultId = selection.defaultProfileId.toProfileId(),
             activeId = selection.activeProfileId.toProfileId(),
-            unreadable = read.filter { (_, settings) -> settings == null }.map { (row, _) -> row.name }.sorted(),
+            unreadable = unreadable.map { it.name }.sorted(),
+            unreadableIds = unreadable.mapTo(HashSet()) { ProfileId(it.id) },
         )
     }
 

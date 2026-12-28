@@ -44,6 +44,15 @@ class FakeProfiles(
         name: String,
     ) = bind(connection, id(name))
 
+    /** As when it comes from a later version of the app. */
+    fun makeUnreadable(name: String) {
+        val id = id(name)
+        library.value =
+            library.value.let { old ->
+                old.copy(profiles = old.profiles.filterNot { it.id == id }, unreadableIds = old.unreadableIds + id)
+            }
+    }
+
     private fun change(change: (ProfileLibrary) -> ProfileLibrary) {
         if (isFull) throw SQLiteFullException("full")
         library.value = change(library.value)
@@ -81,6 +90,7 @@ class FakeProfiles(
     override suspend fun create(
         name: String,
         settings: ProcessingSettings,
+        connection: Connection?,
     ) = error("unused")
 
     override suspend fun rename(

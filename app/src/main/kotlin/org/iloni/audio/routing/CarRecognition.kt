@@ -17,6 +17,9 @@ import kotlin.time.Duration.Companion.seconds
  * 5. Headphones and headsets say that they are, and so do watches, which connect for calls as well.
  * 6. A wireless adapter that is connected itself, besides or in place of the head unit, does for the car: its address stays
  *    the same too. If now the one and now the other is found, both can be bound to the same profile.
+ * 7. Android Auto that drops out can take some seconds to come back, longer than headphones do. So its end takes CAR_LOST.
+ * 8. It can take the sound a moment before `CarConnection` says that it is there. That is an output of no known kind, which
+ *    counts late enough for the car to come first (`lastsAfter` in OutputDetector.kt).
  */
 
 /** How long projection has to last before it counts, against a cable with a loose contact. */
@@ -24,6 +27,9 @@ internal val CAR_APPEARED = 1.seconds
 
 /** How long to wait for a car that is bound to a profile, before settling for another device or for none. */
 internal val CAR_SEARCH = 5.seconds
+
+/** How long Android Auto has to be gone. Hardly anyone listens on the phone right after it has ended. */
+internal val CAR_LOST = 5.seconds
 
 /** What speaks for a device being the car, the strongest last. */
 enum class CarEvidence {

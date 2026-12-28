@@ -5,6 +5,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -514,6 +515,38 @@ class RoutingTest {
         }
 
     @Test
+    fun `what the router or a deletion makes active while the output is changing is no pick by hand`() =
+        runTest {
+            val meanwhile =
+                listOf<suspend () -> Unit>(
+                    { profiles.bind(Connection.Speaker, "Cable") },
+                    { profiles.delete(profiles.id("Cable")) },
+                    {
+                        settings.setAutoSwitchOn(false)
+                        runCurrent()
+                        profiles.select("Mine")
+                        runCurrent()
+                        settings.setAutoSwitchOn(true)
+                    },
+                )
+            bindEverything()
+            start()
+            for (change in meanwhile) {
+                link.value = CarLink.PROJECTION
+                pass(3.seconds)
+                change()
+                runCurrent()
+                connect(headUnit)
+                settle()
+                assertEquals("Car", profiles.active)
+
+                link.value = CarLink.NONE
+                connect()
+                settle()
+            }
+        }
+
+    @Test
     fun `binding the current output counts more than what was picked before`() =
         runTest {
             bindEverything()
@@ -557,6 +590,20 @@ class RoutingTest {
 
             profiles.delete(profiles.id("Phone"))
             runCurrent()
+            assertEquals("Default", profiles.active)
+        }
+
+    @Test
+    fun `the default can be picked in place of a profile that cannot be read`() =
+        runTest {
+            bindEverything()
+            profiles.makeUnreadable("Phone")
+            start()
+            assertEquals("It acts like Bypass", FakeProfiles.BYPASS, profiles.active)
+
+            profiles.select("Default")
+            settle()
+
             assertEquals("Default", profiles.active)
         }
 
@@ -655,7 +702,26 @@ class RoutingTest {
         }
 
     @Test
-    fun `storage that refuses is no crash, and the next change works`() =
+    fun `nameless headphones are the same once their address is known`() =
+        runTest {
+            val nameless = buds.copy(name = null, address = null)
+            output.value = nameless
+            start()
+            profiles.select("Mine")
+            forgetSwitches()
+
+            output.value = nameless.copy(address = buds.address)
+            settle()
+            assertEquals(emptyList<String>(), profiles.selected)
+            assertEquals(Connection.Bluetooth(buds.address, null), router.output.value?.connection)
+
+            output.value = radio
+            settle()
+            assertEquals("Others are not", "Default", profiles.active)
+        }
+
+    @Test
+    fun `a selection that storage refuses is made as soon as there is room`() =
         runTest {
             bindEverything()
             lastOutput.isBroken = true
@@ -667,8 +733,80 @@ class RoutingTest {
             assertEquals(1, events<LogEvent.ProfileNotStored>().size)
 
             profiles.isFull = false
-            output.value = usb
+            pass(5.seconds)
+            assertEquals("Buds", profiles.active)
+
+            profiles.select("Mine")
             settle()
+            assertEquals("It does not go on trying", "Mine", profiles.active)
+        }
+
+    @Test
+    fun `a selection that storage refused is given up for one by hand, or for another output`() =
+        runTest {
+            bindEverything()
+            start()
+            for ((next, name) in listOf(null to "Mine", usb to "Cable")) {
+                output.value = speaker
+                settle()
+                profiles.isFull = true
+                output.value = buds
+                settle()
+
+                profiles.isFull = false
+                if (next == null) profiles.select(name) else output.value = next
+                settle()
+
+                assertEquals(name, profiles.active)
+            }
+        }
+
+    @Test
+    fun `a selection that storage refused is made after the app has started again`() =
+        runTest {
+            bindEverything()
+            val first = start()
+            profiles.isFull = true
+            output.value = buds
+            settle()
+            first.cancel()
+            settle()
+
+            profiles.isFull = false
+            start()
+
+            assertEquals("Buds", profiles.active)
+        }
+
+    @Test
+    fun `an output that nobody follows any more is unknown`() =
+        runTest {
+            output.value = buds
+            val first = start()
+            first.cancel()
+            settle()
+
+            assertNull(router.output.value)
+        }
+
+    @Test
+    fun `whatever goes wrong while the output is followed, the app goes on and tries again`() =
+        runTest {
+            bindEverything()
+            var isBroken = true
+            val detections =
+                flow {
+                    emit(Detection(DetectedOutput.Known(Connection.Speaker), isChanging = false))
+                    if (isBroken) error("broken")
+                    emit(Detection(DetectedOutput.Known(Connection.Wired), isChanging = false))
+                }
+            router = Router(detections, profiles, settings, lastOutput, log, backgroundScope)
+            backgroundScope.launch { router.output.collect {} }
+            runCurrent()
+            assertNull(router.output.value)
+
+            isBroken = false
+            pass(5.seconds)
             assertEquals("Cable", profiles.active)
         }
 

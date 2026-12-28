@@ -55,9 +55,13 @@ sealed interface DetectedOutput {
         return when {
             mine != null && others != null -> mine.matches(others)
             isCar && other.isCar -> true
-            else -> key == other.key
+            else -> key == other.key || isNamelessOf(other) || other.isNamelessOf(this)
         }
     }
+
+    /** Only with an address, which the permission gives. One that has just a name is another device. */
+    private fun isNamelessOf(other: DetectedOutput) =
+        this == UnknownBluetooth && (other.connection as? Connection.Bluetooth)?.address != null
 }
 
 /** What Android names for media, without regard to cars. */
