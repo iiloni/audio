@@ -8,6 +8,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.iloni.audio.data.AudioSession
+import org.iloni.audio.visualizer.SpectrumTargets
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -46,6 +47,12 @@ class EffectTargetsTest {
             legacyMode.emit(true)
             assertEquals(listOf<EffectTargets>(EffectTargets.GlobalMix), seen)
         }
+
+    @Test
+    fun `the spectrum takes the latest players first, and knows when the effect is on the mix`() {
+        assertEquals(SpectrumTargets(players = listOf(97, 41)), EffectTargets.Players(sessions).toSpectrumTargets())
+        assertEquals(SpectrumTargets(isEffectOnMix = true), EffectTargets.GlobalMix.toSpectrumTargets())
+    }
 
     private fun detected(
         id: Int,

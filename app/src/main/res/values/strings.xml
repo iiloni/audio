@@ -20,7 +20,6 @@
     <string name="destination_tune">Tune</string>
     <string name="destination_profiles">Profiles</string>
     <string name="destination_settings">Settings</string>
-    <string name="tune_placeholder">There is nothing to tune yet. AutoEq, the equalizer and the other sound controls will be here.</string>
 
     <string name="bypass">Bypass / Off</string>
     <!-- What the profile of a new installation is called, until the user renames it. -->
@@ -374,4 +373,165 @@
     <string name="evidence_car_audio">a car by its class</string>
     <string name="evidence_bound">bound as a car</string>
     <string name="diag_samsung">## Samsung\'s settings (what they mean is not confirmed)</string>
+
+    <!-- Tune. A value and its unit; the number has its sign where that matters. -->
+    <string name="value_db">%1$s dB</string>
+    <string name="value_hz">%1$s Hz</string>
+    <string name="value_khz">%1$s kHz</string>
+    <string name="value_ms">%1$s ms</string>
+    <string name="value_ratio">%1$s : 1</string>
+    <string name="value_enter">enter a value</string>
+    <string name="value_range">From %1$s to %2$s</string>
+    <string name="value_invalid">Enter a number from %1$s to %2$s</string>
+    <string name="value_lower">Lower</string>
+    <string name="value_higher">Higher</string>
+    <string name="value_change_sign">Change the sign</string>
+
+    <string name="tune_bypass_title">Bypass is on</string>
+    <string name="tune_bypass_text">The sound passes as it is, so there is nothing to tune. Choose a profile to change how things sound.</string>
+    <string name="tune_bypass_text_no_profiles">The sound passes as it is, and there is no profile to tune. Create one to change how things sound.</string>
+    <string name="tune_unreadable_title">This profile can\'t be read</string>
+    <string name="tune_unreadable_text">A newer version of the app has saved it, so the sound passes as it is. Update the app, or choose another profile.</string>
+    <string name="tune_unsaved">Your last change couldn\'t be saved, so it lasts only until the app is closed. Check that there is free storage.</string>
+    <string name="tune_choose_profile">Choose a profile</string>
+
+    <string name="graph_equalizer">Equalizer</string>
+    <string name="graph_dynamics">Dynamics</string>
+    <string name="graph_description">Graph from 20 Hz to 20 kHz. The curve goes from %1$s to %2$s. The cards have every value in it.</string>
+    <string name="graph_description_ranges">%1$s Limited ranges: %2$s.</string>
+    <string name="graph_description_range">%1$s to %2$s, above %3$s</string>
+    <string name="graph_description_flat">Graph from 20 Hz to 20 kHz.</string>
+    <string name="graph_level_unit">dBFS</string>
+    <string name="graph_gain_unit">dB</string>
+    <string name="graph_band_value">%1$s: %2$s</string>
+    <string name="graph_range_value">%1$s to %2$s</string>
+    <string name="graph_drag_equalizer">Drag a point up or down to make that part louder or quieter.</string>
+    <string name="graph_drag_dynamics">Drag a range sideways to move it, its edges to size it, and up or down to set how loud it may get.</string>
+    <string name="graph_equalizer_off">Graphic EQ is off, so its points are hidden.</string>
+    <string name="graph_dynamics_off">Band Dynamics is off, so its ranges are hidden.</string>
+    <string name="graph_no_ranges">There is no range yet to hold back.</string>
+    <string name="turn_on">Turn on</string>
+
+    <string name="spectrum_offer">Show the live spectrum</string>
+    <string name="spectrum_offer_title">See the sound as it plays</string>
+    <string name="spectrum_offer_text">Android counts listening to what plays as using the microphone, so it asks for that permission and shows its microphone sign meanwhile. Audio never turns the microphone on and records nothing. It listens only while Tune is open.</string>
+    <string name="spectrum_offer_text_denied">Android no longer asks for the microphone permission. You can allow it in the app\'s settings, under Permissions.</string>
+    <string name="spectrum_continue">Continue</string>
+    <string name="spectrum_open_settings">Open settings</string>
+    <!-- What the spectrum shows, as it could mislead. -->
+    <string name="spectrum_player">Spectrum: the music before the equalizer. The volume makes no difference.</string>
+    <string name="spectrum_mix">Spectrum: the sound before the equalizer, at the current volume.</string>
+    <string name="spectrum_output">Spectrum: what you hear, at the current volume. The thresholds go by a louder level, before the volume.</string>
+    <string name="spectrum_normalized">Spectrum: only its shape, not how loud it is.</string>
+
+    <string name="module_open">show the controls</string>
+    <string name="module_close">hide the controls</string>
+    <string name="module_is_open">Controls shown</string>
+    <string name="module_is_closed">Controls hidden</string>
+    <string name="module_switch">Turn %1$s on or off</string>
+    <string name="module_off">Off</string>
+
+    <string name="autoeq_title">AutoEq</string>
+    <string name="autoeq_summary">Corrects the sound of your headphones</string>
+    <string name="autoeq_text">Every headphone has its own sound. Pick yours, and a measured curve makes it more even.</string>
+    <string name="autoeq_choose">Choose headphones</string>
+    <string name="autoeq_change">Change</string>
+    <string name="autoeq_import">Import a .txt file</string>
+    <string name="autoeq_remove">Remove</string>
+    <string name="autoeq_imported">Imported file</string>
+    <string name="autoeq_unnamed">Imported curve</string>
+    <string name="autoeq_bands">%1$d-band mode</string>
+    <string name="autoeq_bands_text">This device takes %1$d of the curve\'s %2$d points, so the curve is a little smoother.</string>
+    <string name="autoeq_no_bands">This device offers no bands for AutoEq, so the curve isn\'t applied.</string>
+    <string name="autoeq_search">Search headphones</string>
+    <string name="autoeq_search_clear">Clear the search</string>
+    <string name="autoeq_over_ear">Over-ear</string>
+    <string name="autoeq_in_ear">In-ear</string>
+    <string name="autoeq_earbud">Earbuds</string>
+    <string name="autoeq_recommended">Recommended</string>
+    <string name="autoeq_none_found">No headphones match \"%1$s\". Try only the model, such as \"xm4\".</string>
+    <string name="autoeq_none_of_type">No headphones match.</string>
+    <string name="autoeq_more">These are the first %1$d. Type more to find others.</string>
+    <string name="autoeq_attribution">Curves from AutoEq by Jaakko Pasanen, MIT license</string>
+
+    <string name="graphic_eq_title">Graphic EQ</string>
+    <string name="graphic_eq_summary">Raises or lowers parts of the sound, from bass to treble</string>
+    <string name="graphic_eq_bands_show">Set each band</string>
+    <string name="graphic_eq_bands_hide">Hide the bands</string>
+    <string name="preset_custom">Custom</string>
+    <string name="preset_flat">Flat</string>
+    <string name="preset_bass_boost">Bass boost</string>
+    <string name="preset_treble_boost">Treble boost</string>
+    <string name="preset_vocal_boost">Vocal boost</string>
+
+    <string name="bass_title">Bass Tuner</string>
+    <string name="bass_summary">Adds or takes away deep bass</string>
+    <string name="bass_value">%1$s below %2$s</string>
+    <string name="bass_gain">Bass</string>
+    <string name="bass_cutoff">Cutoff</string>
+    <string name="bass_cutoff_text">Everything below is changed. A higher cutoff takes in more than deep bass.</string>
+
+    <string name="dynamics_title">Band Dynamics</string>
+    <string name="dynamics_summary">Holds back one part of the sound when it gets too loud</string>
+    <string name="dynamics_text">Pick a part of the sound, such as the bass, and how loud it may get. Only what is louder is turned down.</string>
+    <plurals name="dynamics_ranges">
+        <item quantity="one">%1$d range</item>
+        <item quantity="other">%1$d ranges</item>
+    </plurals>
+    <string name="dynamics_unavailable">This device doesn\'t offer the effect that Band Dynamics needs.</string>
+    <plurals name="dynamics_omitted">
+        <item quantity="one">This device has no room for the highest range, so it does nothing.</item>
+        <item quantity="other">This device has no room for the %1$d highest ranges, so they do nothing.</item>
+    </plurals>
+    <string name="range_add">Add a range</string>
+    <string name="range_remove">Remove range %1$d</string>
+    <string name="range_title">Range %1$d</string>
+    <string name="range_field">Range %1$d, %2$s</string>
+    <string name="range_low">From</string>
+    <string name="range_high">To</string>
+    <string name="range_preset_hard">Hard limiter</string>
+    <string name="range_preset_soft">Soft limiter</string>
+    <string name="range_preset_punch">Bass punch</string>
+    <string name="range_preset_rumble">Bass rumble</string>
+    <string name="range_can_clip">Loud sound in this range can end up to %1$s too high and distort. Lower its output gain, or raise the safety margin in Headroom.</string>
+    <string name="range_can_clip_most">Loud sound in this range can distort. Lower its output gain.</string>
+    <string name="advanced_show">Advanced</string>
+    <string name="advanced_hide">Hide advanced</string>
+
+    <string name="threshold">Threshold</string>
+    <string name="threshold_text">Only what is louder than this is turned down.</string>
+    <string name="ratio">Ratio</string>
+    <string name="ratio_text">How firmly. 1 : 1 does nothing, and 20 : 1 hardly lets it get louder.</string>
+    <string name="attack">Attack</string>
+    <string name="attack_text">How soon it turns down. It measures about every 21 ms, so shorter times all sound the same.</string>
+    <string name="release">Release</string>
+    <string name="release_text">How soon it lets go again.</string>
+    <string name="knee">Knee</string>
+    <string name="knee_text">Starts gently, over this width around the threshold.</string>
+    <string name="pre_gain">Detector gain (pre-gain)</string>
+    <string name="pre_gain_text">Makes the range react sooner or later. It never makes the sound itself louder.</string>
+    <string name="post_gain">Output gain (post-gain)</string>
+    <string name="post_gain_text">Makes the range itself louder or quieter, after it was turned down.</string>
+
+    <string name="limiter_title">Limiter</string>
+    <string name="limiter_summary">Holds back the whole sound when it gets too loud</string>
+    <string name="limiter_value">Above %1$s</string>
+    <string name="limiter_post_gain_text">Makes everything louder or quieter at the very end. Raising it can distort.</string>
+    <string name="limiter_note">It goes by the average level, so short peaks still pass. Headroom is what prevents distortion.</string>
+
+    <string name="headroom_title">Headroom</string>
+    <string name="headroom_summary">Turns the sound down so that boosts can\'t distort</string>
+    <string name="headroom_automatic">Automatic</string>
+    <string name="headroom_automatic_text">Follows the curves, and leaves the safety margin on top.</string>
+    <string name="headroom_margin">Safety margin</string>
+    <string name="headroom_manual">Input gain</string>
+    <string name="headroom_manual_text">How much the sound is turned down before everything else.</string>
+    <string name="headroom_now">Now %1$s: %2$s for the curves and %3$s of margin.</string>
+    <string name="headroom_too_little">The curves raise the sound by up to %1$s, so loud music can distort. Turn it down to %2$s, or use Automatic.</string>
+
+    <string name="balance_title">Balance</string>
+    <string name="balance_summary">Turns down the left or the right side</string>
+    <string name="balance_left">Left</string>
+    <string name="balance_right">Right</string>
+    <string name="balance_value">Left %1$s, right %2$s</string>
 </resources>

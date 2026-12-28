@@ -145,7 +145,7 @@ class DiagnosticsTextTest {
     fun `the debug bundle has nothing personal`() {
         val bundle = report.debugBundle(resources)
 
-        val personal = listOf("AA:BB", "00:01", "00:02", "Family", "Buds", "Kitchen", PLAYER, "secret", PROFILE)
+        val personal = listOf("AA:BB", "BB:CC", "CC:00", "Family", "Buds", "Kitchen", PLAYER, "secret", PROFILE)
         personal.forEach { assertFalse("$it in\n$bundle", bundle.contains(it, ignoreCase = true)) }
     }
 

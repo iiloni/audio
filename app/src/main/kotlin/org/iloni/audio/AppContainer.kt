@@ -33,6 +33,7 @@ import org.iloni.audio.data.DataStoreLastOutputRepository
 import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
 import org.iloni.audio.data.DismissedBanners
+import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.data.RoomProfileRepository
 import org.iloni.audio.data.SettingsRepository
@@ -69,9 +70,14 @@ import org.iloni.audio.service.ShizukuApp
 import org.iloni.audio.service.allSessions
 import org.iloni.audio.service.effectTargets
 import org.iloni.audio.service.logTo
+import org.iloni.audio.service.toSpectrumTargets
 import org.iloni.audio.ui.backup.BackupSources
 import org.iloni.audio.ui.banners.NoticeSources
 import org.iloni.audio.ui.settings.SettingsSources
+import org.iloni.audio.ui.tune.TuneSources
+import org.iloni.audio.visualizer.SpectrumScaling
+import org.iloni.audio.visualizer.VisualizerCaptures
+import org.iloni.audio.visualizer.VisualizerSpectrum
 
 /**
  * What lives as long as the process, wired by hand (docs/decisions/0001-architecture.md).
@@ -101,6 +107,24 @@ class AppContainer(
         RoomProfileRepository(settings) { UserDatabase.open(appContext, appContext.getString(R.string.first_profile)) }
     }
 
+    /** What the user is tuning, before it is stored. The effects follow its library rather than that of [profiles]. */
+    val profileEditor: ProfileEditor by lazy { ProfileEditor(profiles, scope) }
+
+    val tuneSources: TuneSources by lazy {
+        val targets = effectTargets.map(EffectTargets::toSpectrumTargets)
+        val scaling =
+            settings.settings.map {
+                if (it.isSpectrumNormalized) SpectrumScaling.Normalized else SpectrumScaling.AsPlayed
+            }
+        TuneSources(
+            editor = profileEditor,
+            catalog = autoEqCatalog,
+            importCurve = graphicEqImporter::import,
+            spectrum = VisualizerSpectrum(VisualizerCaptures, targets, scaling),
+            effects = effectController.state,
+        )
+    }
+
     val backupFiles: BackupFiles by lazy { BackupFiles(appContext.contentResolver) }
 
     val pairedDevices: PairedDevices by lazy { AndroidPairedDevices(appContext) }
@@ -127,7 +151,7 @@ class AppContainer(
         AnnouncedSessions(DataStoreSessionRepository(preferences("sessions"), ::bootCount), scope)
     }
 
-    val activeProfile: ActiveProfile by lazy { SelectedProfile(profiles, settings) }
+    val activeProfile: ActiveProfile by lazy { SelectedProfile(profiles, settings, profileEditor.library) }
 
     val dumpPermission: DumpPermission by lazy {
         DumpPermission(appContext, ShizukuApp(appContext)) { enhancedSessions.refresh() }

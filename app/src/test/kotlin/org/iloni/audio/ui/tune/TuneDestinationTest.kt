@@ -1,0 +1,247 @@
+package org.iloni.audio.ui.tune
+
+import android.Manifest
+import android.app.Activity
+import android.app.Application
+import android.content.Intent
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.lifecycle.Lifecycle
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.update
+import org.iloni.audio.autoeq.AutoEqCatalog
+import org.iloni.audio.autoeq.AutoEqCurve
+import org.iloni.audio.autoeq.AutoEqEntry
+import org.iloni.audio.autoeq.AutoEqFilter
+import org.iloni.audio.autoeq.AutoEqPoint
+import org.iloni.audio.autoeq.AutoEqSnapshot
+import org.iloni.audio.autoeq.AutoEqSource
+import org.iloni.audio.autoeq.GraphicEqError
+import org.iloni.audio.autoeq.GraphicEqImport
+import org.iloni.audio.autoeq.GraphicEqResult
+import org.iloni.audio.data.EditedProfiles
+import org.iloni.audio.data.Profile
+import org.iloni.audio.data.ProfileEditor
+import org.iloni.audio.data.ProfileId
+import org.iloni.audio.dsp.ControllerState
+import org.iloni.audio.dsp.ProcessingSettings
+import org.iloni.audio.ui.theme.AudioTheme
+import org.iloni.audio.visualizer.SpectrumFrame
+import org.iloni.audio.visualizer.SpectrumScaling
+import org.iloni.audio.visualizer.SpectrumSmoother
+import org.iloni.audio.visualizer.SpectrumSource
+import org.iloni.audio.visualizer.SpectrumTap
+import org.iloni.audio.visualizer.powersOf
+import org.iloni.audio.visualizer.tone
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+
+@RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w360dp-h840dp")
+class TuneDestinationTest {
+    @get:Rule
+    val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private val home = Profile(ProfileId(1), "Home", ProcessingSettings())
+    private val car = Profile(ProfileId(2), "Car", ProcessingSettings())
+    private val profiles = EditedProfiles(home, car)
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
+    private val listeners = MutableStateFlow(0)
+    private var file: GraphicEqResult = GraphicEqResult.Failure(GraphicEqError.NoGraphicEq)
+
+    private val spectrum =
+        object : SpectrumSource {
+            override val frames: Flow<SpectrumFrame?> =
+                flow {
+                    listeners.update { it + 1 }
+                    try {
+                        val spectrum = SpectrumSmoother().add(powersOf(tone(1_000.0, -20.0)), 500.0)
+                        emit(SpectrumFrame(spectrum, SpectrumTap.Player, SpectrumScaling.AsPlayed))
+                        awaitCancellation()
+                    } finally {
+                        listeners.update { it - 1 }
+                    }
+                }
+        }
+
+    private val sources =
+        TuneSources(
+            editor = ProfileEditor(profiles, scope),
+            catalog = NoCatalog,
+            importCurve = { GraphicEqImport("my-curve.txt", file) },
+            spectrum = spectrum,
+            effects = MutableStateFlow(ControllerState()),
+        )
+
+    private fun show() = compose.setContent { AudioTheme { TuneDestination(sources, isDev = true, {}, {}) } }
+
+    private fun allowMicrophone() =
+        shadowOf(ApplicationProvider.getApplicationContext<Application>())
+            .grantPermissions(Manifest.permission.RECORD_AUDIO)
+
+    private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction())
+
+    /** Picks a file, with [meanwhile] while Android's picker is open. */
+    private fun importFile(meanwhile: () -> Unit = {}) {
+        button("Import a .txt file").performClick()
+        val request = shadowOf(compose.activity).nextStartedActivityForResult
+        assertEquals(Intent.ACTION_OPEN_DOCUMENT, request.intent.action)
+        compose.runOnUiThread(meanwhile)
+        compose.waitForIdle()
+        compose.runOnUiThread {
+            shadowOf(compose.activity).receiveResult(
+                request.intent,
+                Activity.RESULT_OK,
+                Intent().setData(Uri.parse("content://files/1")),
+            )
+        }
+        compose.waitForIdle()
+    }
+
+    @After
+    fun stop() = scope.cancel()
+
+    @Test
+    fun `it changes the active profile and stores that`() {
+        show()
+        button("Bass boost").performClick()
+        compose.waitForIdle()
+
+        assertTrue(profiles.settings(home.id) != ProcessingSettings())
+        assertEquals(ProcessingSettings(), profiles.settings(car.id))
+    }
+
+    @Test
+    fun `the spectrum is there only while the screen is in front`() {
+        allowMicrophone()
+        show()
+        compose.onNodeWithText("Spectrum:", substring = true).assertIsDisplayed()
+        assertEquals(1, listeners.value)
+
+        // Still visible, as behind a dialog of another app.
+        compose.activityRule.scenario.moveToState(Lifecycle.State.STARTED)
+        compose.waitForIdle()
+        assertEquals(0, listeners.value)
+
+        compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
+        compose.waitForIdle()
+        assertEquals(1, listeners.value)
+    }
+
+    @Test
+    fun `without the permission nothing listens, and it explains before Android asks`() {
+        show()
+        assertEquals(0, listeners.value)
+        button("Show the live spectrum").performClick()
+        compose.onNodeWithText("records nothing", substring = true).assertIsDisplayed()
+        assertNull(shadowOf(compose.activity).lastRequestedPermission)
+
+        button("Continue").performClick()
+        compose.waitForIdle()
+        assertEquals(
+            listOf(Manifest.permission.RECORD_AUDIO),
+            shadowOf(compose.activity).lastRequestedPermission.requestedPermissions.toList(),
+        )
+    }
+
+    @Test
+    fun `Android's last refusal is told from its first, and from a dialog that was only closed`() {
+        // The first refusal, and closing the first dialog.
+        assertFalse(isRefusedForGood(hadRefusedOnce = false, hasRefusedOnce = true, answeredAfterMs = 3_000))
+        assertFalse(isRefusedForGood(hadRefusedOnce = false, hasRefusedOnce = false, answeredAfterMs = 3_000))
+        // The second refusal, and every request after it, which Android answers by itself.
+        assertTrue(isRefusedForGood(hadRefusedOnce = true, hasRefusedOnce = false, answeredAfterMs = 3_000))
+        assertTrue(isRefusedForGood(hadRefusedOnce = false, hasRefusedOnce = false, answeredAfterMs = 150))
+    }
+
+    @Test
+    fun `the headphones opened for one profile do not open again when it is back`() {
+        show()
+
+        fun select(id: ProfileId) {
+            compose.runOnUiThread { profiles.state.update { it?.copy(activeId = id) } }
+            compose.waitForIdle()
+        }
+        button("Choose headphones").performClick()
+        select(car.id)
+        select(home.id)
+
+        compose.onNodeWithText("Search headphones").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a file becomes the profile's curve under its name`() {
+        file = GraphicEqResult.Success(AutoEqCurve(listOf(AutoEqPoint(20f, -3f), AutoEqPoint(20_000f, 2f))))
+        show()
+        importFile()
+
+        assertEquals(
+            "my-curve.txt",
+            profiles
+                .settings(home.id)
+                ?.autoEq
+                ?.reference
+                ?.name,
+        )
+        compose.onNodeWithText("my-curve.txt").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a file that is none of these says why, until one is`() {
+        show()
+        importFile()
+        assertNull(profiles.settings(home.id)?.autoEq?.curve)
+        compose.onNodeWithText("The file has no", substring = true).assertIsDisplayed()
+
+        file = GraphicEqResult.Success(AutoEqCurve(listOf(AutoEqPoint(20f, -3f), AutoEqPoint(20_000f, 2f))))
+        importFile()
+        compose.onNodeWithText("The file has no", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `a curve does not go to a profile that became active while it was chosen`() {
+        file = GraphicEqResult.Success(AutoEqCurve(listOf(AutoEqPoint(20f, -3f), AutoEqPoint(20_000f, 2f))))
+        show()
+        importFile(meanwhile = { profiles.state.update { it?.copy(activeId = car.id) } })
+
+        assertNull(profiles.settings(car.id)?.autoEq?.curve)
+        assertNull(profiles.settings(home.id)?.autoEq?.curve)
+    }
+}
+
+private object NoCatalog : AutoEqCatalog {
+    override suspend fun search(
+        query: String,
+        filter: AutoEqFilter,
+        limit: Int,
+    ): List<AutoEqEntry> = emptyList()
+
+    override suspend fun sources(): List<AutoEqSource> = emptyList()
+
+    override suspend fun curve(id: Long): AutoEqCurve? = null
+
+    override suspend fun snapshot(): AutoEqSnapshot = throw UnsupportedOperationException()
+}

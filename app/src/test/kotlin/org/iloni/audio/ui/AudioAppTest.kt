@@ -1,11 +1,14 @@
 package org.iloni.audio.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
@@ -74,8 +77,10 @@ class AudioAppTest {
                     switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
                     profiles = { DestinationScaffold(Destination.Profiles, isDev) { Text("All profiles") } },
                     settings = { DestinationScaffold(Destination.Settings, isDev) { Text("All settings") } },
-                ) {
-                    TunePlaceholder(isDev, { Text("A notice") })
+                ) { onOpenSwitcher ->
+                    DestinationScaffold(Destination.Tune, isDev) { insets ->
+                        TextButton(onOpenSwitcher, Modifier.padding(insets)) { Text("The screen Tune") }
+                    }
                 }
             }
         }
@@ -197,6 +202,14 @@ class AudioAppTest {
 
         assertEquals(listOf("2"), selected)
         compose.onNodeWithText("Switch profile").assertDoesNotExist()
+    }
+
+    @Test
+    fun `Tune can open the switcher`() {
+        show()
+
+        compose.onNodeWithText("The screen Tune").performClick()
+        compose.onNodeWithText("Switch profile").assertIsDisplayed()
     }
 
     @Test

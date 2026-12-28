@@ -16,6 +16,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -24,7 +25,6 @@ import org.iloni.audio.routing.BluetoothAccess
 import org.iloni.audio.routing.Connection
 import org.iloni.audio.routing.label
 import org.iloni.audio.ui.AudioApp
-import org.iloni.audio.ui.TunePlaceholder
 import org.iloni.audio.ui.banners.TuneNotice
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
 import org.iloni.audio.ui.profiles.ProfilesDestination
@@ -33,10 +33,13 @@ import org.iloni.audio.ui.profiles.profileIdOf
 import org.iloni.audio.ui.profiles.toSwitcherState
 import org.iloni.audio.ui.settings.SettingsDestination
 import org.iloni.audio.ui.theme.AudioAppTheme
+import org.iloni.audio.ui.tune.TuneDestination
 import java.io.IOException
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as AudioApplication).container }
+
+    private var creating: Job? = null
 
     private var askedForBluetoothAt = 0L
     private val bluetoothRequest =
@@ -88,8 +91,14 @@ class MainActivity : ComponentActivity() {
                                     onAllowBluetooth = actions.onAllowBluetooth,
                                 )
                             },
-                        ) {
-                            TunePlaceholder(container.appInfo.isDev, { TuneNotice(container.noticeSources) })
+                        ) { onOpenSwitcher ->
+                            TuneDestination(
+                                sources = container.tuneSources,
+                                isDev = container.appInfo.isDev,
+                                onChooseProfile = onOpenSwitcher,
+                                onCreateProfile = ::createProfile,
+                                notice = { TuneNotice(container.noticeSources) },
+                            )
                         }
                     }
                 }
@@ -106,6 +115,15 @@ class MainActivity : ComponentActivity() {
         container.processing.startIfOn()
         // It can have been given in Android's settings.
         container.bluetoothAccess.refresh()
+    }
+
+    /** A second tap before the first has shown an effect would make another one. */
+    private fun createProfile() {
+        if (creating?.isActive == true) return
+        creating =
+            store(R.string.select_failed) {
+                container.profiles.select(container.profiles.create(getString(R.string.first_profile)))
+            }
     }
 
     private fun switcherActions() =
@@ -139,7 +157,7 @@ class MainActivity : ComponentActivity() {
     private fun store(
         @StringRes failure: Int = R.string.change_failed,
         action: suspend () -> Unit,
-    ) {
+    ): Job =
         lifecycleScope.launch {
             try {
                 action()
@@ -149,7 +167,6 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this@MainActivity, failure, Toast.LENGTH_LONG).show()
             }
         }
-    }
 
     private fun openAppSettings() =
         startActivity(

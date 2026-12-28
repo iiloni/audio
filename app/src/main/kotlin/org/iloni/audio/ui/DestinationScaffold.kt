@@ -98,17 +98,3 @@ fun PageScaffold(
 }
 
 private const val NOTICE_SHARE = 0.4f
-
-/** Says that there is nothing to tune yet. The real screen replaces this one. */
-@Composable
-fun TunePlaceholder(
-    isDev: Boolean,
-    notice: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) = DestinationScaffold(Destination.Tune, isDev, modifier, notice) { insets ->
-    Text(
-        text = stringResource(R.string.tune_placeholder),
-        modifier = Modifier.padding(insets).padding(16.dp),
-        style = MaterialTheme.typography.bodyLarge,
-    )
-}
