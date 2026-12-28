@@ -88,10 +88,18 @@ fun ProfileLibrary.connectionChoices(
     id: ProfileId,
     paired: List<Connection.Bluetooth>,
     bypassName: String,
+    /** What to call a profile that this version cannot read, which can still have connections. */
+    unreadableName: String,
 ): List<ConnectionChoice> =
     (listOf(Connection.Speaker, Connection.Wired) + paired.sortedBy { it.name?.lowercase() })
         .map { it to boundTo(it) }
         .filter { (_, holder) -> holder != id }
         .map { (connection, holder) ->
-            ConnectionChoice(connection, if (holder == ProfileId.BYPASS) bypassName else holder?.let(::profile)?.name)
+            val name =
+                when (holder) {
+                    null -> null
+                    ProfileId.BYPASS -> bypassName
+                    else -> profile(holder)?.name ?: unreadableName
+                }
+            ConnectionChoice(connection, name)
         }

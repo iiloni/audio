@@ -109,6 +109,41 @@ class ProfilesScreenTest {
     }
 
     @Test
+    @Config(qualifiers = COVER)
+    fun `the list is where it was after a look at a profile`() {
+        val many = List(30) { home.copy(id = ProfileId(it + 10L), name = "Profile $it", isDefault = false) }
+        state = ProfilesState(listOf(bypass) + many, emptyList())
+        show()
+
+        row("Profile 25").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Back").performClick()
+
+        row("Profile 25").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the dialog says why there are no Bluetooth devices`() {
+        var canRead by mutableStateOf(false)
+        compose.setContent {
+            AudioTheme {
+                ConnectionDialog(
+                    choices = listOf(ConnectionChoice(Connection.Speaker, "Car")),
+                    onAllowBluetooth = { log += "allow" }.takeUnless { canRead },
+                    onTurnOnBluetooth = { log += "turn on" }.takeIf { canRead },
+                    onDismiss = {},
+                    onChoose = { log += "choose ${it.connection}" },
+                )
+            }
+        }
+        compose.onNodeWithText("Now bound to Car").assertExists()
+        row("Show Bluetooth devices").performClick()
+        canRead = true
+        compose.onNodeWithText("Show Bluetooth devices").assertDoesNotExist()
+        row("Turn on Bluetooth").performClick()
+        assertEquals(listOf("allow", "turn on"), log)
+    }
+
+    @Test
     @Config(qualifiers = UNFOLDED)
     fun `a wide window has the list and the active profile side by side`() {
         show()

@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import kotlinx.coroutines.flow.map
+import org.iloni.audio.R
 import org.iloni.audio.data.DismissedBanners
 import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.diagnostics.Conflict
@@ -53,13 +54,17 @@ fun visibleConflicts(
 @Composable
 fun rememberSetProcessing(processing: Processing): (isOn: Boolean) -> Unit {
     val context = LocalContext.current
+    val storing = rememberStoring()
+    val sayNotStored = { storing.say(R.string.change_failed) }
     val launcher =
-        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { processing.turnOn() }
-    return remember(processing, context, launcher) {
+        rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {
+            processing.turnOn(sayNotStored)
+        }
+    return remember(processing, context, launcher, storing) {
         { isOn ->
             when {
-                !isOn -> processing.turnOff()
-                context.mayNotify() -> processing.turnOn()
+                !isOn -> processing.turnOff(sayNotStored)
+                context.mayNotify() -> processing.turnOn(sayNotStored)
                 else -> launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
             }
         }
@@ -81,7 +86,7 @@ fun TuneNotice(
     sources: NoticeSources,
     modifier: Modifier = Modifier,
 ) {
-    val isOn by remember(sources) { sources.settings.settings.map { it.isProcessingOn } }
+    val isOn by remember(sources) { sources.settings.settings.map { now -> now.isProcessingOn.takeIf { now.isRead } } }
         .collectAsStateWithLifecycle(initialValue = null)
     val state by sources.processing.state.collectAsStateWithLifecycle()
     val dismissed by sources.dismissed.dismissed.collectAsStateWithLifecycle(initialValue = null)
@@ -89,7 +94,7 @@ fun TuneNotice(
     val setProcessing = rememberSetProcessing(sources.processing)
     val storing = rememberStoring()
     val context = LocalContext.current
-    // Nothing until the setting is read, rather than claim for a moment that it is off.
+    // Nothing while the setting is not read, or cannot be, rather than claim that it is off.
     val switch = isOn?.let { mainSwitchOf(it, state) } ?: return
     val conflict = visibleConflicts(surroundings, dismissed).firstOrNull()
     if (!switch.isOn || switch.failure != null) {

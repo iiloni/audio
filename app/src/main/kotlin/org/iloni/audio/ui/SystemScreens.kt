@@ -43,6 +43,8 @@ class SystemScreens(
 
     fun openSound() = openFirst(Intent(Settings.ACTION_SOUND_SETTINGS))
 
+    fun openBluetooth() = openFirst(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+
     fun openSoundAssistant() =
         openFirst(
             context.packageManager.getLaunchIntentForPackage(SOUND_ASSISTANT),

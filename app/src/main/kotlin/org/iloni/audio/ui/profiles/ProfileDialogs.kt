@@ -102,11 +102,15 @@ internal fun DeleteDialog(
     )
 }
 
-/** Picks what else gets this profile. [onAllowBluetooth] is null once the paired devices can be read. */
+/**
+ * Picks what else gets this profile. [onAllowBluetooth] and [onTurnOnBluetooth] are for what keeps the paired devices from
+ * being read, and null if that is not it.
+ */
 @Composable
 internal fun ConnectionDialog(
     choices: List<ConnectionChoice>,
     onAllowBluetooth: (() -> Unit)?,
+    onTurnOnBluetooth: (() -> Unit)?,
     onDismiss: () -> Unit,
     onChoose: (ConnectionChoice) -> Unit,
 ) {
@@ -138,6 +142,17 @@ internal fun ConnectionDialog(
                                 onClick = onAllowBluetooth,
                                 shapes = shapes,
                                 text = stringResource(R.string.show_bluetooth_text),
+                                icon = R.drawable.ic_output_bluetooth,
+                            )
+                        }
+                    }
+                    if (onTurnOnBluetooth != null) {
+                        row { shapes ->
+                            ActionRow(
+                                title = stringResource(R.string.turn_on_bluetooth),
+                                onClick = onTurnOnBluetooth,
+                                shapes = shapes,
+                                text = stringResource(R.string.turn_on_bluetooth_text),
                                 icon = R.drawable.ic_output_bluetooth,
                             )
                         }

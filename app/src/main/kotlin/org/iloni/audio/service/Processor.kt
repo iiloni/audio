@@ -13,6 +13,7 @@ import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.iloni.audio.dsp.DeviceEffects
 import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.routing.DetectedOutput
 import org.iloni.audio.routing.Playback
@@ -42,6 +43,15 @@ class Processor(
 
     /** What is followed now, or null while it does not run. The effects can be a moment behind. */
     val input: StateFlow<ProcessingInput?> = mutableInput.asStateFlow()
+
+    @Volatile
+    private var device: DeviceEffects? = null
+
+    /** See [EffectController.describeDevice]. It is found out once, or again as long as something is missing. */
+    suspend fun describeDevice(): DeviceEffects =
+        device ?: withContext(worker) {
+            controller.describeDevice().also { if (it.limits != null && it.system != null) device = it }
+        }
 
     /**
      * Processes until it is cancelled, and then releases every effect. One that is started meanwhile waits for that, so that

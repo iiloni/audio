@@ -276,8 +276,11 @@ class SettingsScreenTest {
         row("Allow with Shizuku").assertIsNotEnabled()
         setup = setup.copy(isGranting = false, lastResult = DumpPermission.Result.FAILED)
         compose.onNodeWithText("Try the command below", substring = true).assertExists()
-        setup = setup.copy(shizuku = ShizukuState.REFUSED)
+        setup = setup.copy(shizuku = ShizukuState.REFUSED, lastResult = DumpPermission.Result.REFUSED)
         row("Allow with Shizuku").assertIsNotEnabled()
+        compose.onNodeWithText("Shizuku wasn't allowed to do it.").assertExists()
+        setup = setup.copy(shizuku = ShizukuState.READY)
+        compose.onNodeWithText("Shizuku wasn't allowed to do it.").assertDoesNotExist()
     }
 
     @Test

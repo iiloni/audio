@@ -7,6 +7,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.CoroutineScope
@@ -33,7 +34,13 @@ class Storing(
 
     fun say(
         @StringRes text: Int,
-    ) = Toast.makeText(context, text, Toast.LENGTH_LONG).show()
+    ) = say(context.getString(text))
+
+    /** From any thread, and also once the screen or its activity is gone. */
+    fun say(text: String) =
+        ContextCompat.getMainExecutor(context).execute {
+            Toast.makeText(context.applicationContext, text, Toast.LENGTH_LONG).show()
+        }
 }
 
 @Composable

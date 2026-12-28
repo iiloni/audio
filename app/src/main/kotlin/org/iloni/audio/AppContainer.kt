@@ -176,7 +176,8 @@ class AppContainer(
             dumpPermission = dumpPermission,
             enhancedSessions = enhancedSessions,
             missingAccess = ::missingAccess,
-            effects = effectController,
+            controller = effectController.state,
+            describeDevice = processor::describeDevice,
             output = router.output,
             eventLog = eventLog,
         )

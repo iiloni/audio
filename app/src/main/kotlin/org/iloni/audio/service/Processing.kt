@@ -65,10 +65,11 @@ class Processing(
             if (isOn && (isRunning || isStarting)) switchOff() else switchOn()
         }
 
-    fun turnOn(): Job = inOrder { switchOn() }
+    /** Calls [onNotStored], from any thread, if storage refuses it. Then nothing has changed. */
+    fun turnOn(onNotStored: () -> Unit = {}): Job = inOrder(onNotStored) { switchOn() }
 
-    /** The service sees the setting, stops and releases every effect. */
-    fun turnOff(): Job = inOrder { switchOff() }
+    /** The service sees the setting, stops and releases every effect. [onNotStored] is as in [turnOn]. */
+    fun turnOff(onNotStored: () -> Unit = {}): Job = inOrder(onNotStored) { switchOff() }
 
     /** See [ActiveProfile.setBypassed]. */
     fun setBypassed(isBypassed: Boolean): Job = inOrder { profile.setBypassed(isBypassed) }
@@ -128,13 +129,17 @@ class Processing(
     }
 
     /** One after the other, in the order of the calls: the mutex is fair, and each call gets in line at once. */
-    private fun inOrder(action: suspend () -> Unit): Job =
+    private fun inOrder(
+        onNotStored: () -> Unit = {},
+        action: suspend () -> Unit,
+    ): Job =
         scope.launch(start = CoroutineStart.UNDISPATCHED) {
             mutex.withLock {
                 try {
                     action()
                 } catch (e: IOException) {
                     Log.w(TAG, "Not stored, so nothing has changed", e)
+                    onNotStored()
                 }
             }
         }

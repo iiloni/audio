@@ -112,8 +112,13 @@ private fun ColumnScope.PermissionStep(
     val problem =
         when (setup.lastResult) {
             null, DumpPermission.Result.GRANTED -> null
-            DumpPermission.Result.SHIZUKU_NOT_RUNNING -> R.string.shizuku_not_running
-            DumpPermission.Result.REFUSED -> R.string.shizuku_was_refused
+
+            // Said above already, for as long as it is so.
+            DumpPermission.Result.SHIZUKU_NOT_RUNNING -> null
+
+            // The user can have allowed it in Shizuku since.
+            DumpPermission.Result.REFUSED -> R.string.shizuku_was_refused.takeIf { setup.shizuku != ShizukuState.READY }
+
             DumpPermission.Result.FAILED -> R.string.shizuku_failed
         }
     if (problem != null) {

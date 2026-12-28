@@ -49,7 +49,11 @@ fun ProcessingSettings.summary(resources: Resources): List<SummaryLine> =
         if (limiter.isOn) {
             line(R.string.summary_limiter, resources.getString(R.string.summary_above, db(limiter.thresholdDb)))
         }
-        if (!headroom.isAutomatic) line(R.string.summary_headroom, db(headroom.manualGainDb))
+        if (!headroom.isAutomatic &&
+            headroom.manualGainDb != 0f
+        ) {
+            line(R.string.summary_headroom, db(headroom.manualGainDb))
+        }
         if (balance.leftDb != balance.rightDb || balance.leftDb != 0f) {
             line(
                 R.string.summary_balance,

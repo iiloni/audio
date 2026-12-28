@@ -69,7 +69,8 @@ private sealed interface Picked {
 @Composable
 fun rememberBackupActions(sources: BackupSources): BackupActions {
     val storing = rememberStoring()
-    var writeError by remember { mutableStateOf<BackupError?>(null) }
+    val resources = LocalResources.current
+    val notSaved = stringResource(R.string.backup_not_saved)
     // The profile that is saved alone, by its id, or null for everything.
     var sharing by rememberSaveable { mutableStateOf<Long?>(null) }
     var importing by rememberSaveable { mutableStateOf<Uri?>(null) }
@@ -83,7 +84,12 @@ fun rememberBackupActions(sources: BackupSources): BackupActions {
                     withContext(NonCancellable) {
                         val backup = sources.backupOf(id)
                         val error = if (backup == null) BackupError.Unavailable else sources.files.write(uri, backup)
-                        if (error == null) storing.say(R.string.backup_saved) else writeError = error
+                        // Not in a dialog: a slow file can fail when the user is on another screen already.
+                        if (error == null) {
+                            storing.say(R.string.backup_saved)
+                        } else {
+                            storing.say("$notSaved\n${error.message(resources)}")
+                        }
                     }
                 }
             }
@@ -93,7 +99,6 @@ fun rememberBackupActions(sources: BackupSources): BackupActions {
     importing?.let { uri ->
         ImportOf(uri, sources, onDone = { importing = null })
     }
-    writeError?.let { ErrorDialog(R.string.backup_not_saved, it, onDismiss = { writeError = null }) }
 
     val fileName = stringResource(R.string.backup_file_name, LocalDate.now().toString())
     return remember(sources, storing, saver, opener, fileName) {
@@ -155,7 +160,7 @@ private fun ImportOf(
         null -> {}
 
         is Picked.Unreadable -> {
-            ErrorDialog(R.string.import_failed, now.error, onDone)
+            ErrorDialog(now.error, onDone)
         }
 
         is Picked.Readable -> {
@@ -176,12 +181,11 @@ private fun ImportOf(
 
 @Composable
 private fun ErrorDialog(
-    title: Int,
     error: BackupError,
     onDismiss: () -> Unit,
 ) = AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(stringResource(title)) },
+    title = { Text(stringResource(R.string.import_failed)) },
     text = { Text(error.message(LocalResources.current)) },
     confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.ok)) } },
 )

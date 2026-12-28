@@ -211,9 +211,12 @@ class ProcessingTest {
         runTest {
             settings.isStorageBroken = true
             val processing = processing()
+            var complaints = 0
 
-            processing.turnOn()
+            processing.turnOn { complaints++ }
+            processing.turnOff { complaints++ }
 
+            assertEquals(2, complaints)
             assertEquals(0, host.starts)
             assertEquals(ProcessingStatus.Off, processing.state.value.status)
         }

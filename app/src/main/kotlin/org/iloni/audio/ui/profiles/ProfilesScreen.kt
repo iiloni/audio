@@ -1,6 +1,7 @@
 package org.iloni.audio.ui.profiles
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -26,6 +27,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
@@ -81,6 +83,9 @@ fun ProfilesScreen(
     val onBack = { onOpen(null) }.takeIf { !isWide && shown != null }
     BackHandler(enabled = onBack != null) { onOpen(null) }
 
+    // Out here, as the list is gone while a compact window shows a profile.
+    val listScroll = rememberScrollState()
+
     PageScaffold(title, isDev, modifier, onBack) { insets ->
         val list = @Composable { listModifier: Modifier ->
             ProfileList(
@@ -89,6 +94,7 @@ fun ProfilesScreen(
                 shown = shown?.id.takeIf { isWide },
                 onOpen = onOpen,
                 onCreate = { onDialog(ProfileDialog.Create) },
+                scroll = listScroll,
                 modifier = listModifier,
             )
         }
@@ -98,7 +104,8 @@ fun ProfilesScreen(
                 onOpen(profile.id)
                 onDialog(it)
             }
-            Details(profile, actions, openDialog, hasTitle = isWide, detailsModifier)
+            // Another profile starts at its top.
+            key(profile.id) { Details(profile, actions, openDialog, hasTitle = isWide, detailsModifier) }
         }
         val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
         if (isWide) {
@@ -170,11 +177,12 @@ private fun ProfileList(
     shown: ProfileId?,
     onOpen: (ProfileId) -> Unit,
     onCreate: () -> Unit,
+    scroll: ScrollState,
     modifier: Modifier = Modifier,
 ) {
     Column(modifier = modifier.padding(horizontal = 16.dp)) {
         Column(
-            modifier = Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 8.dp),
+            modifier = Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
             RowGroup(modifier = if (shown == null) Modifier else Modifier.selectableGroup()) {

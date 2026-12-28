@@ -116,6 +116,10 @@
     <string name="connection_taken">Now bound to %1$s</string>
     <string name="show_bluetooth">Show Bluetooth devices</string>
     <string name="show_bluetooth_text">Android asks for access to nearby devices first.</string>
+    <string name="turn_on_bluetooth">Turn on Bluetooth</string>
+    <string name="turn_on_bluetooth_text">Android only names your paired devices while it is on.</string>
+    <!-- In place of a name in "Now bound to %1$s". -->
+    <string name="unreadable_profile">a profile that can\'t be read</string>
     <string name="connection_car">Car</string>
     <string name="connection_bluetooth">Bluetooth device</string>
     <string name="connection_wired_kinds">USB-C or 3.5 mm</string>
@@ -149,7 +153,7 @@
     <!-- %1$s is a date such as 2026-12-31. -->
     <string name="backup_file_name">audio-backup-%1$s.json</string>
     <string name="backup_saved">Saved</string>
-    <string name="backup_not_saved">Not saved</string>
+    <string name="backup_not_saved">The backup wasn\'t saved.</string>
     <string name="backup_unavailable">The file can\'t be opened. It may have been moved or deleted, or there is no space left.</string>
     <string name="backup_too_large">It is larger than %1$d MB.</string>
     <string name="backup_not_one">This isn\'t a backup from this app, or part of it is missing.</string>
@@ -207,6 +211,7 @@
     <string name="samsung_action">Open sound settings</string>
 
     <!-- Settings -->
+    <string name="settings_unreadable">Your settings can\'t be read right now. The app keeps trying.</string>
     <string name="players_group">Finding players</string>
     <string name="legacy_mode">Legacy Mode</string>
     <string name="legacy_mode_text">Processes everything that plays at once, instead of each player by itself. Turn it on only if a player isn\'t processed and enhanced detection doesn\'t find it either.</string>

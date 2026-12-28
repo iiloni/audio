@@ -12,6 +12,7 @@ import org.iloni.audio.data.carAudio
 import org.iloni.audio.data.carScreen
 import org.iloni.audio.data.tuned
 import org.iloni.audio.dsp.BassTunerSettings
+import org.iloni.audio.dsp.HeadroomSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.routing.Connection
 import org.junit.Assert.assertEquals
@@ -64,7 +65,7 @@ class ProfilesStateTest {
 
     @Test
     fun `what can be added says who has it now, and leaves out what the profile has already`() {
-        val choices = library.connectionChoices(home.id, listOf(carAudio, buds), "Off")
+        val choices = library.connectionChoices(home.id, listOf(carAudio, buds), "Off", "unreadable")
 
         assertEquals(
             listOf(
@@ -77,8 +78,25 @@ class ProfilesStateTest {
     }
 
     @Test
+    fun `a connection of a profile that cannot be read is not offered as free`() {
+        val newer = library.copy(bindings = library.bindings + Binding(Connection.Wired, ProfileId(99)))
+
+        val choices = newer.connectionChoices(home.id, emptyList(), "Off", "unreadable")
+
+        assertEquals(
+            ConnectionChoice(Connection.Wired, "unreadable"),
+            choices.single {
+                it.connection ==
+                    Connection.Wired
+            },
+        )
+    }
+
+    @Test
     fun `a summary has only what changes the sound`() {
         assertEquals(emptyList<SummaryLine>(), ProcessingSettings().summary(resources))
+        val manual = ProcessingSettings(headroom = HeadroomSettings(isAutomatic = false, manualGainDb = 0f))
+        assertEquals(emptyList<SummaryLine>(), manual.summary(resources))
         // Every module of this one is off, but for the limiter, the headroom and the balance, which do not depend on a switch.
         assertEquals(
             listOf("Limiter: Above -3.3 dB", "Input gain: -7.3 dB", "Balance: Left -1.5 dB, right -0.1 dB"),

@@ -4,6 +4,8 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -17,6 +19,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -25,20 +29,23 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.withContext
+import org.iloni.audio.R
 import org.iloni.audio.data.AppSettings
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.diagnostics.DeviceFacts
 import org.iloni.audio.diagnostics.DiagnosticsReport
 import org.iloni.audio.diagnostics.EventLog
 import org.iloni.audio.diagnostics.RealNames
+import org.iloni.audio.dsp.ControllerState
 import org.iloni.audio.dsp.DeviceEffects
-import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.routing.DetectedOutput
 import org.iloni.audio.service.DumpPermission
 import org.iloni.audio.service.EnhancedAccess
 import org.iloni.audio.service.EnhancedSessions
 import org.iloni.audio.service.ProcessingState
 import org.iloni.audio.service.ProcessingStatus
+import org.iloni.audio.ui.Destination
+import org.iloni.audio.ui.DestinationScaffold
 import org.iloni.audio.ui.SystemScreens
 import org.iloni.audio.ui.backup.BackupSources
 import org.iloni.audio.ui.backup.rememberBackupActions
@@ -60,8 +67,9 @@ class SettingsSources(
     val dumpPermission: DumpPermission,
     val enhancedSessions: EnhancedSessions,
     val missingAccess: () -> Set<EnhancedAccess>,
-    /** Only asked what it is doing and what the device takes. */
-    val effects: EffectController,
+    val controller: StateFlow<ControllerState>,
+    /** What the effects of this device are. It can take a moment. */
+    val describeDevice: suspend () -> DeviceEffects,
     val output: StateFlow<DetectedOutput?>,
     val eventLog: EventLog,
 )
@@ -89,6 +97,13 @@ fun SettingsDestination(
     val processing by sources.notices.processing.state
         .collectAsStateWithLifecycle()
     val now = settings ?: return
+    if (!now.isRead) {
+        // The defaults stand in for them, and would look like the user's own.
+        DestinationScaffold(Destination.Settings, sources.appInfo.isDev, modifier) { insets ->
+            Text(stringResource(R.string.settings_unreadable), Modifier.padding(insets).padding(16.dp))
+        }
+        return
+    }
     LookForSessions(sources)
     BackHandler(enabled = page != Page.Settings) { page = Page.Settings }
     pages.SaveableStateProvider(page) {
@@ -247,13 +262,11 @@ private fun DiagnosticsPage(
     val shizukuState by shizuku.state.collectAsStateWithLifecycle(shizuku.currentState())
     val output by sources.output.collectAsStateWithLifecycle()
     val events by sources.eventLog.entries.collectAsStateWithLifecycle()
-    val controller by sources.effects.state.collectAsStateWithLifecycle()
+    val controller by sources.controller.collectAsStateWithLifecycle()
     val surroundings = rememberOnResume(sources, sources.notices.surroundings)
     val showsNotifications = rememberOnResume(context) { context.showsNotifications() }
     // Both talk to the audio server, which can take a moment.
-    val effects by produceState<DeviceEffects?>(null, sources) {
-        value = withContext(Dispatchers.Default) { sources.effects.describeDevice() }
-    }
+    val effects by produceState<DeviceEffects?>(null, sources) { value = sources.describeDevice() }
     val device by produceState<DeviceFacts?>(null, context) {
         value = withContext(Dispatchers.Default) { DeviceFacts.of(context) }
     }
