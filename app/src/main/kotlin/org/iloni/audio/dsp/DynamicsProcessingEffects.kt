@@ -10,16 +10,18 @@ import java.util.UUID
 class DynamicsProcessingEffects(
     private val audioManager: AudioManager,
 ) : SessionEffects {
-    /** Whether a refused constructor's effect can still be somewhere. */
+    /** How often to look for a refused constructor's effect that can still be somewhere. */
     @Volatile
-    private var mayHaveLeftOne = false
+    private var collectionsLeft = 0
+
+    override val canLook get() = bareEffect != null
 
     override fun create(
         sessionId: Int,
         spec: EffectSpec,
         onControlLost: () -> Unit,
     ): SessionEffect {
-        val created = DynamicsProcessingEffect(createNew(sessionId, spec.toConfig()), onControlLost)
+        val created = DynamicsProcessingEffect(createNew(sessionId, spec.toConfig(), onControlLost), onControlLost)
         val effect = created.effect
         try {
             // Channels beyond the two in the config are copies of the right one, with its balance.
@@ -38,12 +40,19 @@ class DynamicsProcessingEffects(
      *
      * So this looks first. That also takes off what an app left behind that Android has ended, this one included: such an
      * effect stays on the player's session, still on.
+     *
+     * Another app can still come in between the look and the setup. Then [onTouched] is called.
      */
     private fun createNew(
         sessionId: Int,
         config: DynamicsProcessing.Config,
+        onTouched: () -> Unit,
     ): DynamicsProcessing {
-        if (isHeldByOther(sessionId) == true) throw NoControlException("Another app's DynamicsProcessing has control")
+        if (isHeldByOther(sessionId, onTouched) ==
+            true
+        ) {
+            throw NoControlException("Another app's DynamicsProcessing has control")
+        }
         val first = construct(sessionId, config)
         // A new one is off. This is another app's that came in between, or one left behind on a device that lets nobody look.
         val wasRunning =
@@ -53,8 +62,13 @@ class DynamicsProcessingEffects(
                 false
             }
         if (!wasRunning) return first
+        onTouched()
         first.release()
-        if (isHeldByOther(sessionId) == true) throw NoControlException("Another app's DynamicsProcessing was on")
+        if (isHeldByOther(sessionId, onTouched) ==
+            true
+        ) {
+            throw NoControlException("Another app's DynamicsProcessing was on")
+        }
         return construct(sessionId, config)
     }
 
@@ -65,7 +79,7 @@ class DynamicsProcessingEffects(
         try {
             attach(sessionId, config)
         } catch (e: EffectException) {
-            mayHaveLeftOne = true
+            collectionsLeft = COLLECTIONS
             releaseRefused()
             // Android has the same answer for other reasons, such as an effect that it cannot load.
             val isOther = e is NoControlException && isHeldByOther(sessionId) == false
@@ -87,17 +101,25 @@ class DynamicsProcessingEffects(
         System.runFinalization()
     }
 
-    override fun isHeldByOther(sessionId: Int): Boolean? {
+    override fun isHeldByOther(
+        sessionId: Int,
+        onReplaced: () -> Unit,
+    ): Boolean? {
         if (bareEffect == null) return null
         // It may have been in use still, and would look like another app's here.
-        if (mayHaveLeftOne) releaseRefused()
+        if (collectionsLeft > 0) {
+            collectionsLeft--
+            releaseRefused()
+        }
         val handle = bareEffect(AudioEffect.EFFECT_TYPE_DYNAMICS_PROCESSING, sessionId)
+        // Nobody tells a handle that it had control from the start (AOSP: `EffectBase::addHandle`), only that it has got it.
+        handle.setControlStatusListener { _, isGranted -> if (isGranted) onReplaced() }
         // The lowest priority has control only if nobody else is there.
         return try {
             !handle.hasControl()
         } finally {
             handle.release()
-        }.also { if (!it) mayHaveLeftOne = false }
+        }
     }
 
     /**
@@ -164,6 +186,9 @@ class DynamicsProcessingEffects(
         /** Its sound has the volume already. */
         const val GLOBAL_MIX = 0
         const val START_MS = 100L
+
+        /** Right after the refusal, and at the next looks, as it can still have been in use then. */
+        const val COLLECTIONS = 3
 
         /** `AudioEffect.EFFECT_TYPE_NULL`, which is hidden. */
         val ANY_ENGINE: UUID = UUID.fromString("ec7178ec-e5e1-4432-a3f4-4657e6795210")

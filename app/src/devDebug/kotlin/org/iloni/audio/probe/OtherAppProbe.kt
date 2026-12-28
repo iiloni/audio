@@ -5,6 +5,7 @@ import android.media.audiofx.DynamicsProcessing
 import android.media.audiofx.LoudnessEnhancer
 import android.media.audiofx.Visualizer
 import android.os.SystemClock
+import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.cancelAndJoin
@@ -12,6 +13,7 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonArray
@@ -27,6 +29,7 @@ import org.iloni.audio.service.ActiveProcessing
 import org.iloni.audio.service.ActiveProfile
 import org.iloni.audio.service.EffectTargets
 import org.iloni.audio.service.Processor
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Another equalizer on the same session, before, during and after: is the player ever louder than the volume gives?
@@ -106,6 +109,14 @@ private val rawCases: Map<String, suspend Scene.() -> Unit> =
             phase("ours released") { releaseOurs() }
             phase("other released") { other().release() }
         },
+        // Whether the looks report the collision that makes the player loud, and whether that can be undone.
+        "replaced during looks, then restored" to {
+            val reports = AtomicInteger()
+            phase("other on") { other().attach(session, HIGHEST, OTHER_DB) }
+            phase("replaced") { replaceWhile { looks.isHeldByOther(session) { reports.incrementAndGet() } } }
+            phase("after, ${reports.get()} reports") {}
+            phase("restored") { if (reports.get() > 0) looks.restoreVolume(setOf(session)) }
+        },
     )
 
 private val appCases: Map<String, suspend Scene.() -> Unit> =
@@ -161,8 +172,38 @@ private val appCases: Map<String, suspend Scene.() -> Unit> =
             phase("other on", LONG_MS) { other().attach(session, HIGHEST, OTHER_DB) }
             phase("other killed", LONG_MS) { killOther() }
         },
+        // Far more often than the app looks. It never finds the session free twice, so ours stays off.
+        "replaced during looks" to {
+            phase("other on") { other().attach(session, HIGHEST, OTHER_DB) }
+            phase("app on", APP_MS) { startApp() }
+            phase("replaced") { replaceWhile { controller?.lookAgain(isFirst = true) } }
+            phase("after", LONG_MS) {}
+        },
+        "both create at the same time" to {
+            startApp(isFollowing = false)
+            phase("app waits", APP_MS) {}
+            repeat(RACES) {
+                phase("race $it", APP_MS) {
+                    coroutineScope {
+                        launch(Dispatchers.IO) { isFollowed.value = true }
+                        delay(it * RACE_STEP_MS)
+                        other().attach(session, 0, OTHER_DB)
+                    }
+                }
+                phase("both off") {
+                    isFollowed.value = false
+                    other().release()
+                }
+            }
+        },
     )
 
+private const val RACES = 10
+private const val RACE_STEP_MS = 3L
+
+/** How often the other app replaces its effect at most, until that collides with one of our looks. */
+private const val COLLISIONS = 1500
+private const val LOOK_EVERY_MS = 2L
 private const val PHASE_MS = 1300L
 
 /** Long enough for the app to have looked twice, and to be measured after. */
@@ -184,8 +225,14 @@ private class Scene(
     private val meter = Visualizer(0)
     private var other: OtherApp? = null
     private var ours: DynamicsProcessing? = null
-    private var controller: EffectController? = null
+    val looks = DynamicsProcessingEffects(run.audioManager)
+    var controller: EffectController? = null
+        private set
+    val isFollowed = MutableStateFlow(true)
     private var aloneDb = 0.0
+
+    @Volatile
+    private var isLoud = false
 
     init {
         meter.enabled = false
@@ -210,7 +257,9 @@ private class Scene(
             launch(Dispatchers.Default) {
                 while (isActive) {
                     if (meter.getMeasurementPeakRms(measured) == Visualizer.SUCCESS) {
-                        peaks += SystemClock.elapsedRealtime() - started to measured.mPeak / 100.0
+                        val peak = measured.mPeak / 100.0
+                        peaks += SystemClock.elapsedRealtime() - started to peak
+                        if (phases.isNotEmpty() && peak > aloneDb + LOUDER_DB) isLoud = true
                     }
                     delay(WATCH_MS)
                 }
@@ -297,7 +346,28 @@ private class Scene(
 
     fun setPaused(isPaused: Boolean) = tone.setPaused(isPaused)
 
-    fun startApp() {
+    /** The other app replaces its effect again and again, and [look] runs meanwhile, until the player gets loud once. */
+    suspend fun replaceWhile(look: () -> Unit) =
+        coroutineScope {
+            val looking =
+                launch(Dispatchers.IO) {
+                    while (isActive) {
+                        look()
+                        delay(LOOK_EVERY_MS)
+                    }
+                }
+            isLoud = false
+            var replaced = 0
+            while (!isLoud && replaced < COLLISIONS) {
+                other().attach(session, HIGHEST, OTHER_DB)
+                replaced++
+            }
+            looking.cancelAndJoin()
+            Log.i("AudioProbe", "Replaced $replaced times, loud: $isLoud")
+        }
+
+    fun startApp(isFollowing: Boolean = true) {
+        isFollowed.value = isFollowing
         val effects = EffectController(DynamicsProcessingEffects(run.audioManager)).also { controller = it }
         val profile =
             object : ActiveProfile {
@@ -305,7 +375,7 @@ private class Scene(
 
                 override suspend fun setBypassed(isBypassed: Boolean) = Unit
             }
-        val targets = MutableStateFlow(EffectTargets.Players(listOf(AudioSession(session))))
+        val targets = isFollowed.map { EffectTargets.Players(if (it) listOf(AudioSession(session)) else emptyList()) }
         val processor = Processor(effects, targets, profile, run.audioManager.playback(), flowOf(null))
         scope.launch { processor.run() }
     }

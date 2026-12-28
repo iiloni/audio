@@ -115,20 +115,24 @@ noted. Levels are compared with the tone alone, at volume step 5 of 15:
 | Our refused constructor stays behind, the other app releases its effect or is killed, then we create ours | **+32 dB**, until the volume changes |
 | Our refused constructor stays behind, and the other app replaces its own effect | **+27 dB**, the same |
 | The other app has our priority, and we create ours | **+32 dB**, the same |
+| We only look, and the other app replaces its effect in that moment. Provoked: looks every 2 ms, up to 1500 replacements | **+27 dB** in 3 of 9 runs, the same |
 | Ours runs, and the other app creates its effect | **+27 dB**, the same. At step 2 it was +42 dB |
 
 What the app does about it (`DynamicsProcessingEffects`, `EffectController`), measured in the same way:
 
 - **It looks before it sets anything up.** A bare `AudioEffect` at the lowest priority attaches without a setup, has control only if nobody else is there, and can be released. Its constructor is
   hidden, but open to apps. This also takes off what a dead app has left behind. Such an engine refuses the first look and takes the second one.
-- **While another app is there, ours is not.** It looks every 2 seconds while something plays, for a moment each time, and goes on when the session was free twice in a row. Never louder than the tone
-  alone: whether the other app released its effect, was killed, only turned it off, replaced it six times during the looks, or had our own priority. Turned off, its effect still holds the session.
+- **While another app is there, ours is not.** It looks every 2 seconds while something plays, for a moment each time, and goes on when the session was free twice in a row. Nothing else tries a held
+  session again. Never louder than the tone alone: whether the other app released its effect, was killed, only turned it off, replaced it six times, or had our own priority. Turned off, its effect
+  still holds the session.
+- **A look can collide with a replacement,** as it keeps the engine for that moment. The bare effect is then told that it has got control, and the volume is restored as below. With the app looking
+  every 2 ms, it was never loud in 4500 replacements.
 - **When ours is taken over,** it is released at once, and another effect is started on the session for a moment, as the audio server sends the volume again whenever one starts
   (`EffectChain::process_l`). The player was loud for a few buffers. The meter keeps its peaks for 0.57 s and showed the burst for 0.53 s, so it cannot say how many. **This burst cannot be prevented
   from our side.**
 - A player that was paused at the takeover was not loud when it went on: pausing changes the volume, so it is sent again.
-- A refused constructor can still happen when another app comes in between the look and the setup. An explicit garbage collection then took the effect off, but only once the function that called the
-  constructor had returned.
+- **Another app can come in between the look and the setup.** Of 10 tries to create both at the same time, 2 were loud for a few buffers and none stayed so: ours is taken off and the volume restored.
+- What a refused constructor leaves behind is taken off by an explicit garbage collection, but only once the function that called it has returned.
 
 Not measured: all of this on the Fold 7, whose effect is an AIDL one of Samsung's, and with a real equalizer. With Bluetooth's absolute volume the headphones apply the volume, so there should be
 little for the engine to forget (inferred).

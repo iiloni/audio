@@ -139,7 +139,9 @@ class NoticesTest {
         compose.onNode(hasClickAction()).assertDoesNotExist()
 
         player = null
-        compose.onNodeWithText("Another app controls the sound of this player").assertIsDisplayed()
+        compose.onNodeWithText("Another app controls the sound of a player").assertIsDisplayed()
+        session = spotify.copy(effect = SessionState.HeldByOther("no control", goesOnByItself = false))
+        compose.onNodeWithText("play again", substring = true).assertIsDisplayed()
         session = spotify.copy(id = 0, packageName = null)
         compose.onNodeWithText("Another app controls the sound of all players").assertIsDisplayed()
     }

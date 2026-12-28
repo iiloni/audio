@@ -195,9 +195,10 @@
     <string name="notifications_off_text">Processing still works, but the quick bypass notification is hidden.</string>
     <!-- %1$s is a player, such as Spotify. "Audio" is this app. -->
     <string name="held_title">Another app controls the sound of %1$s</string>
-    <string name="held_title_unknown">Another app controls the sound of this player</string>
+    <string name="held_title_unknown">Another app controls the sound of a player</string>
     <string name="held_title_mix">Another app controls the sound of all players</string>
-    <string name="held_text">Your profile isn\'t applied. Turn off the other app, such as the equalizer Wavelet, or force stop it if this stays. Audio takes over within a few seconds.</string>
+    <string name="held_text">Your profile isn\'t applied there. Turn off the other app, such as the equalizer Wavelet, or force stop it if this stays. Audio takes over within a few seconds.</string>
+    <string name="held_text_play_again">Your profile isn\'t applied there. Turn off or force stop the other app, such as the equalizer Wavelet. Then pause the player and play again.</string>
     <string name="dismiss">Don\'t show again</string>
     <string name="battery_row">Battery use</string>
     <string name="battery_unrestricted">Unrestricted. Starts automatically when audio plays.</string>

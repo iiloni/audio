@@ -2,6 +2,7 @@ package org.iloni.audio.dsp
 
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -460,12 +461,78 @@ class EffectControllerTest {
         attach(7)
         effects.held.clear()
 
-        effects.isLookingPossible = false
-        repeat(3) { controller.lookAgain() }
         effects.failsToLook = true
         repeat(3) { controller.lookAgain() }
 
         assertEquals(held, sessionState(7))
+    }
+
+    @Test
+    fun `where nobody can look, it says so and tries again with the next call`() {
+        effects.canLook = false
+        effects.held += 7
+        controller.apply(settings)
+        attach(7)
+        effects.held.clear()
+        repeat(3) { controller.lookAgain() }
+        assertEquals(held.copy(goesOnByItself = false), sessionState(7))
+
+        attach(7)
+        assertEquals(SessionState.Processing(), sessionState(7))
+    }
+
+    @Test
+    fun `nothing but the looks tries a held session again, and a new series of them starts over`() {
+        effects.held += 7
+        controller.apply(settings)
+        attach(7)
+        startLog()
+
+        effects.held.clear()
+        controller.lookAgain(isFirst = true)
+        attach(7)
+        controller.apply(settings.copy(graphicEq = GraphicEqSettings(isOn = false)))
+        controller.outputChanged(44_100)
+        controller.lookAgain(isFirst = true)
+        assertEquals(held, sessionState(7))
+        assertEquals(emptyList<String>(), effects.log)
+
+        controller.lookAgain()
+        assertEquals(SessionState.Processing(), sessionState(7))
+    }
+
+    @Test
+    fun `a player gets its volume back when another app came in between the look and the setup, or during a look`() {
+        effects.raced += 7
+        controller.apply(settings)
+        attach(7)
+        assertEquals(held, sessionState(7))
+        startLog()
+        assertTrue(controller.needsRestore)
+        controller.restoreVolumes(isLast = true)
+        assertFalse(controller.needsRestore)
+
+        effects.isReplacedDuringLook = true
+        controller.lookAgain()
+        assertTrue(controller.needsRestore)
+        controller.restoreVolumes(isLast = true)
+        assertEquals(listOf("restore 7", "restore 7"), effects.log)
+    }
+
+    @Test
+    fun `a session that is dropped right after a takeover still gets its volume back, and is then forgotten`() {
+        controller.apply(settings)
+        attach(7)
+        effects.alive.single().takeOver()
+        controller.setSessions(emptySet())
+        startLog()
+
+        assertTrue(controller.needsRestore)
+        controller.restoreVolumes()
+        controller.restoreVolumes(isLast = true)
+        controller.restoreVolumes()
+        assertFalse(controller.needsRestore)
+        assertEquals(listOf("restore 7", "restore 7"), effects.log)
     }
 
     @Test
@@ -478,7 +545,7 @@ class EffectControllerTest {
 
         effects.alive.first { it.sessionId == 7 }.takeOver()
         controller.restoreVolumes()
-        controller.lookAgain()
+        controller.giveUpLost()
         controller.restoreVolumes()
         assertEquals(held, sessionState(7))
         assertEquals(listOf("restore 7", "release 7", "create 7", "restore 7"), effects.log)

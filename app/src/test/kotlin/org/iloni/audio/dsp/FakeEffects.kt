@@ -19,8 +19,14 @@ class FakeEffects : SessionEffects {
 
     /** Sessions with an effect of another app. */
     val held = mutableSetOf<Int>()
-    var isLookingPossible = true
+    override var canLook = true
     var failsToLook = false
+
+    /** Sessions on which another app sets its effect up just after ours has looked. */
+    val raced = mutableSetOf<Int>()
+
+    /** Another app replaces its effect during the next look. */
+    var isReplacedDuringLook = false
     var refusesSilentSessions = false
     var refusesEnable = false
     var reported: Int? = 48_000
@@ -41,6 +47,10 @@ class FakeEffects : SessionEffects {
         val isSilent = sessionId in silentSessions
         if (!isSilent) log += "create $sessionId"
         if (sessionId in refused || (isSilent && refusesSilentSessions)) throw EffectException("refused")
+        if (raced.remove(sessionId)) {
+            held += sessionId
+            onControlLost()
+        }
         if (sessionId in held) throw NoControlException("no control")
         check(alive.none { it.sessionId == sessionId }) { "Two effects on session $sessionId" }
         val bands = spec.bands
@@ -53,8 +63,15 @@ class FakeEffects : SessionEffects {
         return FakeEffect(sessionId, spec.parameters.filter(::isKept), onControlLost).also { created += it }
     }
 
-    override fun isHeldByOther(sessionId: Int): Boolean? =
-        if (failsToLook) throw EffectException("cannot look") else (sessionId in held).takeIf { isLookingPossible }
+    override fun isHeldByOther(
+        sessionId: Int,
+        onReplaced: () -> Unit,
+    ): Boolean? {
+        if (failsToLook) throw EffectException("cannot look")
+        if (isReplacedDuringLook) onReplaced()
+        isReplacedDuringLook = false
+        return (sessionId in held).takeIf { canLook }
+    }
 
     override fun restoreVolume(sessionIds: Set<Int>) {
         log += "restore ${sessionIds.joinToString()}"

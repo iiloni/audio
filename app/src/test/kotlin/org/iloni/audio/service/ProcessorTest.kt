@@ -244,7 +244,7 @@ class ProcessorTest {
         }
 
     @Test
-    fun `it does not look while nothing plays, and tries again at once when a player starts`() =
+    fun `it does not look while nothing plays, and starts to look when a player does`() =
         runTest {
             effects.held += 7
             playback.value = playback.value.copy(activePlayers = 0)
@@ -255,8 +255,25 @@ class ProcessorTest {
 
             playback.value = playback.value.copy(activePlayers = 1)
             runCurrent()
+            assertTrue("Free only once", controller.state.value.sessions[7] is SessionState.HeldByOther)
+            advanceTimeBy(3.seconds)
 
             assertEquals(SessionState.Processing(), controller.state.value.sessions[7])
+        }
+
+    @Test
+    fun `the volume still comes back if the processing ends right after a takeover`() =
+        runTest {
+            val job = start()
+            advanceTimeBy(10.seconds)
+            startLog()
+
+            effects.alive.single().takeOver()
+            job.cancel()
+            advanceTimeBy(1.minutes)
+
+            assertEquals(3, effects.log.count { it == "restore 7" })
+            assertEquals("release 7", effects.log.first())
         }
 
     @Test

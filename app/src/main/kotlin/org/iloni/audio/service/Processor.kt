@@ -81,6 +81,8 @@ class Processor(
                 withContext(NonCancellable + worker) {
                     controller.setSessions(emptySet())
                     controller.apply(null)
+                    // Another app has just taken one over, and may not have finished setting it up.
+                    if (controller.needsRestore) restoreVolumes()
                 }
             }
         }
@@ -89,26 +91,29 @@ class Processor(
     private suspend fun giveUpWhatIsLost() {
         val starts = input.map { it?.playback?.activePlayers ?: 0 }.distinctUntilChanged().filter { it > 0 }
         merge(controller.controlLosses, starts).collectLatest {
-            for (wait in RESTORE_AFTER) {
-                delay(wait)
-                withContext(worker) {
-                    controller.restoreVolumes()
-                    controller.lookAgain()
-                }
-            }
+            withContext(worker) { restoreVolumes() }
         }
     }
 
+    private suspend fun restoreVolumes() =
+        RESTORE_AFTER.forEachIndexed { index, wait ->
+            delay(wait)
+            controller.restoreVolumes(isLast = index == RESTORE_AFTER.lastIndex)
+            controller.giveUpLost()
+        }
+
     /**
-     * Looks whether an app that holds a session has let go, as nothing tells. Only while something plays: the next
-     * player that starts is a reason to try again anyway.
+     * Looks whether an app that holds a session has let go, as nothing tells. Only while something plays, and always with the
+     * same time between two looks, so that an app that replaces its effect has long finished by the second.
      */
     private suspend fun waitForOtherApps() =
         combine(controller.state, input) { effects, input ->
             input != null && input.playback.activePlayers > 0 &&
-                effects.sessions.values.any { it is SessionState.HeldByOther }
+                effects.sessions.values.any { it is SessionState.HeldByOther && it.goesOnByItself }
         }.distinctUntilChanged().collectLatest { isWaiting ->
-            while (isWaiting) {
+            if (!isWaiting) return@collectLatest
+            withContext(worker) { controller.lookAgain(isFirst = true) }
+            while (true) {
                 delay(LOOK_AGAIN_AFTER)
                 withContext(worker) { controller.lookAgain() }
             }

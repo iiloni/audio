@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 import org.iloni.audio.diagnostics.BatteryUse
 import org.iloni.audio.diagnostics.Conflict
+import org.iloni.audio.dsp.SessionState
 import org.iloni.audio.service.ProcessedSession
 import org.iloni.audio.service.ServiceFailure
 import org.iloni.audio.ui.SystemScreens
@@ -112,7 +113,12 @@ fun HeldByOtherNotice(
             player != null -> stringResource(R.string.held_title, player)
             else -> stringResource(R.string.held_title_unknown)
         },
-    text = stringResource(R.string.held_text),
+    text =
+        if ((session.effect as? SessionState.HeldByOther)?.goesOnByItself == false) {
+            stringResource(R.string.held_text_play_again)
+        } else {
+            stringResource(R.string.held_text)
+        },
     icon = R.drawable.ic_warning,
     action = null,
     onAction = {},

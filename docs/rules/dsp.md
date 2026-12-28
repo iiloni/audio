@@ -35,7 +35,7 @@ paths:
 - `Processor` is the only caller of `EffectController`, and `ActiveProfile` decides what it applies. Whatever else should change the sound goes through one of its inputs.
 - `Processing` turns the service on and off. Nothing else starts it, as Android refuses most starts from the background and each has to be caught and shown (ADR 0002).
 - Never try something out on a player's session: a constructor that throws leaves an effect behind that nobody can release.
-- **Never set up an engine that runs, and never leave a handle where another app has an effect.** Either can make a player some 30 dB louder. Look first (`isHeldByOther`), and never raise
+- **Never set up an engine that runs, and never leave a handle where another app has an effect.** Either can make a player some 30 dB louder. Look first (`isHeldByOther`), restore the volume where that came too late, and never raise
   our priority to win.
 - Math (bins, filler bands, headroom, interpolation) is plain Kotlin with unit tests, and needs no device.
 - Say in the name or the type what a number is: `Db`, `Hz`, `Ms`.

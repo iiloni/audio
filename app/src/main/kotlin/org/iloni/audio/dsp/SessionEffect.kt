@@ -7,7 +7,8 @@ interface SessionEffects {
      *
      * Release an earlier one on the same session first: both would share one engine, and the new one could not set it up.
      *
-     * @param onControlLost another app has taken the effect over. It can come from any thread, so it must not block.
+     * @param onControlLost another app has taken the effect over, or set its own up while this one was being created. Either can
+     * leave the player without its volume. It can come from any thread, so it must not block.
      * @throws NoControlException if another app has an effect on the session. Its sound is not touched.
      * @throws EffectException if the device refuses it
      */
@@ -17,13 +18,21 @@ interface SessionEffects {
         onControlLost: () -> Unit = {},
     ): SessionEffect
 
+    /** Whether [isHeldByOther] works on this device. */
+    val canLook: Boolean
+
     /**
      * Whether another app has an effect on this session, on or off, without changing anything about it. An effect of our own
      * there counts too, so ask only about a session without one. Null if this device lets nobody look.
      *
+     * @param onReplaced the other app let go during the look, which has kept its engine in place. If that app has set a new
+     * effect up meanwhile, the player is without its volume. It can come later and from any thread, so it must not block.
      * @throws EffectException if that failed
      */
-    fun isHeldByOther(sessionId: Int): Boolean?
+    fun isHeldByOther(
+        sessionId: Int,
+        onReplaced: () -> Unit = {},
+    ): Boolean?
 
     /**
      * Brings players back to their volume that forgot it when another app set up our effect. It blocks for a tenth of a second

@@ -6,6 +6,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.receiveAsFlow
+import java.util.concurrent.ConcurrentHashMap
 
 /** What the [EffectController] is doing, for the screens and Diagnostics. */
 data class ControllerState(
@@ -30,6 +31,8 @@ sealed interface SessionState {
     data class HeldByOther(
         /** What Android said, for Diagnostics. */
         val reason: String,
+        /** Whether ours goes on by itself after that. If not, it does when a player starts. */
+        val goesOnByItself: Boolean = true,
     ) : SessionState
 
     /** The device refused the effect. The sound passes unprocessed. */
@@ -71,15 +74,24 @@ class EffectController(
 
     private val losses = Channel<Unit>(Channel.CONFLATED)
 
-    /** Another app has taken an effect over. Call [lookAgain] soon, for one collector. */
+    /** Another app may have made a player forget its volume. Call [restoreVolumes] and [giveUpLost] at once. For one collector. */
     val controlLosses: Flow<Unit> = losses.receiveAsFlow()
+
+    /**
+     * Sessions on which another app has set up an engine that ran, as ours or a look of ours had kept it, and whether they have
+     * had their volume back since. Also those that are not followed any more, until that is done.
+     */
+    private val taken = ConcurrentHashMap<Int, Boolean>()
+
+    /** Whether a player may be without its volume now. */
+    val needsRestore get() = synchronized(lock) { taken.containsValue(false) || sessions.values.any { it.isLost } }
 
     /**
      * Processes exactly these sessions from now on. Those that are no longer among them are released first, so that a
      * player and the global mix it is part of never have an effect at the same time.
      *
      * Sessions that are attached and in order are left alone, so it costs little to call this again. One that failed, or
-     * whose effect was lost, is tried again.
+     * whose effect was lost, is tried again, but one that another app holds only by [lookAgain].
      */
     fun setSessions(sessionIds: Set<Int>) =
         synchronized(lock) {
@@ -87,37 +99,49 @@ class EffectController(
             val waiting =
                 sessionIds
                     .map { id -> sessions.getOrPut(id) { Session(id) } }
-                    .filter { it.effect?.hasControl != true }
+                    .filter { it.effect?.hasControl != true && !it.isWaiting }
             waiting.forEach { it.release() }
             if (waiting.isNotEmpty() && !rate.isCertain) rate = reportedRate()
             update()
         }
 
+    /** Takes our effects off where another app has taken them over, so that they keep nothing in place after it has gone. */
+    fun giveUpLost() = renew { it.isLost }
+
     /**
-     * Gives up effects that another app has taken over, and goes on where one has let go. Nothing tells that it has, so call
-     * this now and then while a session is [SessionState.HeldByOther]. It changes nothing about sessions that are in order.
+     * Goes on where another app has let go. Nothing tells that it has, so call this every few seconds while a session is
+     * [SessionState.HeldByOther], with [isFirst] at the start of such a series.
      *
      * A session has to be free [FREE_LOOKS] times in a row: an app that only replaces its effect is gone for a moment, and would
      * then set up ours, which makes the player forget its volume (docs/dsp-reference.md).
      */
-    fun lookAgain() =
+    fun lookAgain(isFirst: Boolean = false) = renew { it.isFreeAgain(isFirst) }
+
+    private fun renew(isDue: (Session) -> Boolean) =
         synchronized(lock) {
-            val changed = sessions.values.filter { it.isLost || it.isFreeAgain() }
-            changed.forEach { it.release() }
-            if (changed.isNotEmpty()) update()
+            val due = sessions.values.filter(isDue)
+            due.forEach { it.release() }
+            if (due.isNotEmpty()) update()
         }
 
     /**
      * For players whose effect another app has taken over. That app sets up the engine that ours left running, which then
      * forgets the volume: the player is as loud as it can be, until the engine is told again (docs/dsp-reference.md). Call it
-     * at once, and once more when that app has had time to finish. Also when a player starts, as one that is paused hears of
-     * nothing.
+     * at once, and once more when that app has had time to finish, which is then the last one ([isLast]). Also when a player
+     * starts, as one that is paused hears of nothing.
      */
-    fun restoreVolumes() =
+    fun restoreVolumes(isLast: Boolean = false) =
         synchronized(lock) {
-            val taken = sessions.filterValues { it.isLost || it.wasTaken }.keys
-            if (taken.isNotEmpty()) effects.restoreVolume(taken)
+            sessions.filterValues { it.isLost }.keys.forEach { taken[it] = false }
+            val ids = taken.keys.toSet()
+            if (ids.isNotEmpty()) effects.restoreVolume(ids)
+            if (isLast) ids.forEach { if (it in sessions) taken[it] = true else taken -= it }
         }
+
+    private fun noteTaken(sessionId: Int) {
+        taken[sessionId] = false
+        losses.trySend(Unit)
+    }
 
     /** Applies [settings] to all sessions, or takes the effects off them if it is null, which is Bypass. */
     fun apply(settings: ProcessingSettings?) =
@@ -141,7 +165,7 @@ class EffectController(
     fun outputChanged(rateHz: Int? = null) =
         synchronized(lock) {
             rate = measuredRate(rateHz) ?: reportedRate()
-            sessions.values.forEach { it.release() }
+            sessions.values.filter { !it.isWaiting }.forEach { it.release() }
             update()
         }
 
@@ -212,16 +236,16 @@ class EffectController(
 
         val isLost get() = effect?.hasControl == false
 
-        /** Whether the engine that another app holds was ours before. */
-        var wasTaken = false
-            private set
+        /** For another app to let go, which only [lookAgain] finds out. */
+        val isWaiting get() = (state as? SessionState.HeldByOther)?.goesOnByItself == true
 
         /** Looks once, if another app holds the session. */
-        fun isFreeAgain(): Boolean {
-            if (state !is SessionState.HeldByOther) return false
+        fun isFreeAgain(isFirst: Boolean): Boolean {
+            if (!isWaiting) return false
+            if (isFirst) freeLooks = 0
             val isFree =
                 try {
-                    effects.isHeldByOther(id) == false
+                    effects.isHeldByOther(id) { noteTaken(id) } == false
                 } catch (_: EffectException) {
                     false
                 }
@@ -237,6 +261,8 @@ class EffectController(
             when {
                 next == null -> release()
 
+                isWaiting -> Unit
+
                 current == null || current.needsNewEffectFor(next) -> create(next)
 
                 // Whatever it was told is not what it has now.
@@ -249,7 +275,7 @@ class EffectController(
 
         fun release() {
             val released = effect
-            if (isLost) wasTaken = true
+            if (isLost) taken[id] = false
             effect = null
             spec = null
             freeLooks = 0
@@ -262,18 +288,20 @@ class EffectController(
             spec = next
             state =
                 try {
-                    val created = effects.create(id, next) { losses.trySend(Unit) }
+                    val created = effects.create(id, next) { noteTaken(id) }
                     try {
                         created.enable()
                     } catch (e: EffectException) {
+                        // Another app has come in between.
+                        if (e is NoControlException) noteTaken(id)
                         created.release()
                         throw e
                     }
                     effect = created
-                    wasTaken = false
+                    taken -= id
                     SessionState.Processing(created.adjustmentsOf(next.parameters))
                 } catch (e: NoControlException) {
-                    SessionState.HeldByOther(e.message ?: e.toString())
+                    SessionState.HeldByOther(e.message ?: e.toString(), effects.canLook)
                 } catch (e: EffectException) {
                     SessionState.Failed(e.message ?: e.toString())
                 }
