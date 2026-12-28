@@ -16,6 +16,10 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import org.iloni.audio.autoeq.AutoEqCatalog
+import org.iloni.audio.autoeq.AutoEqDatabase
+import org.iloni.audio.autoeq.GraphicEqImporter
+import org.iloni.audio.autoeq.RoomAutoEqCatalog
 import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
 import org.iloni.audio.data.SettingsRepository
@@ -39,6 +43,10 @@ class AppContainer(
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
 
     val appInfo: AppInfo by lazy { AppInfo.of(appContext) }
+
+    val autoEqCatalog: AutoEqCatalog by lazy { RoomAutoEqCatalog { AutoEqDatabase.open(appContext) } }
+
+    val graphicEqImporter: GraphicEqImporter by lazy { GraphicEqImporter(appContext.contentResolver) }
 
     val settings: SettingsRepository by lazy { DataStoreSettingsRepository(preferences("settings")) }
 

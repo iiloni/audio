@@ -28,4 +28,5 @@ Nothing can be tuned yet: the app is a skeleton. [docs/spec.md](docs/spec.md) sa
 
 ## License
 
-MIT — see [LICENSE](LICENSE).
+MIT — see [LICENSE](LICENSE). The bundled headphone curves are from [AutoEq](https://github.com/jaakkopasanen/AutoEq), also MIT: see
+[THIRD_PARTY_LICENSES](THIRD_PARTY_LICENSES).
