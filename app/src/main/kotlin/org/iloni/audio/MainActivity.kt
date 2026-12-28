@@ -156,7 +156,7 @@ class MainActivity : ComponentActivity() {
         creating = store { container.profiles.create() }
     }
 
-    /** Says so if storage refuses it, as when it is full. The sheet goes on showing what is stored. */
+    /** Says so if storage refuses it, as when it is full. The switcher goes on showing what is stored. */
     private fun store(
         @StringRes failure: Int = R.string.change_failed,
         action: suspend () -> Unit,

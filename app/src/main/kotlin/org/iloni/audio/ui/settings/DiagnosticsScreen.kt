@@ -37,7 +37,7 @@ fun DiagnosticsScreen(
             modifier =
                 Modifier
                     .fillMaxWidth()
-                    // Nothing on compact windows, where the app's own bar is below this one.
+                    // Nothing on compact windows, where the toolbar below this has taken care of it.
                     .windowInsetsPadding(
                         WindowInsets.safeDrawing.only(WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal),
                     ).padding(horizontal = 16.dp, vertical = 8.dp),

@@ -3,6 +3,7 @@ package org.iloni.audio.ui.tune
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -37,6 +38,7 @@ import org.iloni.audio.visualizer.SpectrumFrame
  * @param isSpectrumOn false without the microphone permission, which [onTurnSpectrumOn] then asks for
  * @param frame the spectrum now. It is only read where that does not compose everything again.
  * @param isGraphWide the user's choice for windows that are not compact
+ * @param insets what bars lie over
  */
 @Composable
 fun TuneScreen(
@@ -46,7 +48,9 @@ fun TuneScreen(
     onTurnSpectrumOn: () -> Unit,
     frame: () -> SpectrumFrame?,
     isGraphWide: Boolean,
+    onGraphWideChange: (isWide: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    insets: PaddingValues = PaddingValues(),
 ) {
     var mode by rememberSaveable { mutableStateOf(GraphMode.Equalizer) }
     var open by rememberSaveable { mutableStateOf(FIRST_OPEN) }
@@ -60,6 +64,7 @@ fun TuneScreen(
 
     TuneLayout(
         isGraphWide = isGraphWide,
+        insets = insets,
         graph = { arrangement ->
             key(profileKey) {
                 GraphSection(
@@ -72,6 +77,8 @@ fun TuneScreen(
                     onTurnSpectrumOn = onTurnSpectrumOn,
                     frame = frame,
                     arrangement = arrangement,
+                    isGraphWide = isGraphWide,
+                    onGraphWideChange = onGraphWideChange,
                 )
             }
         },

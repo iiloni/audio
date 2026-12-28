@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -49,7 +50,8 @@ fun AutoEqCard(
         summary =
             when {
                 name == null -> stringResource(R.string.autoeq_summary)
-                fold.isOpen || settings.isOn -> name
+                fold.isOpen -> listOfNotNull(name, settings.reference?.source).joinToString()
+                settings.isOn -> name
                 else -> stringResource(R.string.module_off)
             },
         fold = fold,
@@ -61,11 +63,6 @@ fun AutoEqCard(
         if (curve == null) {
             Text(stringResource(R.string.autoeq_text), style = MaterialTheme.typography.bodyMedium)
         } else {
-            Text(
-                text = settings.reference?.source ?: stringResource(R.string.autoeq_imported),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-            )
             state.plan.autoEq?.takeIf { it.isCapped && it.bands > 0 }?.let { fitted ->
                 Tag(stringResource(R.string.autoeq_bands, fitted.bands))
                 Text(
@@ -79,10 +76,14 @@ fun AutoEqCard(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-            Button(onClick = actions.onChooseHeadphones) {
+            // Material's narrower padding, with which all three fit in a line on most phones.
+            val padding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
+            Button(onClick = actions.onChooseHeadphones, contentPadding = padding) {
                 Text(stringResource(if (curve == null) R.string.autoeq_choose else R.string.autoeq_change))
             }
-            OutlinedButton(onClick = actions.onImportCurve) { Text(stringResource(R.string.autoeq_import)) }
+            OutlinedButton(onClick = actions.onImportCurve, contentPadding = padding) {
+                Text(stringResource(R.string.autoeq_import))
+            }
             if (curve != null) {
                 TextButton(onClick = { actions.set { it.copy(autoEq = AutoEqSettings(isOn = it.autoEq.isOn)) } }) {
                     Text(stringResource(R.string.autoeq_remove))
@@ -151,10 +152,11 @@ fun GraphicEqCard(
                 changed { it.copy(gainsDb = chosen.gainsDb) }
                 actions.onDone()
             },
-        )
-        TextButton(onClick = { areBandsShown = !areBandsShown }) {
-            val label = if (areBandsShown) R.string.graphic_eq_bands_hide else R.string.graphic_eq_bands_show
-            Text(stringResource(label))
+        ) {
+            TextButton(onClick = { areBandsShown = !areBandsShown }) {
+                val label = if (areBandsShown) R.string.graphic_eq_bands_hide else R.string.graphic_eq_bands_show
+                Text(stringResource(label))
+            }
         }
         AnimatedVisibility(visible = areBandsShown) {
             Column {
@@ -198,6 +200,8 @@ internal fun <T> Choices(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
+    /** Follows the options, in their last line if there is room. */
+    after: @Composable () -> Unit = {},
 ) {
     FlowRow(
         modifier = modifier.fillMaxWidth().selectableGroup(),
@@ -219,6 +223,7 @@ internal fun <T> Choices(
                     },
             )
         }
+        after()
     }
 }
 

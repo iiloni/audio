@@ -15,6 +15,9 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -70,8 +73,9 @@ class ProfileSwitcherTest {
         show()
 
         compose.onNodeWithText("Output: Momentum 4").assertIsDisplayed()
+        compose.onNode(hasText("Commute") and isHeading()).assertIsDisplayed()
         compose
-            .onNodeWithText("Commute")
+            .onNode(hasText("Commute") and hasClickAction())
             .assertIsSelected()
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton))
         compose
@@ -84,7 +88,7 @@ class ProfileSwitcherTest {
     }
 
     @Test
-    fun `automatic switching is one switch, and leaves the sheet open`() {
+    fun `automatic switching is one switch, and leaves the window open`() {
         show()
 
         compose
@@ -153,7 +157,7 @@ class ProfileSwitcherTest {
         compose.onNodeWithText("Assign to profile").performClick()
         compose.onNodeWithText("Cancel").performClick()
 
-        compose.onNodeWithText("Switch profile").assertIsDisplayed()
+        compose.onNodeWithText("Output: Momentum 4").assertIsDisplayed()
         assertEquals(emptyList<String>(), events)
     }
 

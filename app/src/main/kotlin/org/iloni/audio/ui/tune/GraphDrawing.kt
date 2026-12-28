@@ -23,6 +23,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 import org.iloni.audio.dsp.BandDynamicsSettings
@@ -50,7 +51,7 @@ internal class GraphStyle(
     val gainUnit: String,
     val gainLabel: (Float) -> String,
     val measurer: TextMeasurer,
-    density: Density,
+    private val density: Density,
 ) {
     private val margin = with(density) { 10.dp.toPx() }
     private val widest = measurer.measure("+12", small).size
@@ -59,6 +60,9 @@ internal class GraphStyle(
     private val gutter = widest.width + with(density) { LABEL_GAP.toPx() } + margin
     private val header = maxOf(margin, widest.height / 2f + margin / 4)
     private val footer = widest.height + with(density) { 6.dp.toPx() }
+
+    /** From the foot of the graph to that of the plot. */
+    val belowPlot: Dp get() = with(density) { footer.toDp() }
 
     fun layout(
         size: Size,
@@ -118,6 +122,8 @@ internal fun DrawScope.drawGraph(
     spectrum: GraphSpectrum,
     held: GraphHandle?,
     heldLabel: String?,
+    /** What to know about the spectrum's levels, or null. */
+    caution: String?,
 ) {
     val scale = layout.scale
     val settings = curves.settings
@@ -136,6 +142,10 @@ internal fun DrawScope.drawGraph(
         if (mode == GraphMode.Equalizer && settings != null) {
             drawGainLabels(style, scale)
             if (settings.graphicEq.isOn) drawBands(style, scale, line, held)
+        }
+        if (caution != null) {
+            val text = style.measurer.measure(caution, style.small)
+            drawText(text, style.text, Offset(LABEL_GAP.toPx(), scale.height - text.size.height - 2.dp.toPx()))
         }
         if (heldLabel != null) drawHeldLabel(style, scale, held?.x(scale, settings?.bandDynamics) ?: 0f, heldLabel)
     }

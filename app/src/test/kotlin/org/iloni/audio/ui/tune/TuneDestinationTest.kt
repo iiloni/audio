@@ -9,11 +9,9 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -150,7 +148,7 @@ class TuneDestinationTest {
     fun `the spectrum is there only while the screen is in front`() {
         allowMicrophone()
         show()
-        compose.onNodeWithText("Spectrum:", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Spectrum:", substring = true).assertIsDisplayed()
         assertEquals(1, listeners.value)
 
         // Still visible, as behind a dialog of another app.
@@ -169,15 +167,11 @@ class TuneDestinationTest {
         allowMicrophone()
         show()
         val toggle = compose.onNode(hasContentDescription("Full-width graph") and isToggleable())
-        val graph = compose.onNodeWithContentDescription("Frequency graph, 20 Hz", substring = true)
-        val title = compose.onNode(hasText("Tune") and isHeading()).getBoundsInRoot()
-        val bounds = toggle.getBoundsInRoot()
-        assertTrue("beside the title", bounds.left > title.right && bounds.bottom <= graph.getBoundsInRoot().top)
         toggle.assertIsOff().performClick()
         compose.waitUntil { sources.graphWidth.isWide.value == true }
 
         toggle.assertIsOn()
-        compose.onNodeWithText("Spectrum:", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Spectrum:", substring = true).assertIsDisplayed()
         assertEquals(1, starts)
     }
 

@@ -4,13 +4,19 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.roundToIntRect
+import org.iloni.audio.ui.profiles.ProfileButton
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
-import org.iloni.audio.ui.profiles.ProfileSwitcherSheet
 import org.iloni.audio.ui.profiles.ProfileSwitcherState
+import org.iloni.audio.ui.profiles.ProfileSwitcherWindow
 
 /** The whole app. It keeps the place in it, each destination's own state included, as long as the task lives. */
 @Composable
@@ -25,14 +31,20 @@ fun AudioApp(
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.Tune) }
     var isSwitcherOpen by rememberSaveable { mutableStateOf(false) }
+    var button by remember { mutableStateOf<IntRect?>(null) }
     val destinations = rememberSaveableStateHolder()
 
     BackHandler(enabled = destination != Destination.Tune) { destination = Destination.Tune }
     AppShell(
         destination = destination,
         onDestinationChange = { destination = it },
-        switcher = switcher,
-        onOpenSwitcher = { isSwitcherOpen = true },
+        profileButton = {
+            ProfileButton(
+                state = switcher,
+                onClick = { isSwitcherOpen = true },
+                modifier = Modifier.onGloballyPositioned { button = it.boundsInWindow().roundToIntRect() },
+            )
+        },
         modifier = modifier,
     ) {
         destinations.SaveableStateProvider(destination) {
@@ -43,11 +55,11 @@ fun AudioApp(
             }
         }
     }
-    if (isSwitcherOpen) {
-        ProfileSwitcherSheet(
-            state = switcher,
-            actions = switcherActions,
-            onDismissRequest = { isSwitcherOpen = false },
-        )
-    }
+    ProfileSwitcherWindow(
+        isOpen = isSwitcherOpen,
+        button = button,
+        state = switcher,
+        actions = switcherActions,
+        onDismissRequest = { isSwitcherOpen = false },
+    )
 }
