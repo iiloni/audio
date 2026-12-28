@@ -53,6 +53,20 @@ data class ChannelBalance(
 data class AutoEqSettings(
     val isOn: Boolean = true,
     val curve: EqCurve? = null,
+    /** What [curve] is a copy of, or null if that is unknown. It changes nothing about the sound. */
+    val reference: CurveReference? = null,
+) {
+    init {
+        require(curve != null || reference == null) { "A reference without its curve" }
+    }
+}
+
+/** Where a curve comes from, in words: the catalog's ids change whenever it is updated. */
+data class CurveReference(
+    /** The headphone, or what the imported file was called. */
+    val name: String,
+    /** Who measured it and on what, or null for an imported file. */
+    val source: String? = null,
 )
 
 /** Limiting or compression of chosen [ranges], in order of frequency and without overlap. They may touch. */
