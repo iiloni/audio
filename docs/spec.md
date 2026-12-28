@@ -163,6 +163,10 @@ its band to the neutral values; `enabled` does nothing.
 - **It is captured about 30 times a second and moves at the screen's own rate.** With every picture, the spectrum, its peaks and the ranges' levels go on towards the latest capture: up within
   about 10 ms, down within about 30 ms. That trails the sound less than playing the last two captures back would. What is shown always is between captured levels, so no bar passes a threshold
   that the sound did not. Nothing is drawn once they have arrived, and with Android's setting that removes animations each capture is drawn as it is.
+- **It can be held back, for each output, to be in time with the sound.** Android allows for the delay that headphones report, and nothing tells an app the rest (`docs/dsp-reference.md`), so the user sets it by ear: 0 to 500 ms in steps
+  of 10, and 0 by default. Each frame is shown that long after its capture, with its peaks and the ranges' levels. The sound does not change.
+  - A shorter delay goes on with the latest frame that is due, and a longer one keeps the picture until the next is. What is held is still shown when the music stops, and then nothing runs.
+  - It is stored by output, for this device and not in backups, like the graph's width. It never gets into a log or the debug bundle, as an output's key can have a Bluetooth address.
 - **Where it taps depends on its session.** On the session of a player it sees the sound before `DynamicsProcessing`, at full scale at every volume. On session 0 it sees
   what is played: after the effect, and lowered by the volume.
 - **It shows a player's own session where one has sound, and session 0 otherwise.** Only the first can be compared with the thresholds. As nothing says which session plays, it listens to
@@ -259,6 +263,8 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   folded or rotated.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it takes about a third of the height, up to 280 dp, and stays while the cards scroll. Nothing is written below the switch: a module that is off is turned on in its card.
+- **The spectrum's delay is set in a small window,** which a button at the end of the `Equalizer` / `Dynamics` row opens while there is a spectrum. It names the output and lies over the cards, so that the graph stays in sight. With `Bypass / Off`
+  a compact window has no such row, and none is added for it.
 - **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
   finger drags a point or a slider, the curve stays with the finger. With Android's setting that removes animations it changes at once.
 - **From 600 dp, a toggle below the graph, at the end of the `Equalizer` / `Dynamics` row, gives it the full width,** with the cards under it. Side by side is the default.
