@@ -1,24 +1,28 @@
-# Gradle & build outputs
+# Gradle and Kotlin
 .gradle/
+.kotlin/
 build/
-**/build/
-local.properties
+!gradle/wrapper/gradle-wrapper.jar
 
 # Android Studio / IntelliJ
 .idea/
 *.iml
-.kotlin/
+.navigation/
 captures/
-.cxx/
 .externalNativeBuild/
+.cxx/
 
-# Signing & secrets
-*.keystore
+# Local machine configuration and signing material
+local.properties
 *.jks
+*.keystore
 *.p12
+keystore.properties
 
-# OS & editor junk
+# OS and tooling noise
 .DS_Store
 Thumbs.db
 *.swp
 *~
+*.log
+__pycache__/
