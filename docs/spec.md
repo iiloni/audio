@@ -42,7 +42,7 @@ Audio is a native Android app, without root, that replaces Wavelet for its owner
 
 | Feature | What it is |
 | --- | --- |
-| AutoEq | A bundled, searchable offline catalog and the import of Wavelet's `GraphicEQ:` `.txt` files. The app never downloads anything. |
+| AutoEq | A bundled, searchable offline catalog and the import of Wavelet's `GraphicEQ:` `.txt` files. Curves are never downloaded. |
 | Graphic EQ | 10 bands an octave apart: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz. Presets: Flat, Bass boost, Treble boost, Vocal boost |
 | Bass Tuner | A static low shelf (`Natural`): cutoff and gain. Transient and sustain are presets of Band Dynamics instead. |
 | Band Dynamics | Limiting or compression of chosen frequency ranges. Presets: Hard limiter, Soft limiter, Bass punch / Transient, Bass rumble / Sustain |
@@ -286,6 +286,19 @@ Under Settings:
   Samsung's undocumented settings for them, marked as not confirmed.
 
 **The main switch** is the first thing in Settings, and in a new installation Tune offers it too. Turning it on asks for the permission for notifications, and goes ahead whatever the answer.
+
+### 5.5 Updates
+
+Audio updates itself from its [GitHub Releases](https://github.com/iiloni/audio/releases). Why it works as it does is in [ADR 0004](decisions/0004-self-updater.md).
+
+- **This is all that Audio uses the internet for.** When the app is opened, at most once a day, it asks GitHub for the newest version, and for its release notes if that is newer. It downloads the
+  update only when the user taps Update. Nothing in a request is about the user or the device, but GitHub sees the IP address, as any website does.
+- **The daily look can be turned off.** The app then goes online only when the user asks.
+- **The Updates page in Settings** shows how far an update has got, its release notes, the installed version and one next step at the foot: check, update, cancel, allow installing, install.
+- **Nothing is installed unchecked.** The file has to be the published one, for this app, newer, and signed with the same key. Otherwise it is deleted. Then Android's installer asks the user.
+- **Each new version is announced once,** by a dialog that waits until the user is not in the middle of something.
+- **Sound processing stays on.** An update ends the app, and the service starts again by itself.
+- **Audio Dev has no updates,** and no permission to go online.
 
 ## 6. Technology
 

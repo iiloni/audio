@@ -42,6 +42,8 @@ import org.iloni.audio.ui.SystemScreens
 import org.iloni.audio.ui.banners.ConflictBanner
 import org.iloni.audio.ui.banners.MainSwitch
 import org.iloni.audio.ui.banners.text
+import org.iloni.audio.ui.updates.summary
+import org.iloni.audio.updates.UpdateState
 
 /** What Settings shows. */
 @Immutable
@@ -57,6 +59,7 @@ data class SettingsState(
     val detection: EnhancedDetection = EnhancedDetection.Waiting,
     val isSpectrumNormalized: Boolean = false,
     val canReadBluetooth: Boolean = true,
+    val update: UpdateState = UpdateState.Idle,
 )
 
 /** What Settings can ask for. */
@@ -72,6 +75,7 @@ data class SettingsActions(
     val onSaveBackup: () -> Unit,
     val onImport: () -> Unit,
     val onOpenDetection: () -> Unit,
+    val onOpenUpdates: () -> Unit,
     val onOpenDiagnostics: () -> Unit,
 )
 
@@ -135,6 +139,15 @@ fun SettingsScreen(
             }
         }
         RowGroup(title = stringResource(R.string.help_group)) {
+            row { shapes ->
+                ActionRow(
+                    title = stringResource(R.string.updates),
+                    onClick = actions.onOpenUpdates,
+                    shapes = shapes,
+                    text = state.update.summary(),
+                    isLink = true,
+                )
+            }
             row { shapes ->
                 ActionRow(
                     title = stringResource(R.string.diagnostics),

@@ -75,9 +75,14 @@ import org.iloni.audio.ui.backup.BackupSources
 import org.iloni.audio.ui.banners.NoticeSources
 import org.iloni.audio.ui.settings.SettingsSources
 import org.iloni.audio.ui.tune.TuneSources
+import org.iloni.audio.updates.AndroidPackageInspector
+import org.iloni.audio.updates.AppUpdater
+import org.iloni.audio.updates.HttpUpdateClient
+import org.iloni.audio.updates.UpdateStore
 import org.iloni.audio.visualizer.SpectrumScaling
 import org.iloni.audio.visualizer.VisualizerCaptures
 import org.iloni.audio.visualizer.VisualizerSpectrum
+import java.io.File
 
 /**
  * What lives as long as the process, wired by hand (docs/decisions/0001-architecture.md).
@@ -187,6 +192,17 @@ class AppContainer(
         NoticeSources(settings, processing, DismissedBanners(preferences("banners"))) { Surroundings.of(appContext) }
     }
 
+    val updater: AppUpdater by lazy {
+        AppUpdater(
+            isSupported = !appInfo.isDev,
+            directory = File(appContext.cacheDir, AppUpdater.DIRECTORY),
+            client = HttpUpdateClient(),
+            packages = AndroidPackageInspector(appContext),
+            store = UpdateStore(preferences("updates")),
+            scope = scope,
+        )
+    }
+
     val settingsSources: SettingsSources by lazy {
         SettingsSources(
             appInfo = appInfo,
@@ -199,6 +215,7 @@ class AppContainer(
             describeDevice = processor::describeDevice,
             output = router.output,
             eventLog = eventLog,
+            updater = updater,
         )
     }
 

@@ -125,6 +125,17 @@
                 android:value="ongoing|conversations|alerting|silent" />
         </service>
 
+        <!-- Lets Android's installer read the update that was downloaded, and nothing else. -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.updates"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/update_files" />
+        </provider>
+
         <!-- Shizuku, if it is there, says so here. Its service runs as the shell, which has the permission. -->
         <provider
             android:name="rikka.shizuku.ShizukuProvider"

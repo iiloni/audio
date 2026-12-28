@@ -33,6 +33,7 @@ import org.iloni.audio.ui.profiles.toSwitcherState
 import org.iloni.audio.ui.settings.SettingsDestination
 import org.iloni.audio.ui.theme.AudioAppTheme
 import org.iloni.audio.ui.tune.TuneDestination
+import org.iloni.audio.ui.updates.UpdateAnnouncement
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 
@@ -86,12 +87,17 @@ class MainActivity : ComponentActivity() {
                                     onAllowBluetooth = actions.onAllowBluetooth,
                                 )
                             },
-                            settings = {
+                            settings = { isAskedForUpdates, onShowUpdates ->
                                 SettingsDestination(
                                     sources = container.settingsSources,
                                     canReadBluetooth = canReadBluetooth,
                                     onAllowBluetooth = actions.onAllowBluetooth,
+                                    isAskedForUpdates = isAskedForUpdates,
+                                    onShowUpdates = onShowUpdates,
                                 )
+                            },
+                            announcement = { canInterrupt, onView ->
+                                UpdateAnnouncement(container.updater, canInterrupt, onView)
                             },
                         ) { onOpenSwitcher ->
                             TuneDestination(
@@ -112,6 +118,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+
+    override fun onStart() {
+        super.onStart()
+        container.updater.checkIfDue()
     }
 
     /**
