@@ -28,7 +28,10 @@ data class GraphScale(
 
     fun levelsOver(dy: Float): Float = LOWEST_LEVEL_DB * dy / height
 
-    fun gainY(gainDb: Float): Float = height / 2 * (1 - gainDb / gainSpanDb)
+    fun gainY(gainDb: Float): Float = lineY(gainDb / gainSpanDb)
+
+    /** Where a gain is that is this [part] of [gainSpanDb]. */
+    fun lineY(part: Float): Float = height / 2 * (1 - part)
 
     fun gainsOver(dy: Float): Float = -2 * gainSpanDb * dy / height
 

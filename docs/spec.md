@@ -159,6 +159,9 @@ its band to the neutral values; `enabled` does nothing.
 - It is drawn on a Compose `Canvas` behind the EQ curve, with each active range's threshold as a line across it.
 - The horizontal axis is logarithmic, 20 Hz to 20 kHz, and the vertical one in dBFS, by RMS as the thresholds are. The curve is smoothed over time and interpolated over the coarse
   bins at the low end, and peaks are held and fall slowly.
+- **It is captured about 30 times a second and moves at the screen's own rate.** With every picture, the spectrum, its peaks and the ranges' levels go on towards the latest capture: up within
+  about 10 ms, down within about 30 ms. That trails the sound less than playing the last two captures back would. What is shown always is between captured levels, so no bar passes a threshold
+  that the sound did not. Nothing is drawn once they have arrived, and with Android's setting that removes animations each capture is drawn as it is.
 - **Where it taps depends on its session.** On the session of a player it sees the sound before `DynamicsProcessing`, at full scale at every volume. On session 0 it sees
   what is played: after the effect, and lowered by the volume.
 - **It shows a player's own session where one has sound, and session 0 otherwise.** Only the first can be compared with the thresholds. As nothing says which session plays, it listens to
@@ -250,6 +253,8 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   top bar. It opens a sheet to switch profiles, turn automatic switching on or off, and bind an unknown connection.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it stays while the cards scroll.
+- **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
+  finger drags a point or a slider, the curve stays with the finger. With Android's setting that removes animations it changes at once.
 - **From 600 dp, a toggle at the end of Tune's title bar gives the graph the full width,** with the cards under it. Side by side is the default.
   - The cards have as many columns as fit, up to three: two on an unfolded phone and an upright tablet, three on a tablet on its side. They are read one column after the
     other, in their usual order, and each always is in the same column, so opening one moves only those below it.

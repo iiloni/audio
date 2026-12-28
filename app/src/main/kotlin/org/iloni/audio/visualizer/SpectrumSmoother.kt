@@ -5,6 +5,9 @@ import kotlin.math.ln
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
+/** Below everything a graph shows. */
+internal const val REST_DB = -90f
+
 /** The frequencies a spectrum is drawn at: evenly spaced by ear, [PER_OCTAVE] in each octave from 20 Hz to 20 kHz. */
 object SpectrumPoints {
     private const val PER_OCTAVE = 12
@@ -86,9 +89,6 @@ class SpectrumSmoother {
         const val FALL_MS = 150.0
         const val HOLD_MS = 1_000.0
         const val PEAK_FALL_DB_PER_S = 14.0
-
-        /** Below everything a graph shows. */
-        const val REST_DB = -90f
     }
 }
 

@@ -3,6 +3,7 @@ package org.iloni.audio.ui.tune
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -21,6 +22,7 @@ import org.iloni.audio.dsp.ProcessingPlan
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.equalizerGainDb
 import org.iloni.audio.dsp.gainBeforeDynamicsDb
+import org.iloni.audio.visualizer.BinPowers
 import org.iloni.audio.visualizer.SpectrumFrame
 import org.iloni.audio.visualizer.SpectrumPoints
 
@@ -35,11 +37,35 @@ internal class GraphCurves(
             settings?.equalizerGainDb(SpectrumPoints.frequenciesHz[it])?.toFloat() ?: 0f
         }
 
+    /** [gainsDb] as parts of what the graph has room for, up or down. */
+    fun heights(spanDb: Float) = FloatArray(gainsDb.size) { gainsDb[it] / spanDb }
+
     /** What brings a level from before the effect to where Band Dynamics compares it with its thresholds. */
     val gainBeforeDynamicsDb: (Double) -> Float = { hz -> plan?.gainBeforeDynamicsDb(hz) ?: 0f }
 
     val gainsBeforeDynamicsDb =
         FloatArray(SpectrumPoints.count) { gainBeforeDynamicsDb(SpectrumPoints.frequenciesHz[it]) }
+
+    private val ranges =
+        settings
+            ?.bandDynamics
+            ?.takeIf { it.isOn }
+            ?.ranges
+            .orEmpty()
+
+    /** The level of all sound in each range that is on, as it is compared with the range's threshold. */
+    fun rangeLevelsDb(bins: BinPowers) =
+        FloatArray(ranges.size) {
+            val range = ranges[it]
+            bins.levelDb(range.lowHz.toDouble(), range.highHz.toDouble(), gainBeforeDynamicsDb) +
+                range.dynamics.preGainDb
+        }
+
+    fun hasSameEdges(other: GraphCurves) =
+        ranges.size == other.ranges.size &&
+            ranges.indices.all {
+                ranges[it].lowHz == other.ranges[it].lowHz && ranges[it].highHz == other.ranges[it].highHz
+            }
 }
 
 /**
@@ -49,14 +75,17 @@ internal class GraphCurves(
  * also in the cards, with every value, so for assistive technology this is a picture with a description.
  *
  * @param settings null while nothing is processed
- * @param frame read while drawing, so that a new one draws and does not recompose
+ * @param line where the curve is drawn, on its way to that of [settings]
+ * @param frame the latest capture. The graph moves towards it by itself, and a new one draws and does not recompose.
  * @param canGrabAnywhere whether a finger may go down anywhere above or below what it drags. Not if the graph scrolls with the
  * page, which could then not be scrolled there.
  */
 @Composable
-fun FrequencyGraph(
+internal fun FrequencyGraph(
     settings: ProcessingSettings?,
     plan: ProcessingPlan?,
+    profileKey: Any?,
+    line: CurveLine,
     mode: GraphMode,
     frame: () -> SpectrumFrame?,
     actions: TuneActions,
@@ -68,7 +97,12 @@ fun FrequencyGraph(
     // The scale stays as it is under a finger, which would otherwise lose what it holds.
     val span = remember { mutableFloatStateOf(0f) }
     if (held == null) span.floatValue = GraphScale.gainSpanFor(curves.gainsDb)
+    val heights = remember(curves, span.floatValue) { curves.heights(span.floatValue) }
+    // Before this is drawn, so that the new curve is not seen for a moment first.
+    SideEffect { line.aimAt(heights, profileKey) }
     val style = rememberGraphStyle()
+    val spectrum = rememberGraphSpectrum(frame)
+    val paths = remember { GraphPaths() }
     val label = held?.let { heldLabel(it, settings) }
     val description = graphDescription(settings, curves)
     val drags by rememberUpdatedState(
@@ -90,7 +124,8 @@ fun FrequencyGraph(
                 .semantics { contentDescription = description }
                 .pointerInput(Unit) { detectGraphDrags { drags } },
     ) {
-        drawGraph(style, style.layout(size, span.floatValue), curves, mode, frame(), held, label)
+        spectrum.observe()
+        drawGraph(style, style.layout(size, span.floatValue), paths, curves, line, mode, spectrum, held, label)
     }
 }
 
