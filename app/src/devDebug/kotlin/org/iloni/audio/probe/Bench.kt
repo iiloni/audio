@@ -47,6 +47,8 @@ class Bench(
                 val neutral = read(CALIBRATION_HZ)
                 effect.setInputGainAllChannelsTo(CALIBRATION_DB)
                 val quieter = read(CALIBRATION_HZ)
+                effect.setInputGainAllChannelsTo(DEEP_DB)
+                val deep = read(CALIBRATION_HZ)
                 put("neutral", neutral.toJson())
                 put("inputGain", quieter.toJson())
                 val seen =
@@ -57,8 +59,14 @@ class Bench(
                 tap = seen.firstOrNull()
                 put("tapsAfterTheEffect", seen.joinToString())
                 put("method", tap?.description ?: "none: no tap saw the effect")
-                val level = neutral[tap]
-                if (level != null && level < QUIET_DB) put("warning", "Too quiet to trust: raise the media volume")
+                // The volume decides how far a level can fall before it is lost, so measure that instead of guessing.
+                val fell = changeDb(deep[tap], neutral[tap])
+                put("deepInputGain", deep.toJson())
+                put("deepAskedDb", DEEP_DB)
+                put("deepChangeDb", fell?.let(::round2))
+                val trusted = fell != null && abs(fell - DEEP_DB) < DEEP_TOLERANCE_DB
+                put("trustworthy", trusted)
+                if (!trusted) put("warning", "Levels are lost at this volume: raise the media volume and run it again")
             }
         }
 
@@ -98,8 +106,11 @@ class Bench(
         const val DEFAULT_LEVEL_DB = -24f
         private const val CALIBRATION_HZ = 1000.0
         private const val CALIBRATION_DB = -20f
-        private const val CALIBRATION_TOLERANCE_DB = 3.0
+        private const val CALIBRATION_TOLERANCE_DB = 2.0
         private const val CALIBRATION_BANDS = 10
-        private const val QUIET_DB = -65.0
+
+        /** Further down than anything the probes expect to measure. */
+        private const val DEEP_DB = -40f
+        private const val DEEP_TOLERANCE_DB = 1.0
     }
 }

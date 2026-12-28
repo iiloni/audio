@@ -10,7 +10,8 @@ import java.io.File
 
 /**
  * Probe C: what an app can tell about the implementation in use. The descriptor cannot tell, as AOSP's AIDL and legacy
- * effects share one UUID. Its AIDL one refuses values out of a declared range, though, and the legacy one takes them.
+ * effects share one UUID. On the way to an AIDL effect, values out of its declared range are clamped or refused, though,
+ * and the legacy one takes them as they are. Seen on a Galaxy Z Fold 7 (API 37, AIDL) and a Tab S8+ (API 36, legacy).
  */
 suspend fun ProbeRun.implementation() {
     step("effects") {
@@ -60,12 +61,17 @@ suspend fun ProbeRun.implementation() {
         put("gainMinus250", gain)
         put("ratioHalf", ratio)
         put("bands200", bands)
-        val refused = listOf(gain, ratio, bands).count { it.startsWith(REFUSED) }
         put(
             "suggests",
-            when (refused) {
-                0 -> "legacy: it takes values that AOSP's AIDL effect refuses"
-                3 -> "AIDL: it refuses what is out of the AIDL effect's range"
+            when {
+                gain.endsWith(
+                    "-250.0",
+                ) && ratio.endsWith("0.5") -> "legacy: it keeps values out of the AIDL effect's range"
+
+                gain.endsWith(
+                    "-200.0",
+                ) || gain.startsWith(REFUSED) -> "AIDL: values out of its range are clamped or refused"
+
                 else -> "unclear"
             },
         )

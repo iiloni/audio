@@ -40,6 +40,7 @@ object ProbeRunner {
         if (probe == "stop") {
             scope.coroutineContext[Job]?.children?.forEach { it.cancel() }
             AttachedEffects.releaseAll()
+            SoakService.stop(app)
             Log.i(LOG_TAG, "STOPPED")
             return Job().apply { complete() }
         }
@@ -66,6 +67,9 @@ object ProbeRunner {
                 "b" -> run.dynamics()
                 "c" -> run.implementation()
                 "d" -> run.sessions()
+                "e" -> run.foregroundService()
+                "f" -> run.visualizer()
+                "g" -> run.connections()
                 "listen" -> run.listen()
                 "report" -> store.report()
                 "clear" -> store.clear()

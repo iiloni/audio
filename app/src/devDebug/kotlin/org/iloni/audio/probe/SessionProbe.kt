@@ -144,6 +144,20 @@ object AttachedEffects {
         cutoffs.forEachIndexed { band, hz -> effect.setPreEqBandAllChannelsTo(band, eqBand(hz, curve.gainDb(hz))) }
     }
 
+    class State(
+        val hasControl: Boolean,
+        val enabled: Boolean,
+        val gainDb: Float,
+    )
+
+    /** What the effect itself says now, with the gain of its top band. */
+    @Synchronized
+    fun check(session: Int): State {
+        val effect = requireNotNull(effects[session]) { "Nothing is attached to session $session" }
+        val top = effect.getPreEqBandByChannelIndex(0, cutoffs.lastIndex)
+        return State(effect.hasControl(), effect.enabled, top.gain)
+    }
+
     @Synchronized
     fun follow(
         curve: Curve?,

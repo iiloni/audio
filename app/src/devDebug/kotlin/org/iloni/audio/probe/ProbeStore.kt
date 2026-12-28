@@ -18,6 +18,8 @@ class ProbeStore(
 ) {
     private val directory = File(context.filesDir, "probes").apply { mkdirs() }
     private val sessionsFile = File(directory, "sessions.jsonl")
+    private val recorderFile = File(directory, "recorder.jsonl")
+    private val snapshotsFile = File(directory, "snapshots.jsonl")
     private val pretty = Json { prettyPrint = true }
 
     fun save(
@@ -31,12 +33,31 @@ class ProbeStore(
         parts.forEachIndexed { index, part -> Log.i(LOG_TAG, "RESULT $run ${index + 1}/${parts.size} $part") }
     }
 
-    fun addSessionEvent(event: JsonObject) = synchronized(lock) { sessionsFile.appendText("$event\n") }
+    fun addSessionEvent(event: JsonObject) = append(sessionsFile, event)
 
-    fun sessionEvents(): List<JsonObject> =
+    fun sessionEvents(): List<JsonObject> = read(sessionsFile, MAX_EVENTS)
+
+    fun addRecorderEvent(event: JsonObject) = append(recorderFile, event)
+
+    fun recorderEvents(): List<JsonObject> = read(recorderFile, MAX_RECORDER_EVENTS)
+
+    fun addSnapshot(snapshot: JsonObject) = append(snapshotsFile, snapshot)
+
+    fun snapshots(): List<JsonObject> = read(snapshotsFile, MAX_EVENTS)
+
+    private fun append(
+        file: File,
+        line: JsonObject,
+    ) = synchronized(lock) { file.appendText("$line\n") }
+
+    /** The newest [count] lines. One that was cut off when the process died is skipped. */
+    private fun read(
+        file: File,
+        count: Int,
+    ): List<JsonObject> =
         synchronized(lock) {
-            if (!sessionsFile.exists()) return emptyList()
-            sessionsFile.readLines().takeLast(MAX_EVENTS).mapNotNull {
+            if (!file.exists()) return emptyList()
+            file.readLines().takeLast(count).mapNotNull {
                 runCatching { Json.parseToJsonElement(it) as JsonObject }.getOrNull()
             }
         }
@@ -55,6 +76,9 @@ class ProbeStore(
             buildJsonObject {
                 put("runs", JsonArray(runs))
                 put("sessionEvents", JsonArray(sessionEvents()))
+                put("recorder", JsonArray(recorderEvents()))
+                // Settings by name, and never by value unless it is a number: see Snapshots.kt.
+                put("snapshots", JsonArray(snapshots()))
             }
         return pretty
             .encodeToString(
@@ -68,6 +92,7 @@ class ProbeStore(
     companion object {
         private const val LOG_PART = 3500
         private const val MAX_EVENTS = 200
+        private const val MAX_RECORDER_EVENTS = 5000
         private val lock = Any()
     }
 }

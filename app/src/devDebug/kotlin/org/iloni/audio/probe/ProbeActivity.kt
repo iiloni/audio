@@ -60,6 +60,13 @@ class ProbeActivity : ComponentActivity() {
     }
 }
 
+private val neededPermissions =
+    arrayOf(
+        Manifest.permission.RECORD_AUDIO,
+        Manifest.permission.BLUETOOTH_CONNECT,
+        Manifest.permission.POST_NOTIFICATIONS,
+    )
+
 private val buttons =
     listOf(
         "A: band limits" to ("a" to Args.of()),
@@ -71,6 +78,14 @@ private val buttons =
         "D: muffle session 0" to ("d" to Args.of("action" to "attach", "session" to "0")),
         "D: measure Spotify" to ("d" to Args.of("action" to "measure")),
         "D: release" to ("d" to Args.of("action" to "release")),
+        "E: 10 min, mediaPlayback" to ("e" to Args.of("action" to "start", "type" to "mediaPlayback")),
+        "E: 10 min, specialUse" to ("e" to Args.of("action" to "start", "type" to "specialUse")),
+        "E: stop" to ("e" to Args.of("action" to "stop")),
+        "F: visualizer" to ("f" to Args.of()),
+        "G: what is connected" to ("g" to Args.of()),
+        "G: sound settings snapshot" to ("g" to Args.of("action" to "snapshot")),
+        "G: start recorder" to ("g" to Args.of("action" to "record")),
+        "G: stop recorder" to ("g" to Args.of("action" to "stop")),
         "Listen: EQ" to ("listen" to Args.of("what" to "eq")),
         "Listen: MBC" to ("listen" to Args.of("what" to "mbc")),
         "Stop" to ("stop" to Args.of()),
@@ -96,7 +111,7 @@ fun ProbeScreen(
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { permissions.launch(arrayOf(Manifest.permission.RECORD_AUDIO)) }) {
+                Button(onClick = { permissions.launch(neededPermissions) }) {
                     Text("Permissions")
                 }
                 for ((label, command) in buttons) {
