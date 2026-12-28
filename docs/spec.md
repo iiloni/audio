@@ -250,7 +250,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   top bar. It opens a sheet to switch profiles, turn automatic switching on or off, and bind an unknown connection.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it stays while the cards scroll.
-- **From 600 dp, a toggle below the graph gives it the full width,** with the cards under it. Side by side is the default.
+- **From 600 dp, a toggle at the end of Tune's title bar gives the graph the full width,** with the cards under it. Side by side is the default.
   - The cards have as many columns as fit, up to three: two on an unfolded phone and an upright tablet, three on a tablet on its side. They are read one column after the
     other, in their usual order, and each always is in the same column, so opening one moves only those below it.
   - The graph takes about two fifths of the height, from 200 to 440 dp, and stays while the cards scroll. In a window that is too low for that, as on a phone on its side
@@ -271,8 +271,8 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 ### 5.3 Look
 
-Dynamic color is on by default, with a choice of light, dark or system and a neutral fallback. Audio Dev has the owner's shared light blue in its launcher icon and in a
-badge, and otherwise looks the same.
+Dynamic color is on by default, with a choice of light, dark or system and a neutral fallback. Audio Dev has the owner's shared light blue in its launcher icon,
+and otherwise looks the same.
 
 ### 5.4 Diagnostics
 

@@ -60,7 +60,6 @@ class TuneSources(
 @Composable
 fun TuneDestination(
     sources: TuneSources,
-    isDev: Boolean,
     onChooseProfile: () -> Unit,
     onCreateProfile: () -> Unit,
     modifier: Modifier = Modifier,
@@ -76,7 +75,16 @@ fun TuneDestination(
     var choosingFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var importingFor by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    DestinationScaffold(Destination.Tune, isDev, modifier, notice) { insets ->
+    DestinationScaffold(
+        destination = Destination.Tune,
+        modifier = modifier,
+        notice = notice,
+        actions = {
+            isGraphWide?.let { isWide ->
+                GraphWidthToggle(isWide, onChange = { storing { sources.graphWidth.setWide(it) } })
+            }
+        },
+    ) { insets ->
         val now = tuning ?: return@DestinationScaffold
         // Nothing until it is read, rather than show one layout and then the other.
         val isWide = isGraphWide ?: return@DestinationScaffold
@@ -125,7 +133,6 @@ fun TuneDestination(
             onTurnSpectrumOn = access.request,
             frame = frame,
             isGraphWide = isWide,
-            onGraphWideChange = { storing { sources.graphWidth.setWide(it) } },
             modifier = Modifier.padding(insets).consumeWindowInsets(insets),
         )
         LaunchedEffect(profile?.id) {

@@ -17,7 +17,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.isTraversalGroup
@@ -29,7 +28,7 @@ import org.iloni.audio.visualizer.SpectrumFrame
 
 /**
  * The graph and a card for each module: one above the other on compact windows. On others they are side by side, or the graph has
- * the full width and the cards are below it in columns, as the user chooses there.
+ * the full width and the cards are below it in columns, as the user chooses with [GraphWidthToggle].
  *
  * What the user would miss after folding or rotating is kept here, above all layouts.
  *
@@ -45,13 +44,11 @@ fun TuneScreen(
     onTurnSpectrumOn: () -> Unit,
     frame: () -> SpectrumFrame?,
     isGraphWide: Boolean,
-    onGraphWideChange: (isWide: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var mode by rememberSaveable { mutableStateOf(GraphMode.Equalizer) }
     var open by rememberSaveable { mutableStateOf(FIRST_OPEN) }
     val profileKey = (state as? TuneState.Editable)?.profileKey
-    val canChooseWidth = canChooseLayout(LocalWindowInfo.current.containerDpSize.width)
 
     TuneLayout(
         isGraphWide = isGraphWide,
@@ -66,12 +63,6 @@ fun TuneScreen(
                     onTurnSpectrumOn = onTurnSpectrumOn,
                     frame = frame,
                     arrangement = arrangement,
-                    widthToggle =
-                        if (canChooseWidth) {
-                            { WidthToggle(isGraphWide, onGraphWideChange) }
-                        } else {
-                            null
-                        },
                 )
             }
         },

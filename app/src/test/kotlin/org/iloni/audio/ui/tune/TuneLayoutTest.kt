@@ -116,9 +116,10 @@ class TuneLayoutTest {
                             onTurnSpectrumOn = {},
                             frame = { null },
                             isGraphWide = isWide,
-                            onGraphWideChange = { isWide = it },
                             modifier = Modifier.requiredSize(window).then(bars),
                         )
+                        // In the app it is in the title bar.
+                        GraphWidthToggle(isWide, onChange = { isWide = it })
                     }
                 }
             }
@@ -335,7 +336,7 @@ class TuneLayoutTest {
         graph.assertIsDisplayed()
         title("Balance").performScrollTo().assertIsDisplayed()
         graph.assertIsNotDisplayed()
-        toggle.performScrollTo().performClick()
+        toggle.performClick()
         graph.assertIsDisplayed()
     }
 
@@ -361,19 +362,6 @@ class TuneLayoutTest {
     @Test
     fun `everything can be reached with the largest text on a tablet held upright`() = assertReachable(TABLET_UPRIGHT)
 
-    private fun graphScrolls() =
-        generateSequence(graph.fetchSemanticsNode()) { it.parent }.any { SemanticsActions.ScrollBy in it.config }
-
-    @Test
-    fun `the toggle can be reached beside the longest hint with the largest text on a phone on its side`() {
-        isWide = false
-        show(COVER_ON_ITS_SIDE, fontScale = 2f)
-        title("Dynamics").performClick()
-
-        toggle.assertIsDisplayed().performClick()
-        toggle.assertIsOn()
-    }
-
     private fun assertReachable(size: DpSize) {
         show(size, fontScale = 2f)
 
@@ -385,9 +373,6 @@ class TuneLayoutTest {
             }
             if (it) title("Band Dynamics").performScrollTo().performClick()
             slider("Range 1, Threshold").performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(100.dp)
-            // In place, or at the top of a page that scrolls as a whole.
-            if (graphScrolls()) toggle.performScrollTo()
-            toggle.assertIsDisplayed()
         }
     }
 }

@@ -9,11 +9,14 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -105,7 +108,7 @@ class TuneDestinationTest {
             graphWidth = GraphWidth(FakePreferences(), scope),
         )
 
-    private fun show() = compose.setContent { AudioTheme { TuneDestination(sources, isDev = true, {}, {}) } }
+    private fun show() = compose.setContent { AudioTheme { TuneDestination(sources, {}, {}) } }
 
     private fun allowMicrophone() =
         shadowOf(ApplicationProvider.getApplicationContext<Application>())
@@ -166,6 +169,10 @@ class TuneDestinationTest {
         allowMicrophone()
         show()
         val toggle = compose.onNode(hasContentDescription("Full-width graph") and isToggleable())
+        val graph = compose.onNodeWithContentDescription("Graph from 20 Hz", substring = true)
+        val title = compose.onNode(hasText("Tune") and isHeading()).getBoundsInRoot()
+        val bounds = toggle.getBoundsInRoot()
+        assertTrue("beside the title", bounds.left > title.right && bounds.bottom <= graph.getBoundsInRoot().top)
         toggle.assertIsOff().performClick()
         compose.waitUntil { sources.graphWidth.isWide.value == true }
 

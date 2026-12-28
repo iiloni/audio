@@ -1,7 +1,6 @@
 package org.iloni.audio.ui.tune
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +24,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -35,8 +35,6 @@ import org.iloni.audio.visualizer.SpectrumTap
 
 /**
  * The graph, what a finger changes in it, and in words what it shows.
- *
- * @param widthToggle at the end of a row below the graph, where it hides nothing of it. Null for none
  */
 @Composable
 internal fun GraphSection(
@@ -48,7 +46,6 @@ internal fun GraphSection(
     onTurnSpectrumOn: () -> Unit,
     frame: () -> SpectrumFrame?,
     arrangement: TuneArrangement,
-    widthToggle: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val editable = state as? TuneState.Editable
@@ -62,21 +59,18 @@ internal fun GraphSection(
         modifier = (if (height == null) Modifier.weight(1f) else Modifier.height(height)).fillMaxWidth(),
         canGrabAnywhere = arrangement.graphStays,
     )
-    val isOneRow = arrangement.hasControlsInOneRow
-    if (editable != null && !isOneRow) ModeSwitch(mode, onModeChange, Modifier.fillMaxWidth())
-    if (editable != null || widthToggle != null) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            // Beside a hint of many lines, the toggle would be too far down for a low window.
-            verticalAlignment = if (isOneRow) Alignment.CenterVertically else Alignment.Top,
-        ) {
-            if (editable != null && isOneRow) {
+    if (editable != null) {
+        if (arrangement.hasControlsInOneRow) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 ModeSwitch(mode, onModeChange, Modifier.width(MODE_SWITCH_WIDTH * LocalDensity.current.fontScale))
+                DragHint(editable, mode, actions)
             }
-            Box(Modifier.weight(1f)) { if (editable != null) DragHint(editable, mode, actions) }
-            // Always at this place in the composition, or TalkBack would lose it when it is used.
-            widthToggle?.invoke()
+        } else {
+            ModeSwitch(mode, onModeChange, Modifier.fillMaxWidth())
+            DragHint(editable, mode, actions)
         }
     }
     if (isSpectrumOn) {
@@ -113,26 +107,29 @@ private fun ModeSwitch(
     }
 }
 
-/** Its icon is the layout that a tap leads to. */
+/** Lays out Tune in the other way, which its icon shows. Nothing on a compact window, which has only one. */
 @Composable
-internal fun WidthToggle(
+internal fun GraphWidthToggle(
     isWide: Boolean,
     onChange: (isWide: Boolean) -> Unit,
     modifier: Modifier = Modifier,
-) = IconToggleButton(
-    checked = isWide,
-    onCheckedChange = onChange,
-    modifier = modifier.size(48.dp),
-    colors =
-        IconButtonDefaults.iconToggleButtonColors(
-            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-            checkedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        ),
 ) {
-    Icon(
-        painter = painterResource(if (isWide) R.drawable.ic_graph_beside else R.drawable.ic_graph_wide),
-        contentDescription = stringResource(R.string.graph_full_width),
-    )
+    if (!canChooseLayout(LocalWindowInfo.current.containerDpSize.width)) return
+    IconToggleButton(
+        checked = isWide,
+        onCheckedChange = onChange,
+        modifier = modifier.size(48.dp),
+        colors =
+            IconButtonDefaults.iconToggleButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                checkedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+    ) {
+        Icon(
+            painter = painterResource(if (isWide) R.drawable.ic_graph_beside else R.drawable.ic_graph_wide),
+            contentDescription = stringResource(R.string.graph_full_width),
+        )
+    }
 }
 
 /** How to drag, or why there is nothing to drag and what helps. */
