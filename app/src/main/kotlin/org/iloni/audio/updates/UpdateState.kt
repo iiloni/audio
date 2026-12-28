@@ -1,7 +1,9 @@
 package org.iloni.audio.updates
 
+import kotlinx.serialization.Serializable
 import java.io.File
 
+@Serializable
 data class AvailableUpdate(
     val release: Release,
     /** Null if GitHub did not give them. */
@@ -44,9 +46,11 @@ sealed interface UpdateState {
         val isRefused: Boolean = false,
     ) : UpdateState
 
-    /** With the [update] if downloading it again can help. */
+    /** With the [update] if there is one to download, or to download again. */
     data class Failed(
         val problem: UpdateProblem,
         override val update: AvailableUpdate? = null,
+        /** Whether it was found, but could not be downloaded. */
+        val isDownload: Boolean = false,
     ) : UpdateState
 }

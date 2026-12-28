@@ -122,7 +122,7 @@ class UpdatesDemoActivity : ComponentActivity() {
                 UpdateState.Failed(UpdateProblem.Network),
                 UpdateState.Failed(UpdateProblem.NoRelease),
                 UpdateState.Failed(UpdateProblem.WrongKey),
-                UpdateState.Failed(UpdateProblem.Damaged, UPDATE),
+                UpdateState.Failed(UpdateProblem.Damaged, UPDATE, isDownload = true),
                 AVAILABLE,
             )
     }

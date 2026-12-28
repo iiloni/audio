@@ -8,16 +8,19 @@ import kotlinx.serialization.json.Json
  * What a release changes, as plain text. Notes are untrusted: the changelog that `scripts/release.py` writes is read line by
  * line, everything else in them is left out, and nothing in them can be tapped or run.
  */
+@Serializable
 data class ReleaseNotes(
     val sections: List<Section> = emptyList(),
     /** How many changes are not in [sections], as there are too many. */
     val more: Int = 0,
 ) {
+    @Serializable
     data class Section(
         val title: String,
         val changes: List<Change>,
     )
 
+    @Serializable
     data class Change(
         /** The part of the app it is about, if the notes say so. */
         val scope: String?,

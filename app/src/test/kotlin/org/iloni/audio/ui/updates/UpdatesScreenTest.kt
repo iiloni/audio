@@ -99,9 +99,14 @@ class UpdatesScreenTest {
         assertShown("it starts again by itself")
         item("Install update").performClick()
 
-        page = page.copy(state = UpdateState.Failed(UpdateProblem.Damaged, update))
+        page = page.copy(state = UpdateState.Failed(UpdateProblem.Damaged, update, isDownload = true))
         assertShown("so it was deleted")
         item("Download again").performClick()
+
+        page = page.copy(state = UpdateState.Failed(UpdateProblem.BadRelease, isDownload = true))
+        assertShown("Couldn't download the update")
+        page = page.copy(state = UpdateState.Failed(UpdateProblem.BadRelease))
+        assertShown("Couldn't look for updates")
 
         page = page.copy(state = UpdateState.Failed(UpdateProblem.NoRelease))
         assertShown("No version is published yet")

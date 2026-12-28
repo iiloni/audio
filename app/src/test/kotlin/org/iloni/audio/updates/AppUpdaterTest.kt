@@ -317,7 +317,7 @@ class AppUpdaterTest {
                 val update = (check(updater) as UpdateState.Available).update
                 gitHub.serveApk(answer)
 
-                assertEquals(UpdateState.Failed(problem, update), download(updater))
+                assertEquals(UpdateState.Failed(problem, update, isDownload = true), download(updater))
                 assertEquals(emptyList<File>(), files())
                 assertTrue("Android was given it", packages.inspected.isEmpty())
 
@@ -340,7 +340,7 @@ class AppUpdaterTest {
                 val updater = updater()
                 check(updater)
 
-                assertEquals(it, UpdateState.Failed(UpdateProblem.BadRelease), download(updater))
+                assertEquals(it, UpdateState.Failed(UpdateProblem.BadRelease, isDownload = true), download(updater))
                 assertEquals(emptyList<File>(), files())
             }
         }
@@ -363,7 +363,7 @@ class AppUpdaterTest {
                 check(updater)
                 packages.downloaded = downloaded
 
-                assertEquals("$downloaded", UpdateState.Failed(problem), download(updater))
+                assertEquals("$downloaded", UpdateState.Failed(problem, isDownload = true), download(updater))
                 assertEquals(emptyList<File>(), files())
             }
         }
@@ -376,7 +376,7 @@ class AppUpdaterTest {
             check(updater)
             packages.installed = packages.installed.copy(versionCode = 1_300_000_012)
 
-            assertEquals(UpdateState.Failed(UpdateProblem.WrongVersion), download(updater))
+            assertEquals(UpdateState.Failed(UpdateProblem.WrongVersion, isDownload = true), download(updater))
         }
 
     @Test
@@ -416,6 +416,79 @@ class AppUpdaterTest {
             assertTrue("$reads", reads in 1..20)
             assertTrue(updater.state.value is UpdateState.Available)
             assertEquals(emptyList<File>(), files())
+        }
+
+    @Test
+    fun `a cancelled request that fails later changes nothing`() =
+        runTest {
+            gitHub.publish(apk)
+            val updater = updater()
+            val available = check(updater)
+            gitHub.serveApk(Answer(body = apk.copyOf(1000), isCutOff = true))
+            gitHub.onRead = { updater.cancel() }
+
+            assertEquals(available, download(updater))
+            assertEquals(emptyList<File>(), files())
+        }
+
+    @Test
+    fun `an update that was found outlives the process, without another look`() =
+        runTest {
+            gitHub.publish(apk)
+            val found = open(updater())
+
+            val next = updater()
+            assertEquals(found, open(next))
+            // The dialog may not have had its moment.
+            assertEquals(found.update, next.announcement.value)
+            next.announced()
+            advanceUntilIdle()
+            val third = updater()
+            assertEquals(found, open(third))
+            assertNull(third.announcement.value)
+            assertEquals(1, looks())
+
+            packages.installed = packages.installed.copy(versionCode = 1_300_000_012)
+            assertEquals(UpdateState.Idle, open(updater()))
+        }
+
+    @Test
+    fun `the daily look replaces a download that waits only with a newer version`() =
+        runTest {
+            gitHub.publish(apk)
+            val updater = updater()
+            check(updater)
+            val ready = download(updater)
+
+            pass(1.days)
+            assertEquals(ready, open(updater))
+            gitHub.answers[ReleaseAddress.LATEST.url] = Answer(FakeConnection.OFFLINE)
+            pass(1.days)
+            assertEquals(ready, open(updater))
+            assertEquals(1, files().size)
+
+            gitHub.publish(apk, description(apk, versionCode = 1_300_000_013))
+            pass(1.days)
+            assertEquals(1_300_000_013L, (open(updater) as UpdateState.Available).update.release.versionCode)
+            assertEquals(emptyList<File>(), files())
+        }
+
+    @Test
+    fun `the daily look hides nothing, and leaves a download alone that is started meanwhile`() =
+        runTest {
+            gitHub.publish(apk)
+            val updater = updater()
+            val available = check(updater)
+            pass(1.days)
+            val seen = mutableSetOf<UpdateState>()
+            gitHub.onRead = {
+                seen += updater.state.value
+                gitHub.onRead = {}
+                updater.download()
+            }
+
+            assertTrue(open(updater) is UpdateState.Ready)
+            assertEquals(setOf(available), seen)
         }
 
     @Test

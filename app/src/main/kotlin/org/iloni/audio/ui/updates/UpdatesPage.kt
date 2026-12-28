@@ -4,16 +4,25 @@ import android.text.format.DateUtils
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.delay
+import org.iloni.audio.R
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.ui.SystemScreens
 import org.iloni.audio.ui.rememberOnResume
 import org.iloni.audio.ui.rememberStoring
 import org.iloni.audio.updates.AppUpdater
 import org.iloni.audio.updates.UpdateState
+import kotlin.time.Duration.Companion.minutes
 
 /** [UpdatesScreen] on the updater. */
 @Composable
@@ -36,7 +45,7 @@ fun UpdatesPage(
             UpdatesPageState(
                 state = state,
                 isDaily = memory?.isDaily,
-                lastChecked = memory?.checkedAt?.let(::timeSince),
+                lastChecked = memory?.checkedAt?.let { timeSince(it) },
                 // Android refuses to answer an app that does not declare the permission, as Audio Dev.
                 canInstall =
                     rememberOnResume(state is UpdateState.Ready) {
@@ -59,9 +68,21 @@ fun UpdatesPage(
     )
 }
 
-/** Such as "5 minutes ago". */
+/** Such as "5 minutes ago", and kept up to date. */
+@Composable
 private fun timeSince(millis: Long): String {
-    val now = System.currentTimeMillis()
-    // The clock can have been set back since.
-    return DateUtils.getRelativeTimeSpanString(minOf(millis, now), now, DateUtils.MINUTE_IN_MILLIS).toString()
+    val justNow = stringResource(R.string.updates_just_now)
+    var now by remember(millis) { mutableLongStateOf(System.currentTimeMillis()) }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(millis, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            while (true) {
+                now = System.currentTimeMillis()
+                delay(1.minutes)
+            }
+        }
+    }
+    // Also if the clock was set back since.
+    if (now - millis < DateUtils.MINUTE_IN_MILLIS) return justNow
+    return DateUtils.getRelativeTimeSpanString(millis, now, DateUtils.MINUTE_IN_MILLIS).toString()
 }

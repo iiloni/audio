@@ -41,6 +41,7 @@ class UpdateException(
 ) : Exception(message, cause)
 
 /** A version as releases have it: three numbers and nothing else, so it is safe in an address and a file name. */
+@Serializable
 data class ReleaseVersion(
     val major: Int,
     val minor: Int,
@@ -62,6 +63,7 @@ data class ReleaseVersion(
 }
 
 /** A published version and its APK, from `audio-release.json`. */
+@Serializable
 data class Release(
     val version: ReleaseVersion,
     val applicationId: String,

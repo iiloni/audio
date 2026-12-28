@@ -34,6 +34,8 @@ is part of the updater's own file and not of a backup, as it is about one device
 The service keeps the process alive for weeks, so "once for each start of the process", as in Fetch, would mean almost never. The app looks whenever it comes to the screen, if a day has passed since
 GitHub last answered. Without a connection it tries again after an hour. The service itself never goes online.
 
+What was found is stored with the time, so that a new process still has it, and its announcement, without asking again.
+
 ### Audio Dev cannot go online
 
 `INTERNET` and `REQUEST_INSTALL_PACKAGES` are only in `src/stable/AndroidManifest.xml`. So it is Android that keeps Audio Dev offline, and not only a condition in the code.

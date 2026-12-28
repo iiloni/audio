@@ -245,11 +245,13 @@
     <!-- %1$s in the text: the name of the app. -->
     <string name="updates_unsupported">This build doesn\'t update itself</string>
     <string name="updates_unsupported_text">%1$s is for development. It is never published, never looks for updates, and never goes online.</string>
-    <string name="updates_idle">Not looked for updates yet</string>
+    <string name="updates_idle">Look for a newer version</string>
     <string name="updates_checking">Looking for updates…</string>
     <string name="updates_up_to_date">You have the newest version</string>
     <!-- %1$s: a time such as "5 minutes ago". -->
     <string name="updates_last_checked">Last looked: %1$s</string>
+    <!-- In place of the time. -->
+    <string name="updates_just_now">just now</string>
     <string name="updates_downloading">Downloading version %1$s…</string>
     <!-- Sizes, such as "2.1 MB of 5.0 MB". -->
     <string name="updates_downloaded">%1$s of %2$s</string>

@@ -247,7 +247,7 @@ private fun UpdateState.title(): String {
         is UpdateState.Downloading -> stringResource(R.string.updates_downloading, version)
         is UpdateState.Verifying -> stringResource(R.string.updates_verifying, version)
         is UpdateState.Ready -> stringResource(R.string.updates_ready, version)
-        is UpdateState.Failed -> stringResource(problem.title(update != null))
+        is UpdateState.Failed -> stringResource(problem.title(isDownload))
     }
 }
 

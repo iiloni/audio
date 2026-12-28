@@ -72,6 +72,7 @@ class AppUpdater(
             if (!isSupported) return@launch
             removeLeftOvers()
             val memory = store.memory.first()
+            restore(memory)
             val now = clock()
             val hasAnswer = memory.checkedAt.isWithin(1.days.inWholeMilliseconds, now)
             val hasTried = triedAt.isWithin(1.hours.inWholeMilliseconds, now)
@@ -87,34 +88,69 @@ class AppUpdater(
         now: Long,
     ) = this != null && now - this in 0 until millis
 
+    /** Brings back what an earlier process has found, which else would be forgotten until the next look. */
+    private suspend fun restore(memory: UpdateMemory) {
+        val found = memory.found ?: return
+        val isStillNew =
+            try {
+                withContext(io) { found.release.updates(packages.installed()) }
+            } catch (_: UpdateException) {
+                false
+            }
+        if (isStillNew && mutableState.compareAndSet(UpdateState.Idle, UpdateState.Available(found))) {
+            announce(found, memory)
+        }
+    }
+
+    private fun announce(
+        update: AvailableUpdate,
+        memory: UpdateMemory,
+    ) {
+        if (update.release.versionCode > memory.announcedCode) mutableAnnouncement.value = update
+    }
+
     private suspend fun look(isAskedByUser: Boolean) {
         val before = state.value
-        when (before) {
-            UpdateState.Unsupported, UpdateState.Checking, is UpdateState.Downloading, is UpdateState.Verifying,
-            is UpdateState.Ready,
-            -> return
-
-            UpdateState.Idle, UpdateState.UpToDate, is UpdateState.Available, is UpdateState.Failed -> Unit
-        }
-        mutableState.value = UpdateState.Checking
+        val isBusy =
+            when (before) {
+                UpdateState.Unsupported, UpdateState.Checking -> true
+                is UpdateState.Downloading, is UpdateState.Verifying -> true
+                is UpdateState.Ready -> isAskedByUser
+                UpdateState.Idle, UpdateState.UpToDate, is UpdateState.Available, is UpdateState.Failed -> false
+            }
+        if (isBusy) return
+        // The daily look takes nothing away that the user may be reading, or about to tap.
+        val meanwhile = if (isAskedByUser || before.update == null) UpdateState.Checking else before
+        mutableState.value = meanwhile
         triedAt = clock()
-        val found =
+        val result =
             orProblem(ifUnexpected = UpdateProblem.BadRelease) {
                 withContext(io) { findUpdate() }?.let(UpdateState::Available) ?: UpdateState.UpToDate
             }
-        // Whatever GitHub has answered, asking again soon would bring the same.
-        if ((found as? UpdateState.Failed)?.problem != UpdateProblem.Network) remember { checked(clock()) }
-        found.update?.let { update ->
-            val code = update.release.versionCode
+        val found = result.update
+        when {
+            result !is UpdateState.Failed -> remember { checked(clock(), found) }
+
+            // Whatever else GitHub has answered, asking again soon would bring the same.
+            result.problem != UpdateProblem.Network -> remember { checked(clock()) }
+        }
+        if (found != null) {
             if (isAskedByUser) {
-                remember { announced(code) }
-            } else if (code > store.memory.first().announcedCode) {
-                mutableAnnouncement.value = update
+                remember { announced(found.release.versionCode) }
+            } else {
+                announce(found, store.memory.first())
             }
         }
-        // An update that was found is still there if the daily look fails later on.
-        val isKept = !isAskedByUser && found is UpdateState.Failed && before.update != null
-        mutableState.value = if (isKept) before else found
+        val isKept =
+            when {
+                meanwhile == UpdateState.Checking -> false
+                before is UpdateState.Ready -> (found?.release?.versionCode ?: 0) <= before.update.release.versionCode
+                else -> result is UpdateState.Failed
+            }
+        // Not if the user has started the download meanwhile.
+        if (!isKept && mutableState.compareAndSet(meanwhile, result) && before is UpdateState.Ready) {
+            withContext(io) { before.apk.delete() }
+        }
     }
 
     private fun findUpdate(): AvailableUpdate? {
@@ -149,9 +185,9 @@ class AppUpdater(
             mutableState.value = UpdateState.Downloading(update, bytes = 0)
             // One that was cancelled can still be writing for a moment, so each has a file of its own.
             val apk = File(directory, "${++downloads}-${update.release.apkName}")
-            var result: UpdateState? = null
+            var isKept = false
             try {
-                result =
+                val result =
                     orProblem(ifUnexpected = UpdateProblem.Storage) {
                         removeLeftOvers()
                         val checksum = withContext(io) { fetch(update, apk) }
@@ -159,15 +195,17 @@ class AppUpdater(
                         withContext(io) { verify(update.release, apk, checksum) }
                         UpdateState.Ready(update, apk)
                     }
+                isKept = result is UpdateState.Ready
+                // A cancelled download never gets here, so this does not replace what came after it.
+                mutableState.value =
+                    if (result is UpdateState.Failed) {
+                        result.copy(update = update.takeIf { result.problem in WORTH_ANOTHER_TRY }, isDownload = true)
+                    } else {
+                        result
+                    }
             } finally {
-                if (result !is UpdateState.Ready) withContext(NonCancellable + io) { apk.delete() }
+                if (!isKept) withContext(NonCancellable + io) { apk.delete() }
             }
-            mutableState.value =
-                if (result is UpdateState.Failed && result.problem in WORTH_ANOTHER_TRY) {
-                    result.copy(update = update)
-                } else {
-                    result
-                }
         }
 
     /** The content of the checksum file, once [apk] is there. */
@@ -241,12 +279,15 @@ class AppUpdater(
         } catch (e: CancellationException) {
             throw e
         } catch (e: UpdateException) {
+            // A request that is cancelled goes on until it is answered or times out, and then fails like any other.
+            currentCoroutineContext().ensureActive()
             Log.w(TAG, "${e.problem}: ${e.message}", e.cause)
             UpdateState.Failed(e.problem)
         } catch (
             // Whatever it is, an update must never end the app, and the sound with it.
             @Suppress("TooGenericExceptionCaught") e: Exception,
         ) {
+            currentCoroutineContext().ensureActive()
             Log.w(TAG, "$ifUnexpected, by an unexpected error", e)
             UpdateState.Failed(ifUnexpected)
         }
