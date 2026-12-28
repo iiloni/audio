@@ -1,5 +1,6 @@
 package org.iloni.audio.ui
 
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FloatingToolbarDefaults
@@ -25,7 +28,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
-import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
@@ -33,13 +35,18 @@ import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
@@ -149,18 +156,13 @@ private fun FloatingNavigation(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
-                        Destination.entries.forEach { destination ->
-                            val name = stringResource(destination.label)
-                            ShortNavigationBarItem(
-                                selected = destination == current,
+                        Destination.entries.forEachIndexed { index, destination ->
+                            ToolbarItem(
+                                destination = destination,
+                                isSelected = destination == current,
                                 onClick = { onChange(destination) },
-                                icon = {
-                                    Icon(
-                                        painterResource(destination.icon),
-                                        contentDescription = name.takeUnless { hasLabels },
-                                    )
-                                },
-                                label = if (hasLabels) ({ Text(name, maxLines = 1) }) else null,
+                                hasLabel = hasLabels,
+                                shape = if (index == 0) FirstItemShape else ItemShape,
                                 modifier = Modifier.width(itemWidth),
                             )
                         }
@@ -169,6 +171,49 @@ private fun FloatingNavigation(
                 }
             }
             profileButton()
+        }
+    }
+}
+
+/** Like Material's, but the selected one's background is behind the label too, and its [shape] fits its place in the toolbar. */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun ToolbarItem(
+    destination: Destination,
+    isSelected: Boolean,
+    onClick: () -> Unit,
+    hasLabel: Boolean,
+    shape: Shape,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MaterialTheme.colorScheme
+    val motion = MaterialTheme.motionScheme.defaultEffectsSpec<Color>()
+    val container by animateColorAsState(
+        if (isSelected) colors.secondaryContainer else colors.secondaryContainer.copy(alpha = 0f),
+        motion,
+    )
+    val content by animateColorAsState(
+        if (isSelected) colors.onSecondaryContainer else colors.onSurfaceVariant,
+        motion,
+    )
+    val name = stringResource(destination.label)
+    Column(
+        modifier =
+            modifier
+                .heightIn(min = 48.dp)
+                .clip(shape)
+                .background(container)
+                .selectable(selected = isSelected, role = Role.Tab, onClick = onClick),
+        verticalArrangement = Arrangement.Center,
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Icon(
+            painterResource(destination.icon),
+            contentDescription = name.takeUnless { hasLabel },
+            tint = content,
+        )
+        if (hasLabel) {
+            Text(name, color = content, maxLines = 1, style = MaterialTheme.typography.labelMedium)
         }
     }
 }
@@ -237,6 +282,11 @@ private fun Rail(
 
 /** Of a destination in the toolbar if there is room, for text of the usual size. */
 private val ITEM_WIDTH = 72.dp
+
+private val ItemShape = RoundedCornerShape(12.dp)
+
+/** Its start is as round as the toolbar's around it. */
+private val FirstItemShape = RoundedCornerShape(24.dp, 12.dp, 12.dp, 24.dp)
 
 /** What the longest label needs at least, for text of the usual size. */
 private val LABEL_WIDTH = 54.dp

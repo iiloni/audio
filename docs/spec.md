@@ -254,6 +254,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 - **Height goes to the content.** The three destinations have no title: the navigation shows which one it is, and screen readers hear its name. Pages inside one have a title bar with a back arrow.
   Content scrolls under the status bar, which stays readable, and behind the toolbar, and every list ends clear of it.
 - **The toolbar floats and never hides,** as it is small and the only way to the other destinations. Its labels are there at 360 dp and the usual text size. With large text it has icons only.
+  The selected destination's background covers its icon and label, and its corners follow its place in the toolbar.
 - **The profile button is beside the toolbar,** in reach of the thumb, or at the foot of the rail. It shows the kind of output, with a dot if that has no profile. It opens a small floating window that
   names the active profile and the output, and is there to switch profiles, turn automatic switching on or off, and bind an unknown connection. The window stays by the button when the phone is
   folded or rotated.
