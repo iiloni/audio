@@ -36,4 +36,20 @@ fun effectTargets(
         if (legacy) EffectTargets.GlobalMix else EffectTargets.Players(sessions)
     }
 
+/**
+ * Every session once, those that were found in use last, and no more than [AnnouncedSessions.MAX_SESSIONS] in all.
+ *
+ * The audio server's word counts for more than an announcement, which any app can make: its name for the app wins, and if
+ * there are too many, the oldest announcements go first.
+ */
+fun allSessions(
+    announced: List<AudioSession>,
+    detected: List<DetectedSession>,
+): List<AudioSession> {
+    val names = announced.associate { it.id to it.packageName }
+    val found = detected.map { (session) -> session.copy(packageName = session.packageName ?: names[session.id]) }
+    val foundIds = found.mapTo(HashSet()) { it.id }
+    return (announced.filterNot { it.id in foundIds } + found).takeLast(AnnouncedSessions.MAX_SESSIONS)
+}
+
 private const val GLOBAL_MIX_SESSION = 0

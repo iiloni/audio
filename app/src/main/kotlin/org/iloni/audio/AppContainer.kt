@@ -1,5 +1,7 @@
 package org.iloni.audio
 
+import android.app.NotificationManager
+import android.content.ComponentName
 import android.content.Context
 import android.media.AudioManager
 import android.provider.Settings
@@ -14,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import org.iloni.audio.autoeq.AutoEqCatalog
@@ -27,7 +30,14 @@ import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.service.AnnouncedSessions
+import org.iloni.audio.service.DumpPermission
+import org.iloni.audio.service.DumpReader
 import org.iloni.audio.service.EffectTargets
+import org.iloni.audio.service.EnhancedAccess
+import org.iloni.audio.service.EnhancedSessions
+import org.iloni.audio.service.PlayerListenerService
+import org.iloni.audio.service.ShizukuApp
+import org.iloni.audio.service.allSessions
 import org.iloni.audio.service.effectTargets
 
 /**
@@ -54,15 +64,35 @@ class AppContainer(
         AnnouncedSessions(DataStoreSessionRepository(preferences("sessions"), ::bootCount), scope)
     }
 
-    /** What the effects follow. Another way of finding sessions joins the announced ones here. */
+    val dumpPermission: DumpPermission by lazy {
+        DumpPermission(appContext, ShizukuApp(appContext)) { enhancedSessions.refresh() }
+    }
+
+    val enhancedSessions: EnhancedSessions by lazy {
+        EnhancedSessions(::missingAccess, DumpReader()::read, announcedSessions.open, scope)
+    }
+
+    /** What the effects follow. */
     val effectTargets: StateFlow<EffectTargets> by lazy {
-        effectTargets(announcedSessions.open, settings.settings.map { it.legacyMode })
+        val players =
+            combine(announcedSessions.open, enhancedSessions.state) { announced, enhanced ->
+                allSessions(announced, enhanced.sessions)
+            }
+        effectTargets(players, settings.settings.map { it.legacyMode })
             .stateIn(scope, SharingStarted.Eagerly, EffectTargets.NONE)
     }
 
     val effectController: EffectController by lazy {
         EffectController(DynamicsProcessingEffects(appContext.getSystemService(AudioManager::class.java)))
     }
+
+    private fun missingAccess(): Set<EnhancedAccess> =
+        buildSet {
+            if (!dumpPermission.granted) add(EnhancedAccess.DUMP_PERMISSION)
+            val listener = ComponentName(appContext, PlayerListenerService::class.java)
+            val notifications = appContext.getSystemService(NotificationManager::class.java)
+            if (!notifications.isNotificationListenerAccessGranted(listener)) add(EnhancedAccess.NOTIFICATION_ACCESS)
+        }
 
     /** One file of preferences. DataStore allows a single instance for each, so only the members above call this. */
     private fun preferences(name: String): DataStore<Preferences> =
