@@ -7,7 +7,7 @@ import org.junit.Test
 
 class MbcBandsTest {
     private val bins = FftBins.of(certain48)
-    private val limit = EffectLimits.MEASURED.mbcBands
+    private val limit = EffectLimits.FULL.mbcBands
 
     /** The bins of each band as the engine takes them, at the rate that ours are for. */
     private fun bandsOf(

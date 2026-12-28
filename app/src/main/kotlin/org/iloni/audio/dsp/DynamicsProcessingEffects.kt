@@ -45,10 +45,17 @@ class DynamicsProcessingEffects(
 internal class DynamicsProcessingEffect(
     val effect: DynamicsProcessing,
 ) : SessionEffect {
+    @Volatile
+    private var wasTaken = false
+
+    init {
+        effect.setControlStatusListener { _, isGranted -> if (!isGranted) wasTaken = true }
+    }
+
     override val hasControl: Boolean
         get() =
             try {
-                effect.hasControl()
+                !wasTaken && effect.hasControl()
             } catch (_: IllegalStateException) {
                 false
             }

@@ -92,7 +92,9 @@ Read in `Effects.cpp` and `AudioEffect.cpp`, `android-16.0.0_r4`.
 
 - Two `DynamicsProcessing` objects on one session share **one engine**. The one with the higher priority, and the newest among equals, controls it; the others get errors. So release an effect before creating
   its successor.
-- `hasControl()` turns false when another app takes over, and also when the audio server has died. Either way only a new effect helps.
+- `hasControl()` turns false when another app takes over, and also when the audio server has died. When that app lets go, control comes back **with that app's values**, and `hasControl()` is true
+  again. So remember that it was lost (`setControlStatusListener`) and create a new effect.
+- Session 0 needs `MODIFY_AUDIO_SETTINGS` (`AudioFlinger::createEffect`). A player's session needs no permission.
 - **A constructor that throws leaks.** The Java constructor attaches the effect first and sets it up after. If the setup is refused, there is no object to release, and the native effect stays until it is garbage
   collected. On a player's session it then keeps the engine in place. So nothing is tried out on a player's session: `findEffectLimits` uses new sessions of its own.
 

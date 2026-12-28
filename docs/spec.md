@@ -85,7 +85,8 @@ Bass Tuner belongs in the post-EQ so that it never competes with Band Dynamics f
 - `balance` is that channel's attenuation, from 0 to -12 dB.
 
 The input gain only reaches frequencies that a pre-EQ band covers, and a disabled pre-EQ band applies it twice. So the pre-EQ's bands are always enabled, at 0 dB
-where there is no curve, and the last one ends at half the sample rate.
+where there is no curve, and the last one ends at half the sample rate, or at 24 kHz if that is lower. While the rate is a guess it ends at 22 kHz: at 48 kHz what is
+above passes at full level, but cannot be heard.
 
 MBC and the limiter measure the RMS of a block, not true peaks, so neither can be relied on against clipping. Automatic headroom is on by default,
 and the manual override says so when it leaves less than the curves need.

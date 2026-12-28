@@ -26,6 +26,14 @@ class FftBinsTest {
     }
 
     @Test
+    fun `no cutoff is above 24 kHz, as an effect can still be set up for 48 kHz`() {
+        for (rate in listOf(88_200, 96_000, 192_000)) {
+            val bins = FftBins.of(OutputRate(rate, isCertain = true))
+            assertTrue("$rate Hz", bins.cutoffHz(bins.last) in 23_950f..24_000f)
+        }
+    }
+
+    @Test
     fun `an edge ends the lower band with the last bin whose center is below it`() {
         val bins = FftBins.of(certain48)
 

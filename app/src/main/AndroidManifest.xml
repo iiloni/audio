@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
+    <!-- For an effect on session 0, the global mix of Legacy Mode. Players' own sessions need no permission. -->
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+
     <!-- Not backed up: device bindings hold Bluetooth addresses. Profiles move between devices as JSON (docs/spec.md). -->
     <application
         android:name=".AudioApplication"

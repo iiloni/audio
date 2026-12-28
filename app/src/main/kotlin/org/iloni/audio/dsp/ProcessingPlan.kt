@@ -42,21 +42,22 @@ data class AutoEqPlan(
 /** Fits these settings to an output of [rate] on a device with [limits]. */
 fun ProcessingSettings.plan(
     rate: OutputRate,
-    limits: EffectLimits = EffectLimits.MEASURED,
+    limits: EffectLimits = EffectLimits.FULL,
 ): ProcessingPlan {
     val bins = FftBins.of(rate)
     val correction = autoEq.curve?.takeIf { autoEq.isOn }
     // In use without a curve too, so that a curve can be loaded and compared without a new effect.
-    val preEq = bins.eqBands(minOf(PRE_EQ_BANDS, limits.preEqBands)) { correction?.gainAtDb(it) ?: 0.0 }
+    val preEq = bins.eqBands(limits.preEqBands) { correction?.gainAtDb(it) ?: 0.0 }
 
     val graphicCurve = graphicEq.curve.takeIf { graphicEq.isOn }
     val shelf = bassTuner.takeIf { it.isOn }
     val postEq =
-        bins.eqBands(minOf(POST_EQ_BANDS, limits.postEqBands)) {
+        bins.eqBands(limits.postEqBands) {
             (graphicCurve?.gainAtDb(it) ?: 0.0) + (shelf?.gainAtDb(it) ?: 0.0)
         }
 
-    // Nothing in the MBC may lie above half the rate, not even when that is only a guess (see FftBins).
+    // A low rate that is only a guess limits the MBC, where a cutoff above half the real one is unsafe (see FftBins), and not
+    // the equalizers. They take any up to 24 kHz, and would lose the treble and its headroom if the guess was wrong.
     val mbc = bins.upTo(rate.hz / 2.0).mbcBands(bandDynamics, limits.mbcBands)
 
     val headroom = headroom.plan(maxPositiveGainDb(preEq, postEq))

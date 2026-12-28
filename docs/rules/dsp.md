@@ -15,7 +15,8 @@ paths:
 - Only `android.media.audiofx.DynamicsProcessing` and `Visualizer`. No `MediaProjection`, no native DSP engine, no root (ADR 0001).
 - The order of the stages is fixed: input gain, pre-EQ, MBC, post-EQ, limiter. Each module has one place in it.
 - **Never turn an EQ or MBC band off with `enabled`.** A disabled `MbcBand` keeps its post-gain, and a disabled pre-EQ band applies the input gain twice. Cover the whole spectrum
-  with enabled bands, up to half the sample rate and never above it, and make those that should do nothing neutral.
+  with enabled bands, up to half the sample rate, and make those that should do nothing neutral. An MBC band never goes above half the rate, which Android 16 does not check. `FftBins` has the
+  limits, also for a rate that is only a guess.
 - **Set `preferredFrameDuration` to 40 ms,** for blocks of 2048 samples. The default of 10 ms makes bins of about 90 Hz.
 - **Create the effect again when the output's sample rate changes.** It does not follow by itself, and `PROPERTY_OUTPUT_SAMPLE_RATE` does not tell the current rate.
   Call `EffectController.outputChanged()` on every change of output, and treat a rate as a guess unless it was measured.

@@ -95,23 +95,27 @@ class EffectController(
      * is set up for 48 kHz, whatever the output has (AOSP: `AudioFlinger::createOrphanEffect_l`), so it needs this call too
      * once the player has one. When in doubt, call it again.
      *
-     * @param rateHz the output's rate if it was measured. Without it the system's own report is used, as a guess.
+     * @param rateHz the output's rate if it was measured. Without it, or with one that is impossible, the system's own report
+     * is used, as a guess.
      */
     fun outputChanged(rateHz: Int? = null) =
         synchronized(lock) {
-            rate = rateHz?.let { OutputRate(it, isCertain = true) } ?: reportedRate()
+            rate = measuredRate(rateHz) ?: reportedRate()
             sessions.values.forEach { it.release() }
             update()
         }
 
     /**
      * Takes note of the measured rate of the output the sound is on already. If it is the one that was guessed, band edges move
-     * by a few Hz at most; if not, the effects are created again.
+     * by a few Hz at most; if not, the effects are created again. A rate that is impossible is ignored.
      */
     fun confirmRate(rateHz: Int) =
         synchronized(lock) {
-            rate = OutputRate(rateHz, isCertain = true)
-            update()
+            val measured = measuredRate(rateHz)
+            if (measured != null) {
+                rate = measured
+                update()
+            }
         }
 
     private fun reportedRate(): OutputRate =
@@ -121,14 +125,23 @@ class EffectController(
             ?.let { OutputRate(it, isCertain = false) }
             ?: OutputRate.ASSUMED
 
-    private fun plan(): ProcessingPlan? = settings?.plan(rate, limits ?: EffectLimits.MEASURED)
+    private fun measuredRate(rateHz: Int?): OutputRate? =
+        rateHz?.takeIf { it in OutputRate.RANGE_HZ }?.let { OutputRate(it, isCertain = true) }
+
+    /**
+     * Uses all bands if the limits could not be found out. Then even an effect without any was refused, which says nothing
+     * about bands: a player's session may still take one. If it does not, this leaves nothing behind, as the platform
+     * refuses it before it attaches anything.
+     */
+    private fun plan(): ProcessingPlan? = settings?.plan(rate, limits ?: EffectLimits.FULL)
 
     /** Brings every session to the present settings, rate and limits, and publishes the result. */
     private fun update() {
+        val limitsBefore = limits
         val expected = plan()
         val needsNewEffect = expected != null && sessions.values.any { it.needsNewEffectFor(expected.spec) }
         if (needsNewEffect && limits == null) limits = findEffectLimits(effects)
-        val plan = plan()
+        val plan = if (limits == limitsBefore) expected else plan()
         sessions.values.forEach { it.follow(plan?.spec) }
         mutableState.value = ControllerState(plan, rate, limits, sessions.mapValues { (_, session) -> session.state })
     }
@@ -154,6 +167,9 @@ class EffectController(
                 next == null -> release()
 
                 current == null || current.needsNewEffectFor(next) -> create(next)
+
+                // Whatever it was told is not what it has now.
+                running?.hasControl == false -> create(next)
 
                 // One that was refused is not tried again for every small change, only for another layout or by setSessions.
                 running != null && current != next -> change(running, current, next)
@@ -202,7 +218,8 @@ class EffectController(
             spec = next
             val wanted = next.parameters.toSet()
             val earlier = (state as? SessionState.Processing)?.adjustments.orEmpty().filter { it.asked in wanted }
-            state = SessionState.Processing(earlier + running.adjustmentsOf(changes))
+            // Without an input gain that was only there in between.
+            state = SessionState.Processing(earlier + running.adjustmentsOf(changes.filter { it in wanted }))
         }
     }
 }

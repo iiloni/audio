@@ -23,7 +23,10 @@ interface SessionEffects {
 
 /** One effect on one session. All but [release] and [hasControl] throw an [EffectException] if the device refuses. */
 interface SessionEffect {
-    /** False once another app has taken the effect over or the audio server has restarted. Only a new effect helps then. */
+    /**
+     * False once another app has taken the effect over, for good: both share one engine, so when that app gives it back, it
+     * still has that app's values. Also false if the audio server has restarted. Only a new effect helps then.
+     */
     val hasControl: Boolean
 
     fun enable()

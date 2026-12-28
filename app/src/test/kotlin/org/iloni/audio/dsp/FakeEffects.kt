@@ -12,6 +12,7 @@ class FakeEffects : SessionEffects {
     /** What the device takes. It refuses more in the constructor, or keeps fewer bands without a word. */
     var limits = EffectLimits(128, 128, 128)
     var dropsBandsSilently = false
+    var mostBandsTogether = Int.MAX_VALUE
 
     /** Sessions on which nothing can be created. */
     val refused = mutableSetOf<Int>()
@@ -39,7 +40,8 @@ class FakeEffects : SessionEffects {
         val fits =
             bands.preEqBands <= limits.preEqBands &&
                 bands.mbcBands <= limits.mbcBands &&
-                bands.postEqBands <= limits.postEqBands
+                bands.postEqBands <= limits.postEqBands &&
+                bands.run { preEqBands + mbcBands + postEqBands } <= mostBandsTogether
         if (!fits && !dropsBandsSilently) throw EffectException("too many bands")
         return FakeEffect(sessionId, spec.parameters.filter(::isKept)).also { created += it }
     }
@@ -67,8 +69,9 @@ class FakeEffects : SessionEffects {
         var isReleased = false
         var isUnreadable = false
 
-        /** Set to false for an effect that another app has taken over, or whose server has died. */
+        /** Set to false for an effect that another app has had, even if it takes values again. */
         override var hasControl = true
+        var refusesWrites = false
 
         override fun enable() {
             if (refusesEnable) throw EffectException("not enabled")
@@ -78,7 +81,7 @@ class FakeEffects : SessionEffects {
 
         override fun write(parameter: EffectParameter) {
             check(!isReleased) { "Written after release" }
-            if (!hasControl) throw EffectException("no control")
+            if (refusesWrites) throw EffectException("dead")
             writes += parameter
             kept[parameter.place] = clamp(parameter)
         }

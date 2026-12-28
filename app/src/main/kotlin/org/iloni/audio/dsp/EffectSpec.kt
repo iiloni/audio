@@ -2,6 +2,7 @@ package org.iloni.audio.dsp
 
 import kotlin.math.abs
 import kotlin.math.max
+import kotlin.math.min
 
 /**
  * Every value of one effect, as it is to be on the device. The same for both channels but for the input gain, so that
@@ -41,15 +42,39 @@ data class EffectSpec(
             postEq.size != next.postEq.size
 
     /**
-     * What to set, in order, to turn a running effect with these values into [next]. Each value works at once, so the
-     * input is turned down before a band is raised, and up only after others are lowered: that way nothing clips between.
+     * What to set, in order, to turn a running effect with these values into [next]. Each value works at once, so whatever
+     * turns sound down comes first and whatever raises it last, the input gain around all others. That way no equalizer is
+     * raised while another still is, and nothing clips on the way that does not clip before or after.
      */
     fun changesTo(next: EffectSpec): List<EffectParameter> {
         check(!needsNewEffectFor(next)) { "A running effect cannot change its bands or sample rate" }
-        val changes = parameters.zip(next.parameters).mapNotNull { (from, to) -> to.takeIf { it != from } }
-        val isTurnedUp = next.inputGain.leftDb >= inputGain.leftDb && next.inputGain.rightDb >= inputGain.rightDb
-        return if (isTurnedUp) changes.sortedBy { it is EffectParameter.InputGain } else changes
+        val changes =
+            parameters.zip(next.parameters).filter { (from, to) ->
+                from != to &&
+                    to !is EffectParameter.InputGain
+            }
+        val (raised, lowered) = changes.partition { (from, to) -> to.addedDb > from.addedDb }
+        val lowestInput =
+            EffectParameter.InputGain(
+                leftDb = min(inputGain.leftDb, next.inputGain.leftDb),
+                rightDb = min(inputGain.rightDb, next.inputGain.rightDb),
+            )
+        return buildList {
+            if (lowestInput != inputGain) add(lowestInput)
+            (lowered + raised).mapTo(this) { (_, to) -> to }
+            if (lowestInput != next.inputGain) add(next.inputGain)
+        }
     }
+
+    private val EffectParameter.addedDb: Float
+        get() =
+            when (this) {
+                is EffectParameter.InputGain -> 0f
+                is EffectParameter.PreEqBand -> band.gainDb
+                is EffectParameter.MbcBand -> band.postGainDb
+                is EffectParameter.PostEqBand -> band.gainDb
+                is EffectParameter.Limiter -> limiter.postGainDb
+            }
 }
 
 /** A band from the end of the one before it through [cutoffHz]. */

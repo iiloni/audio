@@ -2,6 +2,7 @@ package org.iloni.audio.dsp
 
 import kotlin.math.floor
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -16,7 +17,7 @@ const val FRAME_DURATION_MS = 40f
  */
 data class OutputRate(
     val hz: Int,
-    /** Measured on this very output, for example with `Visualizer.getSamplingRate()` on session 0. */
+    /** Measured on this very output, for example with `Visualizer.getSamplingRate()` on session 0, which is in mHz. */
     val isCertain: Boolean,
 ) {
     init {
@@ -43,7 +44,7 @@ data class OutputRate(
  */
 data class FftBins(
     val widthHz: Double,
-    /** The highest bin to use, that at half the sample rate if this is known. */
+    /** The highest bin to use: that at half the sample rate if this is known, but none above 24 kHz. */
     val last: Int,
 ) {
     fun centerHz(bin: Int): Double = bin * widthHz
@@ -81,12 +82,19 @@ data class FftBins(
         private const val WIDEST_WIDTH_HZ = 48_000.0 / 2_048
         private const val LOWEST_COMMON_HALF_RATE_HZ = 22_050.0
 
+        /**
+         * Android 17 refuses a higher cutoff on an output of 48 kHz or less, and for one that runs at 96 kHz an effect can still
+         * be set up for 48, if the player has no track yet.
+         */
+        private const val HIGHEST_CUTOFF_HZ = 24_000.0
+
         fun of(rate: OutputRate): FftBins {
             if (!rate.isCertain) {
                 return FftBins(WIDEST_WIDTH_HZ, floor(LOWEST_COMMON_HALF_RATE_HZ / WIDEST_WIDTH_HZ).toInt())
             }
             val blockSize = blockSize(rate.hz)
-            return FftBins(rate.hz.toDouble() / blockSize, blockSize / 2)
+            val widthHz = rate.hz.toDouble() / blockSize
+            return FftBins(widthHz, floor(min(rate.hz / 2.0, HIGHEST_CUTOFF_HZ) / widthHz).toInt())
         }
 
         /** How many samples the effect takes at once: [FRAME_DURATION_MS], raised to a power of two. */

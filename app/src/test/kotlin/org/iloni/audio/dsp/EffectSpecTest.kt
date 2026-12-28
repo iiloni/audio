@@ -59,7 +59,7 @@ class EffectSpecTest {
     fun `changes lead to the wanted values`() {
         val next = boosted(6f)
         val changes = spec().changesTo(next)
-        val result = spec().parameters.map { old -> changes.find { it.isInPlaceOf(old) } ?: old }
+        val result = spec().parameters.map { old -> changes.findLast { it.isInPlaceOf(old) } ?: old }
 
         assertEquals(next.parameters, result)
     }
@@ -69,6 +69,44 @@ class EffectSpecTest {
         assertTrue(boosted(0f).changesTo(boosted(6f)).first() is EffectParameter.InputGain)
         assertTrue(boosted(6f).changesTo(boosted(0f)).last() is EffectParameter.InputGain)
         assertTrue(boosted(0f).changesTo(boosted(6f)).drop(1).none { it is EffectParameter.InputGain })
+    }
+
+    /** The highest gain at any frequency on each channel, after every single step. */
+    private fun peaksOnTheWay(
+        from: EffectSpec,
+        to: EffectSpec,
+    ): List<Float> {
+        var now = from.parameters
+        return from.changesTo(to).flatMap { change ->
+            now = now.map { old -> if (change.isInPlaceOf(old)) change else old }
+            val input = now.filterIsInstance<EffectParameter.InputGain>().single()
+            val pre = now.filterIsInstance<EffectParameter.PreEqBand>().map { it.band }
+            val post = now.filterIsInstance<EffectParameter.PostEqBand>().map { it.band }
+            val highest =
+                (pre + post).maxOf { edge ->
+                    pre.first { edge.cutoffHz <= it.cutoffHz }.gainDb +
+                        post.first { edge.cutoffHz <= it.cutoffHz }.gainDb
+                }
+            listOf(input.leftDb + highest, input.rightDb + highest)
+        }
+    }
+
+    @Test
+    fun `nothing clips on the way from one profile to another`() {
+        val profiles =
+            listOf(
+                spec { copy(graphicEq = GraphicEqSettings(gainsDb = List(10) { 12f })) },
+                spec { copy(autoEq = AutoEqSettings(curve = autoEqCurve { 12f })) },
+                spec { copy(balance = ChannelBalance(leftDb = -12f), bassTuner = BassTunerSettings(gainDb = 12f)) },
+                spec { copy(balance = ChannelBalance(rightDb = -12f)) },
+                boosted(6f),
+            )
+        for (from in profiles) {
+            for (to in profiles) {
+                val peaks = peaksOnTheWay(from, to)
+                assertTrue("${peaks.maxOrNull()} dB", peaks.all { it <= -0.99f })
+            }
+        }
     }
 
     @Test

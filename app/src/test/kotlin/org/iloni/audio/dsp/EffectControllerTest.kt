@@ -115,6 +115,7 @@ class EffectControllerTest {
 
         assertEquals(emptyList<String>(), effects.log)
         assertEquals(before.changesTo(state.plan!!.spec), effects.alive.single().writes)
+        assertEquals(SessionState.Processing(), sessionState(7))
         assertEquals(
             state.plan!!
                 .spec.parameters
@@ -203,6 +204,19 @@ class EffectControllerTest {
     }
 
     @Test
+    fun `a measured rate that is impossible is no measurement`() {
+        controller.apply(settings)
+        controller.confirmRate(48_000)
+        // What the Visualizer says is in mHz.
+        for (rate in listOf(0, 44_100_000)) {
+            controller.confirmRate(rate)
+            assertEquals("$rate", OutputRate(48_000, isCertain = true), state.rate)
+        }
+        controller.outputChanged(44_100_000)
+        assertEquals(OutputRate(48_000, isCertain = false), state.rate)
+    }
+
+    @Test
     fun `confirming the guess only moves edges, another rate makes new effects`() {
         controller.apply(settings)
         attach(7)
@@ -243,15 +257,45 @@ class EffectControllerTest {
     }
 
     @Test
-    fun `an effect that was lost is replaced with the next change`() {
+    fun `an effect that another app has had is replaced with the next change, not corrected`() {
         controller.apply(settings)
         attach(7)
-        effects.alive.single().hasControl = false
+        val taken = effects.alive.single()
+        taken.hasControl = false
+        startLog()
+        controller.apply(louderBass)
+
+        assertEquals(listOf("release 7", "create 7", "enable 7"), effects.log)
+        assertEquals(emptyList<EffectParameter>(), taken.writes)
+        assertEquals(state.plan!!.spec.parameters, effects.alive.single().parameters)
+        assertEquals(SessionState.Processing(), sessionState(7))
+    }
+
+    @Test
+    fun `an effect that refuses a change is replaced by one that has it`() {
+        controller.apply(settings)
+        attach(7)
+        effects.alive.single().refusesWrites = true
         startLog()
         controller.apply(louderBass)
 
         assertEquals(listOf("release 7", "create 7", "enable 7"), effects.log)
         assertEquals(state.plan!!.spec.parameters, effects.alive.single().parameters)
+        assertEquals(SessionState.Processing(), sessionState(7))
+    }
+
+    @Test
+    fun `an input gain that was only there in between is not reported`() {
+        controller.apply(settings.copy(balance = ChannelBalance(leftDb = -12f)))
+        attach(7)
+        controller.apply(settings.copy(balance = ChannelBalance(rightDb = -12f)))
+
+        assertEquals(
+            2,
+            effects.alive
+                .single()
+                .writes.size,
+        )
         assertEquals(SessionState.Processing(), sessionState(7))
     }
 
