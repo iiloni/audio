@@ -40,6 +40,7 @@ import org.iloni.audio.visualizer.SpectrumTap
 internal fun GraphSection(
     state: TuneState,
     actions: TuneActions,
+    line: CurveLine,
     mode: GraphMode,
     onModeChange: (GraphMode) -> Unit,
     isSpectrumOn: Boolean,
@@ -53,6 +54,8 @@ internal fun GraphSection(
     FrequencyGraph(
         settings = editable?.settings,
         plan = editable?.plan,
+        profileKey = editable?.profileKey,
+        line = line,
         mode = mode,
         frame = frame,
         actions = actions,

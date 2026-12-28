@@ -253,6 +253,8 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   top bar. It opens a sheet to switch profiles, turn automatic switching on or off, and bind an unknown connection.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it stays while the cards scroll.
+- **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
+  finger drags a point or a slider, the curve stays with the finger. With Android's setting that removes animations it changes at once.
 - **From 600 dp, a toggle at the end of Tune's title bar gives the graph the full width,** with the cards under it. Side by side is the default.
   - The cards have as many columns as fit, up to three: two on an unfolded phone and an upright tablet, three on a tablet on its side. They are read one column after the
     other, in their usual order, and each always is in the same column, so opening one moves only those below it.

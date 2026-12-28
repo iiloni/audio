@@ -113,6 +113,7 @@ internal fun DrawScope.drawGraph(
     layout: GraphLayout,
     paths: GraphPaths,
     curves: GraphCurves,
+    line: CurveLine,
     mode: GraphMode,
     spectrum: GraphSpectrum,
     held: GraphHandle?,
@@ -130,11 +131,11 @@ internal fun DrawScope.drawGraph(
         val rangeLevelsDb = spectrum.rangeLevelsDb(curves)
         if (dynamics != null) drawRanges(style, scale, dynamics, mode == GraphMode.Dynamics, rangeLevelsDb)
         settings?.limiter?.takeIf { it.isOn }?.let { drawLimiter(style, scale, it.thresholdDb) }
-        drawCurve(style, scale, paths.curve, curves.gainsDb, isFaint = settings == null || mode == GraphMode.Dynamics)
+        drawCurve(style, scale, paths.curve, line, isFaint = settings == null || mode == GraphMode.Dynamics)
         drawLevelLabels(style, scale)
         if (mode == GraphMode.Equalizer && settings != null) {
             drawGainLabels(style, scale)
-            if (settings.graphicEq.isOn) drawBands(style, scale, curves, held)
+            if (settings.graphicEq.isOn) drawBands(style, scale, line, held)
         }
         if (heldLabel != null) drawHeldLabel(style, scale, held?.x(scale, settings?.bandDynamics) ?: 0f, heldLabel)
     }
@@ -221,13 +222,13 @@ private fun DrawScope.drawCurve(
     style: GraphStyle,
     scale: GraphScale,
     path: Path,
-    gainsDb: FloatArray,
+    line: CurveLine,
     isFaint: Boolean,
 ) {
     path.rewind()
-    gainsDb.forEachIndexed { i, gainDb ->
+    for (i in 0 until SpectrumPoints.count) {
         val x = scale.x(SpectrumPoints.frequenciesHz[i])
-        val y = scale.gainY(gainDb).coerceIn(0f, scale.height)
+        val y = scale.lineY(line.height(i)).coerceIn(0f, scale.height)
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     drawPath(
@@ -241,12 +242,12 @@ private fun DrawScope.drawCurve(
 private fun DrawScope.drawBands(
     style: GraphStyle,
     scale: GraphScale,
-    curves: GraphCurves,
+    line: CurveLine,
     held: GraphHandle?,
 ) {
     GraphicEqSettings.CENTERS_HZ.forEachIndexed { band, hz ->
-        val gainDb = curves.gainsDb[SpectrumPoints.nearest(hz.toDouble())]
-        val center = Offset(scale.x(hz.toDouble()), scale.gainY(gainDb).coerceIn(0f, scale.height))
+        val height = line.height(SpectrumPoints.nearest(hz.toDouble()))
+        val center = Offset(scale.x(hz.toDouble()), scale.lineY(height).coerceIn(0f, scale.height))
         val radius = if ((held as? GraphHandle.EqBand)?.index == band) 10.dp else 7.dp
         drawCircle(style.background, radius.toPx() + 2.dp.toPx(), center)
         drawCircle(style.curve, radius.toPx(), center)

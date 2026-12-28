@@ -11,9 +11,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -49,6 +51,12 @@ fun TuneScreen(
     var mode by rememberSaveable { mutableStateOf(GraphMode.Equalizer) }
     var open by rememberSaveable { mutableStateOf(FIRST_OPEN) }
     val profileKey = (state as? TuneState.Editable)?.profileKey
+    // Above the profile's key, so that it glides from one profile to the next.
+    val line = remember { CurveLine() }
+    val tracked = remember(line, actions) { line.listeningTo(actions) }
+    // This one does not overshoot, which would show gains that nobody set.
+    val motion = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    LaunchedEffect(line, motion) { line.follow(motion) }
 
     TuneLayout(
         isGraphWide = isGraphWide,
@@ -56,7 +64,8 @@ fun TuneScreen(
             key(profileKey) {
                 GraphSection(
                     state = state,
-                    actions = actions,
+                    actions = tracked,
+                    line = line,
                     mode = mode,
                     onModeChange = { mode = it },
                     isSpectrumOn = isSpectrumOn,
@@ -66,7 +75,7 @@ fun TuneScreen(
                 )
             }
         },
-        header = { Header(state, actions) },
+        header = { Header(state, tracked) },
         cards = {
             if (state is TuneState.Editable) {
                 Module.entries.forEach { module ->
@@ -78,7 +87,7 @@ fun TuneScreen(
                                 isTraversalGroup = true
                                 traversalIndex = module.ordinal.toFloat()
                             }
-                        Box(order, propagateMinConstraints = true) { ModuleOf(module, state, actions, fold) }
+                        Box(order, propagateMinConstraints = true) { ModuleOf(module, state, tracked, fold) }
                     }
                 }
             }

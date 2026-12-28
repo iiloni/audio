@@ -3,6 +3,7 @@ package org.iloni.audio.ui.tune
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +36,9 @@ internal class GraphCurves(
         FloatArray(SpectrumPoints.count) {
             settings?.equalizerGainDb(SpectrumPoints.frequenciesHz[it])?.toFloat() ?: 0f
         }
+
+    /** [gainsDb] as parts of what the graph has room for, up or down. */
+    fun heights(spanDb: Float) = FloatArray(gainsDb.size) { gainsDb[it] / spanDb }
 
     /** What brings a level from before the effect to where Band Dynamics compares it with its thresholds. */
     val gainBeforeDynamicsDb: (Double) -> Float = { hz -> plan?.gainBeforeDynamicsDb(hz) ?: 0f }
@@ -71,14 +75,17 @@ internal class GraphCurves(
  * also in the cards, with every value, so for assistive technology this is a picture with a description.
  *
  * @param settings null while nothing is processed
+ * @param line where the curve is drawn, on its way to that of [settings]
  * @param frame the latest capture. The graph moves towards it by itself, and a new one draws and does not recompose.
  * @param canGrabAnywhere whether a finger may go down anywhere above or below what it drags. Not if the graph scrolls with the
  * page, which could then not be scrolled there.
  */
 @Composable
-fun FrequencyGraph(
+internal fun FrequencyGraph(
     settings: ProcessingSettings?,
     plan: ProcessingPlan?,
+    profileKey: Any?,
+    line: CurveLine,
     mode: GraphMode,
     frame: () -> SpectrumFrame?,
     actions: TuneActions,
@@ -90,6 +97,9 @@ fun FrequencyGraph(
     // The scale stays as it is under a finger, which would otherwise lose what it holds.
     val span = remember { mutableFloatStateOf(0f) }
     if (held == null) span.floatValue = GraphScale.gainSpanFor(curves.gainsDb)
+    val heights = remember(curves, span.floatValue) { curves.heights(span.floatValue) }
+    // Before this is drawn, so that the new curve is not seen for a moment first.
+    SideEffect { line.aimAt(heights, profileKey) }
     val style = rememberGraphStyle()
     val spectrum = rememberGraphSpectrum(frame)
     val paths = remember { GraphPaths() }
@@ -115,7 +125,7 @@ fun FrequencyGraph(
                 .pointerInput(Unit) { detectGraphDrags { drags } },
     ) {
         spectrum.observe()
-        drawGraph(style, style.layout(size, span.floatValue), paths, curves, mode, spectrum, held, label)
+        drawGraph(style, style.layout(size, span.floatValue), paths, curves, line, mode, spectrum, held, label)
     }
 }
 
