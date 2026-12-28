@@ -84,7 +84,7 @@ For each band and half block (`processFirstStages`):
    - otherwise none
 4. **Post-gain** is added, and the result multiplies the band's bins.
 
-**Pre-gain only moves the detector.** It counts in the measured level but is never applied to the sound, unlike what its name and the documentation suggest. Makeup gain is post-gain's job.
+**Pre-gain only moves the detector** (read, and measured on an Android 16 emulator). It counts in the measured level but is never applied to the sound, unlike what its name and the documentation suggest. Makeup gain is post-gain's job.
 
 ### Neutral values
 
@@ -93,7 +93,7 @@ and gate of -200 dB are safe on top of that, and a pre-gain of 0 keeps the detec
 
 ### A disabled band is not silent
 
-**The DSP never reads an MBC band's `enabled` flag** (read; it is copied in `updateParameters` and not used). A disabled band goes on compressing with its own values, post-gain included. Both the rule "a
+**The DSP never reads an MBC band's `enabled` flag** (read, and measured on an Android 16 emulator; it is copied in `updateParameters` and not used). A disabled band goes on compressing with its own values, post-gain included. Both the rule "a
 disabled `MbcBand` mutes its range" and the idea of switching a band off with it are wrong for AOSP: set it to neutral values instead. The flag of the whole **stage** works: a disabled MBC stage is skipped.
 
 The bins above the last band's cutoff are not muted either. They pass unchanged, like those a stage without bands would leave alone. Covering the whole spectrum with bands is still sound, as it makes edges explicit.
