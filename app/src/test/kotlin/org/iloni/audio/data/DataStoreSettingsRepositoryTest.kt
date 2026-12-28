@@ -60,6 +60,33 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `the output chooses the profile until that is turned off, and the choice is stored`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("d.preferences_pb") }
+            val repository = DataStoreSettingsRepository(store)
+
+            assertTrue(repository.settings.first().isAutoSwitchOn)
+            repository.setAutoSwitchOn(false)
+            assertFalse(DataStoreSettingsRepository(store).settings.first().isAutoSwitchOn)
+        }
+
+    @Test
+    fun `the last output is kept for the next process`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("e.preferences_pb") }
+
+            assertEquals(null, DataStoreLastOutputRepository(store).load())
+            DataStoreLastOutputRepository(store).save("wired")
+            assertEquals("wired", DataStoreLastOutputRepository(store).load())
+        }
+
+    @Test
     fun `all settings of a backup can be replaced at once, and the processing stays as it is`() =
         runTest {
             val store =
@@ -69,7 +96,12 @@ class DataStoreSettingsRepositoryTest {
             val repository = DataStoreSettingsRepository(store)
             repository.setProcessingOn(true)
             repository.setLastProfile(ProfileId(4))
-            val settings = AppSettings(legacyMode = true, Appearance(ThemeMode.Light, useDynamicColor = false))
+            val settings =
+                AppSettings(
+                    legacyMode = true,
+                    Appearance(ThemeMode.Light, useDynamicColor = false),
+                    isAutoSwitchOn = false,
+                )
 
             repository.replaceAll(settings)
 

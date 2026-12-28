@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -49,6 +50,7 @@ class TuningToEffectTest {
                 MutableStateFlow(EffectTargets.Players(listOf(AudioSession(7)))),
                 SelectedProfile(profiles, FakeSettings(), editor.library),
                 MutableStateFlow(Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0, 0)),
+                flowOf(null),
                 StandardTestDispatcher(testScheduler),
             )
         backgroundScope.launch { processor.run() }

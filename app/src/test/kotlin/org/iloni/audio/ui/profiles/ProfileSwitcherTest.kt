@@ -58,6 +58,7 @@ class ProfileSwitcherTest {
                             },
                             onBindOutput = { output, profile -> events += "bind $output to $profile" },
                             onCreateProfile = { events += "create for $it" },
+                            onAllowBluetooth = { events += "allow" },
                         ),
                     onDone = { events += "done" },
                 )
@@ -117,6 +118,31 @@ class ProfileSwitcherTest {
         compose.onNodeWithText("Car").performClick()
 
         assertEquals(listOf("bind a to 2", "done"), events)
+    }
+
+    @Test
+    fun `an unknown car asks for the permission that would tell it, and offers nothing that cannot work`() {
+        val car = OutputItem("car", "Android Auto — Unknown Car", OutputKind.AndroidAuto, false, canBind = false)
+        state = state.copy(output = car, hint = OutputHint.CarNeedsPermission)
+        show()
+
+        compose.onNodeWithText("This car isn't recognized").assertIsDisplayed()
+        compose.onNodeWithText("Bind to a profile").assertDoesNotExist()
+        compose.onNodeWithText("Allow").assertHeightIsAtLeast(48.dp).performClick()
+        assertEquals(listOf("allow"), events)
+
+        state = state.copy(hint = OutputHint.CarNotFound)
+        compose.onNodeWithText("No car was found", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Allow").assertDoesNotExist()
+    }
+
+    @Test
+    fun `without automatic switching a new output is offered nothing`() {
+        state = state.copy(output = newOutput, isAutoSwitchOn = false)
+        show()
+
+        compose.onNodeWithText("Momentum 4 isn't recognized").assertDoesNotExist()
+        compose.onNodeWithText("Bind to a profile").assertDoesNotExist()
     }
 
     @Test

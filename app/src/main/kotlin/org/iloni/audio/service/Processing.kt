@@ -156,7 +156,7 @@ private fun stateOf(
         status = if (input.active.isBypassed) ProcessingStatus.Bypassed else ProcessingStatus.Running,
         profileName = input.active.profileName,
         canResume = input.active.canResume,
-        output = input.playback.output,
+        output = input.output,
         sessions =
             input.targets.sessionIds.map { id ->
                 ProcessedSession(id, packages[id], effects.sessions[id] ?: SessionState.Bypassed)

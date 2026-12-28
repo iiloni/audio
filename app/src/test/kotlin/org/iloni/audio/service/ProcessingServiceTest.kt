@@ -8,6 +8,9 @@ import android.app.NotificationManager
 import android.content.ComponentName
 import android.content.Intent
 import android.content.pm.ServiceInfo
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.media.audiofx.AudioEffect
 import android.os.Looper
 import android.provider.Settings
@@ -15,15 +18,18 @@ import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.iloni.audio.AudioApplication
 import org.iloni.audio.MainActivity
 import org.iloni.audio.data.AudioSession
 import org.iloni.audio.data.ProfileId
+import org.iloni.audio.diagnostics.LogEvent
 import org.iloni.audio.dsp.HeadroomSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.SessionState
+import org.iloni.audio.routing.Connection
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -35,6 +41,7 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 
 /** The entry points with the real container: the service, its notification, the tile and the receivers. */
 @RunWith(AndroidJUnit4::class)
@@ -177,6 +184,28 @@ class ProcessingServiceTest {
                 .isEmpty()
         }
         await("It is off") { status == ProcessingStatus.Off }
+    }
+
+    @Test
+    fun `with the app closed, another output gets its profile, and the notification has both`() {
+        runBlocking {
+            val profiles = container.profiles
+            profiles.bind(Connection.Wired, profiles.create("Cable"))
+        }
+        startService()
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        val audio = shadowOf(app.getSystemService(AudioManager::class.java))
+        val cable = AudioDeviceInfoBuilder.newBuilder().setType(AudioDeviceInfo.TYPE_WIRED_HEADPHONES).build()
+
+        audio.setAudioDevicesForAttributes(media, ImmutableList.of(cable))
+        audio.addOutputDevice(cable, true)
+
+        await("Its profile is active") { shown()?.title == "Cable" && shown()?.text == "Wired audio" }
+        val events =
+            container.eventLog.entries.value
+                .map { it.event }
+        assertTrue("$events", LogEvent.ServiceChanged(ProcessingStatus.Running) in events)
+        assertTrue("$events", LogEvent.ProfileChosen("Cable", isBound = true) in events)
     }
 
     @Test

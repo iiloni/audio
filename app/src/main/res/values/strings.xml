@@ -36,6 +36,7 @@
     <string name="switcher_output">Output: %1$s</string>
     <string name="switcher_empty">There are no profiles yet.</string>
     <string name="select_failed">Couldn\'t switch the profile. Check that there is free storage.</string>
+    <string name="change_failed">Couldn\'t save the change. Check that there is free storage.</string>
     <string name="auto_switch">Switch automatically</string>
     <string name="auto_switch_on">The output chooses the profile. One you pick here stays until the output changes.</string>
     <string name="auto_switch_off">The profile you pick stays, whatever the output.</string>
@@ -43,6 +44,12 @@
     <string name="new_output_title">%1$s isn\'t recognized</string>
     <string name="new_output_text">Bind it to a profile, or create one for it, to have it recognized next time.</string>
     <string name="new_output_text_no_profiles">Create a profile for it to have it recognized next time.</string>
+    <string name="unknown_car_title">This car isn\'t recognized</string>
+    <string name="car_needs_permission">Audio recognizes a car by its Bluetooth connection. Android needs your permission for that, which it calls Nearby devices.</string>
+    <string name="car_not_found">No car was found over Bluetooth. Connect this phone to the car\'s Bluetooth too, and it can have a profile of its own.</string>
+    <string name="known_by_name_title">Known by name only</string>
+    <string name="known_by_name">With your permission, which Android calls Nearby devices, Audio can tell devices with the same name apart, and recognize your car.</string>
+    <string name="allow_bluetooth">Allow</string>
     <string name="bind_output">Bind to a profile</string>
     <string name="create_profile">Create profile</string>
     <string name="bind_title">Bind %1$s to</string>
@@ -56,6 +63,10 @@
     <string name="output_wired">Wired audio</string>
     <string name="output_bluetooth">Bluetooth</string>
     <string name="output_other">Other output</string>
+    <string name="output_android_auto">Android Auto</string>
+    <!-- With the name that the car has over Bluetooth. -->
+    <string name="output_car">Android Auto — %1$s</string>
+    <string name="output_unknown_car">Android Auto — Unknown Car</string>
     <string name="failure_title">Your sound isn\'t being processed</string>
     <string name="failure_start_refused">Android didn\'t allow it to start in the background. Tap to start it.</string>
     <string name="failure_error">It stopped because of an error. Tap to start it again.</string>

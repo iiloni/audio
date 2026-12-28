@@ -30,6 +30,12 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - **Change a profile's settings from the screen through `ProfileEditor`,** which is heard at once and stores the last step only. What applies them follows `ProfileEditor.library`, and not the
   repository's, which has a change only once it is stored.
 
+## Routing
+
+- The active profile in `ProfileRepository` is the only truth. `Router` selects a profile there, as the user does by hand, and nothing else keeps a second one.
+- Whatever is assumed about cars is in `CarRecognition.kt` alone. None of it has been tested in a car yet, so log what a new assumption is based on.
+- `EventLog` holds device names and addresses, in memory only. Never write an entry to logcat, and remove what `LogEvent` marks as personal before one leaves the app.
+
 ## The user's data
 
 - `UserDatabase` is never dropped or recreated. A new version needs a migration, its exported schema in `app/schemas`, and its part in `UserDatabaseMigrationTest`.

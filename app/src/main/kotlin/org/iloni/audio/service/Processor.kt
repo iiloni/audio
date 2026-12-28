@@ -14,6 +14,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.iloni.audio.dsp.EffectController
+import org.iloni.audio.routing.DetectedOutput
 import org.iloni.audio.routing.Playback
 
 /** What the effects should be like at one moment. */
@@ -21,6 +22,8 @@ data class ProcessingInput(
     val targets: EffectTargets,
     val active: ActiveProcessing,
     val playback: Playback,
+    /** What the profile is chosen by, which can be a car that [playback] knows nothing of. Null as long as it is unknown. */
+    val output: DetectedOutput? = null,
 )
 
 /** Keeps the effects on the sessions, the active profile and the output, for as long as the service runs. */
@@ -29,6 +32,8 @@ class Processor(
     private val targets: Flow<EffectTargets>,
     private val profile: ActiveProfile,
     private val playback: Flow<Playback>,
+    /** Routing works while this is collected, so it does as long as this runs. */
+    private val output: Flow<DetectedOutput?>,
     /** The controller blocks, so this is never the main thread. */
     private val worker: CoroutineDispatcher = Dispatchers.Default,
 ) {
@@ -57,7 +62,7 @@ class Processor(
 
     private suspend fun follow() {
         val effectsAge = EffectsAge()
-        combine(targets, profile.current, playback, ::ProcessingInput)
+        combine(targets, profile.current, playback, output, ::ProcessingInput)
             .onEach { mutableInput.value = it }
             // Whatever is out of date by the time the controller is free is skipped.
             .conflate()
@@ -75,7 +80,7 @@ class Processor(
 
 /**
  * Knows when the effects may be set up for another output than their sound has, and have to be created again: after a
- * change of output, and when a player starts for the first time after an effect was created. An effect that is on its
+ * change of output, when Android Auto starts or ends, which may show nowhere else, and when a player starts for the first time after an effect was created. An effect that is on its
  * session before the player has a track is set up for no real output (docs/dsp-reference.md).
  *
  * As nothing says which session a new player has, the first few count for every session. Not all: some games have a new
@@ -90,7 +95,12 @@ private class EffectsAge {
     fun areOutdatedBy(input: ProcessingInput): Boolean {
         val before = last
         last = input
-        val hasMoved = before != null && before.playback.outputChanges != input.playback.outputChanges
+        val hasMoved =
+            before != null &&
+                (
+                    before.playback.outputChanges != input.playback.outputChanges ||
+                        before.output.differsByCar(input.output)
+                )
         val hasNewPlayer = before != null && before.playback.newPlayers != input.playback.newPlayers
         val hasAllNew = hasMoved || input.active.isBypassed
         if (hasAllNew) awaited.clear()
@@ -101,6 +111,9 @@ private class EffectsAge {
         input.targets.sessionIds.forEach { awaited.putIfAbsent(it, AWAITED_PLAYERS) }
         return hasMoved || isAwaited
     }
+
+    private fun DetectedOutput?.differsByCar(other: DetectedOutput?) =
+        this != null && other != null && isCar != other.isCar
 
     private companion object {
         const val AWAITED_PLAYERS = 3

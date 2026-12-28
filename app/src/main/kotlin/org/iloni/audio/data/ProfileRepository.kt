@@ -52,12 +52,16 @@ data class ProfileLibrary(
     val activeId: ProfileId,
     /** The names of stored profiles that this version cannot read. They stay stored, and act like Bypass. */
     val unreadable: List<String> = emptyList(),
+    val unreadableIds: Set<ProfileId> = emptySet(),
 ) {
     /** Null for Bypass. */
     val activeSettings: ProcessingSettings? get() = profile(activeId)?.settings
 
     /** Null for Bypass too. */
     fun profile(id: ProfileId): Profile? = profiles.find { it.id == id }
+
+    /** Whether it can be active, as Bypass can and a profile that cannot be read. A deleted one cannot. */
+    fun isThere(id: ProfileId): Boolean = id == ProfileId.BYPASS || id in unreadableIds || profile(id) != null
 
     /**
      * What [connection] is bound to, or null if it is unknown and gets [defaultId]. A Bluetooth device that is found only by
@@ -83,10 +87,11 @@ interface ProfileRepository {
     /** The current state and every change. */
     val library: Flow<ProfileLibrary>
 
-    /** Its name gets a number if [name] is taken. */
+    /** Its name gets a number if [name] is taken. With a [connection] it is bound to that, or not created either. */
     suspend fun create(
         name: String,
         settings: ProcessingSettings = ProcessingSettings(),
+        connection: Connection? = null,
     ): ProfileId
 
     /** False if another profile has this name, and then nothing has changed. */

@@ -39,6 +39,33 @@ class MediaOutputTest {
     }
 
     @Test
+    fun `of several at once, the cable counts before Bluetooth, and both before the speaker`() {
+        val speaker = device(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        val headphones = device(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        val cable = device(AudioDeviceInfo.TYPE_USB_HEADSET)
+        val screen = device(AudioDeviceInfo.TYPE_HDMI)
+
+        assertEquals(MediaOutput.Kind.WIRED, listOf(speaker, headphones, cable).toMediaOutput()?.kind)
+        assertEquals(MediaOutput.Kind.BLUETOOTH, listOf(speaker, headphones).toMediaOutput()?.kind)
+        assertEquals(MediaOutput.Kind.SPEAKER, listOf(screen, speaker).toMediaOutput()?.kind)
+    }
+
+    @Test
+    fun `if Android names none for media, the same order goes for what is connected`() {
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        val speaker = device(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)
+        val headphones = device(AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+        val phoneLine = device(AudioDeviceInfo.TYPE_TELEPHONY)
+
+        shadowOf(audio).setOutputDevices(listOf(phoneLine, speaker, headphones))
+        assertEquals(MediaOutput.Kind.BLUETOOTH, audio.mediaOutput(media)?.kind)
+        shadowOf(audio).setOutputDevices(listOf(phoneLine, speaker))
+        assertEquals(MediaOutput.Kind.SPEAKER, audio.mediaOutput(media)?.kind)
+        shadowOf(audio).setAudioDevicesForAttributes(media, ImmutableList.of(headphones))
+        assertEquals("What it names counts", MediaOutput.Kind.BLUETOOTH, audio.mediaOutput(media)?.kind)
+    }
+
+    @Test
     fun `without a device there is no output, and the phone's model is no name`() {
         assertNull(emptyList<AudioDeviceInfo>().toMediaOutput())
         assertNull(listOf(device(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER)).toMediaOutput()?.name)

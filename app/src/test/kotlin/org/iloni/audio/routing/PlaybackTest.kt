@@ -1,7 +1,10 @@
 package org.iloni.audio.routing
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -131,5 +134,21 @@ class PlaybackTest {
             assertEquals(Playback(speaker, 1, outputChanges = 0, newPlayers = 1), seen.last())
             change { players = setOf("music", "video") }
             assertEquals(Playback(speaker, 2, outputChanges = 0, newPlayers = 2), seen.last())
+        }
+
+    @Test
+    fun `a failure reaches all who share it, and whoever comes later starts anew`() =
+        runTest {
+            var isBroken = true
+            val shared =
+                playback(changes, { if (isBroken) error("broken") else output }, { players }, testScheduler.timeSource)
+                    .sharedIn(backgroundScope)
+
+            val failures = List(2) { async { runCatching { shared.first() }.exceptionOrNull()?.message } }.awaitAll()
+            assertEquals(listOf("broken", "broken"), failures)
+
+            isBroken = false
+            runCurrent()
+            assertEquals(speaker, shared.first().output)
         }
 }

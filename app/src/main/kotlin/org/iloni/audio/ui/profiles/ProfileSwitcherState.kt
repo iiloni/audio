@@ -1,6 +1,7 @@
 package org.iloni.audio.ui.profiles
 
 import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import org.iloni.audio.R
 
@@ -13,13 +14,16 @@ data class ProfileSwitcherState(
     /** Where the sound goes now, or null as long as that is unknown. */
     val output: OutputItem? = null,
     val isAutoSwitchOn: Boolean = true,
-    /** False as long as the app does not follow the output, and then the sheet has no switch for it. */
-    val canAutoSwitch: Boolean = true,
+    /** What keeps the output from being recognized, if the user can do something about it. */
+    val hint: OutputHint? = null,
 ) {
     val activeProfile: ProfileItem? get() = profiles.find { it.id == activeProfileId }
 
-    /** The current output, if it is one that no profile is bound to. */
-    val newOutput: OutputItem? get() = output?.takeUnless { it.isRecognized }
+    /** The current output, if it is one that no profile is bound to, and one could be. */
+    val newOutput: OutputItem? get() = output?.takeIf { !it.isRecognized && it.canBind && isAutoSwitchOn }
+
+    /** Whether the sheet has something to say about the output. */
+    val needsAttention: Boolean get() = newOutput != null || hint != null
 }
 
 @Immutable
@@ -33,7 +37,10 @@ data class OutputItem(
     val id: String,
     val name: String,
     val kind: OutputKind,
+    /** Whether a profile is bound to it. */
     val isRecognized: Boolean,
+    /** False if it cannot be told from others, such as a car that has not shown itself. */
+    val canBind: Boolean = true,
 )
 
 enum class OutputKind(
@@ -43,6 +50,20 @@ enum class OutputKind(
     Wired(R.drawable.ic_output_wired),
     Bluetooth(R.drawable.ic_output_bluetooth),
     Speaker(R.drawable.ic_output_speaker),
+
+    /** Such as HDMI. */
+    Other(R.drawable.ic_output_none),
+}
+
+enum class OutputHint(
+    @param:StringRes val title: Int,
+    @param:StringRes val text: Int,
+    /** Whether the permission for Bluetooth would help. */
+    val asksForBluetooth: Boolean,
+) {
+    CarNeedsPermission(R.string.unknown_car_title, R.string.car_needs_permission, asksForBluetooth = true),
+    CarNotFound(R.string.unknown_car_title, R.string.car_not_found, asksForBluetooth = false),
+    KnownByNameOnly(R.string.known_by_name_title, R.string.known_by_name, asksForBluetooth = true),
 }
 
 /** What the sheet can ask for. */
@@ -54,4 +75,6 @@ data class ProfileSwitcherActions(
     val onBindOutput: (outputId: String, profileId: String) -> Unit,
     /** Starts a new profile that will be bound to this output. */
     val onCreateProfile: (outputId: String) -> Unit,
+    /** Asks for the permission to see which Bluetooth devices are connected. */
+    val onAllowBluetooth: () -> Unit,
 )

@@ -9,7 +9,7 @@ import android.content.Intent
 import android.graphics.drawable.Icon
 import org.iloni.audio.MainActivity
 import org.iloni.audio.R
-import org.iloni.audio.routing.MediaOutput
+import org.iloni.audio.routing.label
 
 /** The service's notification, and the one that says it could not run. Without the permission, Android shows neither. */
 class ProcessingNotifications(
@@ -105,14 +105,3 @@ class ProcessingNotifications(
         const val CHANNEL = "processing"
     }
 }
-
-/** What the user calls it: the name of the headphones, or the kind of output. */
-internal fun MediaOutput.label(context: Context): String =
-    name ?: context.getString(
-        when (kind) {
-            MediaOutput.Kind.SPEAKER -> R.string.output_speaker
-            MediaOutput.Kind.WIRED -> R.string.output_wired
-            MediaOutput.Kind.BLUETOOTH -> R.string.output_bluetooth
-            MediaOutput.Kind.OTHER -> R.string.output_other
-        },
-    )

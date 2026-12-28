@@ -76,7 +76,7 @@ class AudioAppTest {
                 AudioApp(
                     appInfo = AppInfo("Audio", "org.iloni.audio", "1.2.3", 1_300_000_007, isDev),
                     switcher = state,
-                    switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}),
+                    switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
                 ) { onOpenSwitcher ->
                     DestinationScaffold(Destination.Tune, isDev) { insets ->
                         TextButton(onOpenSwitcher, Modifier.padding(insets)) { Text("The screen Tune") }

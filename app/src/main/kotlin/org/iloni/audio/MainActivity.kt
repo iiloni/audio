@@ -1,11 +1,17 @@
 package org.iloni.audio
 
+import android.content.Intent
 import android.database.sqlite.SQLiteException
+import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts.RequestPermission
+import androidx.annotation.StringRes
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -13,38 +19,74 @@ import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.iloni.audio.data.ProfileRepository
+import org.iloni.audio.routing.BluetoothAccess
+import org.iloni.audio.routing.Connection
+import org.iloni.audio.routing.isRefusedUnasked
+import org.iloni.audio.routing.label
 import org.iloni.audio.ui.AudioApp
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
+import org.iloni.audio.ui.profiles.newProfileName
 import org.iloni.audio.ui.profiles.profileIdOf
 import org.iloni.audio.ui.profiles.toSwitcherState
 import org.iloni.audio.ui.theme.AudioAppTheme
 import org.iloni.audio.ui.tune.TuneDestination
+import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
+    private val container by lazy { (application as AudioApplication).container }
+
     private var creating: Job? = null
+
+    private var askedForBluetoothAt = 0L
+    private var couldExplainBluetooth = false
+    private val bluetoothRequest =
+        registerForActivityResult(RequestPermission()) { isGranted ->
+            container.bluetoothAccess.refresh()
+            val waited = (SystemClock.elapsedRealtime() - askedForBluetoothAt).milliseconds
+            if (!isGranted && isRefusedUnasked(couldExplainBluetooth, canExplainBluetooth(), waited)) openAppSettings()
+        }
+
+    private fun canExplainBluetooth() = shouldShowRequestPermissionRationale(BluetoothAccess.PERMISSION)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val container = (application as AudioApplication).container
-        val actions = switcherActions(container.profiles)
+        val actions = switcherActions()
         setContent {
             val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
             val library by container.profiles.library.collectAsStateWithLifecycle(initialValue = null)
+            // Routing works as long as this is collected, so also without the service while the app is on the screen.
+            val output by container.router.output.collectAsStateWithLifecycle()
+            val canReadBluetooth by container.bluetoothAccess.isGranted.collectAsStateWithLifecycle()
             // Draws nothing until both are read, rather than flash in another theme or without the profile.
             settings?.let { settings ->
                 library?.let { library ->
+                    val switcher =
+                        library.toSwitcherState(
+                            bypassName = stringResource(R.string.bypass),
+                            output = output,
+                            outputName = output?.label(this),
+                            isAutoSwitchOn = settings.isAutoSwitchOn,
+                            canReadBluetooth = canReadBluetooth,
+                        )
                     AudioAppTheme(settings.appearance) {
                         AudioApp(
                             appInfo = container.appInfo,
-                            switcher = library.toSwitcherState(stringResource(R.string.bypass)),
+                            switcher = switcher,
                             switcherActions = actions,
                         ) { onOpenSwitcher ->
                             TuneDestination(
                                 sources = container.tuneSources,
                                 isDev = container.appInfo.isDev,
                                 onChooseProfile = onOpenSwitcher,
-                                onCreateProfile = { createProfile(container.profiles) },
+                                onCreateProfile = {
+                                    createProfile {
+                                        select(
+                                            create(getString(R.string.first_profile)),
+                                        )
+                                    }
+                                },
                             )
                         }
                     }
@@ -59,32 +101,61 @@ class MainActivity : ComponentActivity() {
      */
     override fun onResume() {
         super.onResume()
-        (application as AudioApplication).container.processing.startIfOn()
+        container.processing.startIfOn()
+        // It can have been given in Android's settings.
+        container.bluetoothAccess.refresh()
     }
 
-    /** A second tap before the first has shown an effect would make another one. */
-    private fun createProfile(profiles: ProfileRepository) {
-        if (creating?.isActive == true) return
-        creating =
-            lifecycleScope.launch {
-                orSayWhy { profiles.select(profiles.create(getString(R.string.first_profile))) }
-            }
-    }
-
-    /** The output is not known yet, so the sheet offers nothing that would call the others. */
-    private fun switcherActions(profiles: ProfileRepository) =
+    private fun switcherActions() =
         ProfileSwitcherActions(
-            onSelectProfile = { id -> lifecycleScope.launch { orSayWhy { profiles.select(profileIdOf(id)) } } },
-            onAutoSwitchChange = {},
-            onBindOutput = { _, _ -> },
-            onCreateProfile = {},
+            onSelectProfile = { id ->
+                store(R.string.select_failed) { container.profiles.select(profileIdOf(id)) }
+            },
+            onAutoSwitchChange = { isOn -> store { container.settings.setAutoSwitchOn(isOn) } },
+            onBindOutput = { outputId, profileId ->
+                store { connected(outputId)?.let { container.profiles.bind(it, profileIdOf(profileId)) } }
+            },
+            onCreateProfile = { outputId ->
+                connected(
+                    outputId,
+                )?.let { createProfile { create(it.newProfileName(this@MainActivity), connection = it) } }
+            },
+            onAllowBluetooth = {
+                askedForBluetoothAt = SystemClock.elapsedRealtime()
+                couldExplainBluetooth = canExplainBluetooth()
+                bluetoothRequest.launch(BluetoothAccess.PERMISSION)
+            },
         )
 
-    private suspend fun orSayWhy(change: suspend () -> Unit) =
-        try {
-            change()
-        } catch (_: SQLiteException) {
-            // As with full storage. The sheet goes on showing the profile that is still active.
-            Toast.makeText(this, R.string.select_failed, Toast.LENGTH_LONG).show()
+    /** Null if that is no longer the output. Once a profile is bound to it, the router selects that. */
+    private fun connected(outputId: String): Connection? =
+        container.router.output.value
+            ?.takeIf { it.key == outputId }
+            ?.connection
+
+    /** A second tap before the first has shown an effect would make another one. */
+    private fun createProfile(create: suspend ProfileRepository.() -> Unit) {
+        if (creating?.isActive == true) return
+        creating = store { container.profiles.create() }
+    }
+
+    /** Says so if storage refuses it, as when it is full. The sheet goes on showing what is stored. */
+    private fun store(
+        @StringRes failure: Int = R.string.change_failed,
+        action: suspend () -> Unit,
+    ): Job =
+        lifecycleScope.launch {
+            try {
+                action()
+            } catch (_: SQLiteException) {
+                Toast.makeText(this@MainActivity, failure, Toast.LENGTH_LONG).show()
+            } catch (_: IOException) {
+                Toast.makeText(this@MainActivity, failure, Toast.LENGTH_LONG).show()
+            }
         }
+
+    private fun openAppSettings() =
+        startActivity(
+            Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
+        )
 }
