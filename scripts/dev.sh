@@ -208,7 +208,7 @@ android() {
                     target=${1#--target=}
                 fi
                 if [[ -z $target ]]; then
-                    echo "--target needs a serial, or part of a serial or name; see adb devices -l." >&2
+                    echo "--target needs a serial, the start of one, or part of a model's name; see adb devices -l." >&2
                     return 2
                 fi
                 ;;
@@ -311,7 +311,7 @@ Usage: ./scripts/dev.sh <command>
                        ANDROID_SERIAL, and open it. A name is a serial, the start of one, or
                        part of the model's name. Without one, a person at a terminal gets the
                        only phone or is asked, and an agent an error. It sends only what
-                       changed if it can, and over the network shows how much has arrived.
+                       changed if it can, and shows the progress for a serial like <ip>:<port>.
                        --static builds the optimized devRelease, which replaces devDebug and
                        keeps its data
 

@@ -58,9 +58,9 @@ and give queued commands a long timeout or run them in the background.
   `.method` for one test.
 - `./scripts/dev.sh lint`: Android lint and the formatting check.
 - `./scripts/dev.sh build [dev|stable] [debug|release]`: assemble an APK.
-- `./scripts/dev.sh android --target <device>`: install Audio Dev on that device and open it. The name is a serial, or part of
-  a serial or model. An agent always has to give one. `--static` installs the optimized `devRelease` in its place and keeps
-  its data. It never queues.
+- `./scripts/dev.sh android --target <device>`: install Audio Dev on that device and open it. An agent has to give
+  one, and always a whole serial: part of a model's name also works, but could be the owner's phone. `--static` installs the
+  optimized `devRelease` in its place and keeps its data. It never queues.
 - `python3 -I -m unittest discover -s scripts/tests`: the scripts' own tests, which `check` includes. They need no build.
 
 What must never happen, as others build and test on the same machine and devices:

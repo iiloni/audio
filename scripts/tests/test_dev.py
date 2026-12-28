@@ -372,7 +372,8 @@ class DevTest(unittest.TestCase):
     def test_android_says_if_the_app_does_not_open(self):
         for said, exit_code in (("Error: Activity class does not exist.", "0"), ("device 'R5CX' not found", "1")):
             with self.subTest(said):
-                _, output = self.run_dev("android", "--target", PHONE, FAKE_START=said, FAKE_START_CODE=exit_code)
+                code, output = self.run_dev("android", "--target", PHONE, FAKE_START=said, FAKE_START_CODE=exit_code)
+                self.assertEqual(code, 0, "It is installed, which is what the command is for.")
                 self.assertIn(said, output)
                 self.assertIn("did not open", output)
 

@@ -32,9 +32,9 @@ same worktree, and gives that lock back before it installs. `format` does not qu
 
 - **Which device:** the one that `--target` or `ANDROID_SERIAL` names, by its serial, the start of one, or part of the model's name. Without
   a name, a person at a terminal gets the only phone or tablet, or is asked. An agent gets an error, as the connected phone is
-  usually the owner's. Nobody is given an emulator unasked, because it usually belongs to an agent.
-- **What it sends:** only what differs from the build on the device, or the whole app if that fails or the two differ too much. Over the
-  network it says how much has arrived.
+  usually the owner's, and should name a whole serial: part of a name can match that phone. Nobody is given an emulator unasked, because it usually belongs to an agent.
+- **What it sends:** only what differs from the build on the device, or the whole app if that fails or the two differ too much. For a device
+  connected as `<ip>:<port>` it says how much has arrived.
 - **If it fails:** a refused install keeps the app that was there, with its data. An app that is installed but does not open is
   reported, and the command still succeeds.
 
