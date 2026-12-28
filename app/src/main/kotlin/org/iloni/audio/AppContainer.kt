@@ -1,6 +1,8 @@
 package org.iloni.audio
 
 import android.content.Context
+import org.iloni.audio.data.AppearanceRepository
+import org.iloni.audio.data.InMemoryAppearanceRepository
 import org.iloni.audio.diagnostics.AppInfo
 
 /**
@@ -15,4 +17,6 @@ class AppContainer(
     private val appContext = context.applicationContext
 
     val appInfo: AppInfo by lazy { AppInfo.of(appContext) }
+
+    val appearance: AppearanceRepository by lazy { InMemoryAppearanceRepository() }
 }

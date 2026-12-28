@@ -13,8 +13,10 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Audio">
 
+        <!-- Folding, rotating and resizing only lay the app out anew, so what is on screen keeps running. -->
         <activity
             android:name=".MainActivity"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|density"
             android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
