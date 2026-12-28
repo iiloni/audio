@@ -13,20 +13,19 @@ fun DetectedOutput.label(context: Context): String =
     }
 
 fun Connection.label(context: Context): String =
-    when (this) {
-        is Connection.AndroidAuto -> {
-            name?.let { context.getString(R.string.output_car, it) } ?: context.getString(R.string.output_android_auto)
-        }
-
-        is Connection.Bluetooth -> {
-            name ?: context.getString(R.string.output_bluetooth)
-        }
-
-        Connection.Wired -> {
-            context.getString(R.string.output_wired)
-        }
-
-        Connection.Speaker -> {
-            context.getString(R.string.output_speaker)
-        }
+    when {
+        this is Connection.AndroidAuto && name != null -> context.getString(R.string.output_car, name)
+        this is Connection.Bluetooth && name != null -> name
+        else -> kindLabel(context)
     }
+
+/** The kind of output alone, whatever the device is called. */
+fun Connection.kindLabel(context: Context): String =
+    context.getString(
+        when (this) {
+            is Connection.AndroidAuto -> R.string.output_android_auto
+            is Connection.Bluetooth -> R.string.output_bluetooth
+            Connection.Wired -> R.string.output_wired
+            Connection.Speaker -> R.string.output_speaker
+        },
+    )

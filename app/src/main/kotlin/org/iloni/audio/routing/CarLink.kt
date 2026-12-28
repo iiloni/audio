@@ -2,8 +2,8 @@ package org.iloni.audio.routing
 
 import android.content.Context
 import androidx.car.app.connection.CarConnection
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.Observer
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.awaitClose
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -11,7 +11,6 @@ import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlin.time.Duration.Companion.seconds
 
@@ -35,7 +34,9 @@ enum class CarLink {
 /** Needs no permission. Android Auto tells of each change with a broadcast, also while the app is in the background. */
 fun carLink(context: Context): Flow<CarLink> =
     callbackFlow {
-        val type = CarConnection(context).type
+        // LiveData belongs to the main thread. This flow never waits for it, as that thread may wait for the flow to end.
+        val main = ContextCompat.getMainExecutor(context)
+        var stop = {}
         val observer =
             Observer<Int> {
                 val link =
@@ -47,12 +48,13 @@ fun carLink(context: Context): Flow<CarLink> =
                     }
                 trySend(link)
             }
-        type.observeForever(observer)
-        awaitClose { type.removeObserver(observer) }
-    }.conflate()
-        // LiveData belongs to the main thread.
-        .flowOn(Dispatchers.Main)
-        .answeringInTime()
+        main.execute {
+            val type = CarConnection(context).type
+            type.observeForever(observer)
+            stop = { type.removeObserver(observer) }
+        }
+        awaitClose { main.execute { stop() } }
+    }.conflate().answeringInTime()
 
 /** The first answer asks another app, which may hang. The speaker and headphones must not wait for that. */
 internal fun Flow<CarLink>.answeringInTime(): Flow<CarLink> =

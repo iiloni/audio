@@ -4,7 +4,7 @@ import android.content.Context
 import org.iloni.audio.data.Profile
 import org.iloni.audio.data.name
 import org.iloni.audio.routing.Connection
-import org.iloni.audio.routing.label
+import org.iloni.audio.routing.kindLabel
 
 /** What a profile that is made for this connection is called: like the device, or like the kind of output. */
 fun Connection.newProfileName(context: Context): String {
@@ -17,5 +17,5 @@ fun Connection.newProfileName(context: Context): String {
             // Not half an emoji.
             .dropLastWhile(Char::isHighSurrogate)
             .trim()
-    return name.takeIf(Profile::isValidName) ?: label(context)
+    return name.takeIf(Profile::isValidName) ?: kindLabel(context)
 }

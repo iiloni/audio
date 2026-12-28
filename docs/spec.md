@@ -182,22 +182,40 @@ inherited from another profile.
 Profiles and connections are separate, and many connections can be bound to one profile: one car profile can have wired Android Auto, the wireless adapter
 and the car's plain Bluetooth.
 
-When several are present, the highest wins:
+**The sound gets the profile of what it plays on:**
 
-1. **Android Auto,** as `CarConnection` reports `CONNECTION_TYPE_PROJECTION`, also over a connected headset.
-2. **Wired audio,** USB-C or 3.5 mm, through `AudioDeviceCallback`.
-3. **Bluetooth,** by address, and by name if there is none.
-4. **The speaker.**
+1. **Android Auto wins over everything,** as `CarConnection` reports `CONNECTION_TYPE_PROJECTION`, also over a connected headset.
+2. **Otherwise it is the output that Android plays media on.** With headphones on the cable and over Bluetooth, that is the pair last connected or picked in the system's output switcher.
+3. **If Android names several outputs or none,** the highest of what is connected wins: wired audio (USB-C or 3.5 mm), Bluetooth (by address, and by name if there is none), the speaker.
+
+Other outputs, such as a cast device or HDMI, can't be bound and get the Default profile.
 
 **Which car it is:** `CarConnection` says only that something projects, and USB gives generic metadata without a further permission. So when projection starts, the app looks at the
 devices connected for `HEADSET` (HFP) and `A2DP`, which needs `BLUETOOTH_CONNECT`. The head unit's Bluetooth address identifies the car, and is the same in plain Bluetooth. HFP can
-come one to three seconds after projection **(probe)**, so the app waits briefly and looks again before it settles on "Android Auto — Unknown Car".
+come one to three seconds after projection **(probe)**, so the app looks for five seconds before it settles on "Android Auto — Unknown Car". A device that is bound as a car is taken
+after the first second. A headset that is connected in the car is not taken for it. Every assumption about cars is in `CarRecognition.kt`, and the event log has what each decision was
+based on, so that one drive is enough to correct them.
+
+**No flapping.** While the app waits, the profile stays as it was:
+
+| Change | Counts after |
+| --- | --- |
+| To another output | 1 s, the time after which the effects are created again |
+| To the speaker or another output that can't be bound, as when headphones drop out | 3 s |
+| Android Auto starts | 1 s, and then the search for the car |
+| Android Auto ends | 5 s |
+
+The app follows connections while processing is on or its screen is open, through callbacks and broadcasts, and never polls.
 
 A binding is to Android Auto in one car, a Bluetooth device, wired audio of either kind, or the speaker. One connection has one profile at most, and it can be Bypass.
 
-**An unknown connection** gets the Default profile, and the profile bar offers to bind it to a profile or to create one for it.
+**An unknown connection** gets the Default profile, and the profile bar offers to bind it to a profile or to create one for it. A car that was not recognized can't be bound.
 
-**Choosing a profile by hand** holds until the next change of connection. A switch turns automatic switching off altogether.
+**Choosing a profile by hand** holds until the next change of connection, and a pick in the system's output switcher is one. A restart of the app with the same output is none. A switch
+turns automatic switching off altogether, and turning it on applies the output's profile at once.
+
+**Without `BLUETOOTH_CONNECT`** everything but the car still works: Bluetooth audio is told apart by what Android gives without it, and Android Auto is an unknown car. The profile bar's sheet
+says so and asks for the permission where it helps, in a car or with headphones that are not bound.
 
 ### 4.3 Backup
 

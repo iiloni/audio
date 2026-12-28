@@ -111,6 +111,8 @@ On the Fold 7, a `mediaPlayback` service kept an effect on Spotify's session for
 | An effect on session 0 | Both | `d` | The legacy mode for players that announce nothing |
 | Enhanced detection: the permission through Shizuku and over ADB, whether the app may then read the dump, and how soon a player is found | Both | none, in the app itself | Players that announce nothing |
 | An effect on Spotify's session, and the service | Tab S8+ | `d`, `e` | The same as on the Fold 7 |
-| The car: Android Auto by cable and wireless, and plain Bluetooth | Fold 7 | `g` | Recognizing the car, and how late it appears |
+| The car: Android Auto by cable, Android Auto through a wireless adapter, and plain Bluetooth | Fold 7 | `g`, and the app's event log | Recognizing the car, and how late it appears |
+| Wired and Bluetooth headphones both connected, switched in the system's output switcher | Both | none, in the app itself | Whether the profile follows the output that plays |
+| Headphones that drop out briefly, and a call | Both | none, in the app itself | The waiting times in the [spec](spec.md#42-connections) |
 
 Headphones can have an equalizer of their own that Android cannot see. Turn it off in their maker's app, or note it, before anything is judged by ear.

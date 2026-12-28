@@ -3,6 +3,10 @@ package org.iloni.audio
 import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
+import android.media.AudioAttributes
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
+import android.os.Looper
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -16,10 +20,12 @@ import androidx.compose.ui.test.performClick
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.iloni.audio.data.ProfileId
 import org.iloni.audio.data.ThemeMode
+import org.iloni.audio.routing.Connection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -28,13 +34,17 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RuntimeEnvironment
+import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
+import org.robolectric.shadows.AudioDeviceInfoBuilder
 
 @RunWith(AndroidJUnit4::class)
 @Config(qualifiers = "w360dp-h840dp")
 class MainActivityTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
+
+    private val container get() = (compose.activity.application as AudioApplication).container
 
     private fun item(label: String) = compose.onNode(hasText(label) and hasClickAction())
 
@@ -50,7 +60,7 @@ class MainActivityTest {
 
     @Test
     fun `a stored theme is used`() {
-        val settings = (compose.activity.application as AudioApplication).container.settings
+        val settings = container.settings
         val window = compose.activity.window
         val bars = WindowCompat.getInsetsController(window, window.decorView)
         assertTrue(bars.isAppearanceLightStatusBars)
@@ -70,15 +80,51 @@ class MainActivityTest {
     @Test
     fun `a profile picked in the sheet is active, also for the next start`() {
         pill.performClick()
-        compose.onNodeWithText("Switch automatically").assertDoesNotExist()
         item("Bypass / Off").performClick()
 
-        val description = "Active profile: Bypass / Off. Output: No output detected."
+        awaitPill("Active profile: Bypass / Off. Output: No output detected.")
+        assertEquals(ProfileId.BYPASS, runBlocking { container.profiles.library.first() }.activeId)
+    }
+
+    private fun awaitPill(description: String) =
         compose.waitUntil(timeoutMillis = 10_000) {
+            shadowOf(Looper.getMainLooper()).idle()
             compose.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
         }
-        val profiles = (compose.activity.application as AudioApplication).container.profiles
-        assertEquals(ProfileId.BYPASS, runBlocking { profiles.library.first() }.activeId)
+
+    private fun play(type: Int) {
+        val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
+        val audio = shadowOf(compose.activity.getSystemService(AudioManager::class.java))
+        val device = AudioDeviceInfoBuilder.newBuilder().setType(type).build()
+        audio.setAudioDevicesForAttributes(media, ImmutableList.of(device))
+        audio.addOutputDevice(device, true)
+    }
+
+    @Test
+    fun `a new output can be given a profile of its own, which is active at once`() {
+        play(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+        awaitPill("Active profile: My profile. Output: Wired audio, not recognized.")
+
+        compose.onNodeWithContentDescription("Active profile", substring = true).performClick()
+        item("Create profile").performClick()
+
+        awaitPill("Active profile: Wired audio. Output: Wired audio.")
+        val library = runBlocking { container.profiles.library.first() }
+        assertEquals(library.activeId, library.boundTo(Connection.Wired))
+    }
+
+    @Test
+    fun `automatic switching can be turned off, and the choice is stored`() {
+        pill.performClick()
+        compose.onNodeWithText("Switch automatically").performClick()
+
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runBlocking {
+                !container.settings.settings
+                    .first()
+                    .isAutoSwitchOn
+            }
+        }
     }
 
     @Test

@@ -11,6 +11,8 @@ import org.iloni.audio.data.AudioSession
 import org.iloni.audio.dsp.ControllerState
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.SessionState
+import org.iloni.audio.routing.Connection
+import org.iloni.audio.routing.DetectedOutput
 import org.iloni.audio.routing.MediaOutput
 import org.iloni.audio.routing.Playback
 import org.junit.Assert.assertEquals
@@ -68,6 +70,7 @@ class ProcessingTest {
             EffectTargets.Players(listOf(AudioSession(7, "com.example.player"), AudioSession(9))),
             active,
             Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0, 0),
+            DetectedOutput.Known(Connection.Speaker),
         )
 
     @Test
@@ -229,7 +232,7 @@ class ProcessingTest {
                     ProcessingStatus.Running,
                     "Headphones",
                     canResume = false,
-                    MediaOutput(MediaOutput.Kind.SPEAKER),
+                    DetectedOutput.Known(Connection.Speaker),
                     listOf(
                         ProcessedSession(7, "com.example.player", SessionState.Processing()),
                         ProcessedSession(9, null, SessionState.Bypassed),

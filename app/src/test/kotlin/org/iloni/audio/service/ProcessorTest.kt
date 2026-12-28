@@ -16,6 +16,9 @@ import org.iloni.audio.dsp.EffectParameter
 import org.iloni.audio.dsp.FakeEffects
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.SessionState
+import org.iloni.audio.routing.BluetoothAddress
+import org.iloni.audio.routing.Connection
+import org.iloni.audio.routing.DetectedOutput
 import org.iloni.audio.routing.MediaOutput
 import org.iloni.audio.routing.Playback
 import org.junit.Assert.assertEquals
@@ -36,12 +39,13 @@ class ProcessorTest {
     private val controller = EffectController(effects)
     private val targets = MutableStateFlow(players(7))
     private val profile = FakeProfile()
+    private val output = MutableStateFlow<DetectedOutput?>(null)
     private val playback = MutableStateFlow(Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0, 0))
 
     private fun players(vararg ids: Int): EffectTargets = EffectTargets.Players(ids.map { AudioSession(it) })
 
     private fun TestScope.processor() =
-        Processor(controller, targets, profile, playback, StandardTestDispatcher(testScheduler))
+        Processor(controller, targets, profile, playback, output, StandardTestDispatcher(testScheduler))
 
     private fun TestScope.start(processor: Processor = processor()) =
         backgroundScope.launch { processor.run() }.also { runCurrent() }
@@ -122,6 +126,27 @@ class ProcessorTest {
 
             assertEquals(listOf("release 7", "create 7", "enable 7"), effects.log)
             assertEquals(44_100, controller.state.value.rate.hz)
+        }
+
+    @Test
+    fun `Android Auto creates the effects again when it starts and ends, even if media moves nowhere`() =
+        runTest {
+            start()
+            startLog()
+            val unknown = DetectedOutput.UnknownCar(DetectedOutput.UnknownCar.Reason.NO_ANSWER)
+            val car = Connection.AndroidAuto(BluetoothAddress.parse("AA:BB:CC:00:00:02")!!)
+
+            fun createdFor(next: DetectedOutput): Int {
+                output.value = next
+                runCurrent()
+                return effects.log.count { it == "create 7" }.also { startLog() }
+            }
+
+            assertEquals("The first one is no change", 0, createdFor(DetectedOutput.Known(Connection.Speaker)))
+            assertEquals(1, createdFor(unknown))
+            assertEquals("It only shows which car it is", 0, createdFor(DetectedOutput.Known(car)))
+            assertEquals(1, createdFor(DetectedOutput.Known(Connection.Speaker)))
+            assertEquals("The playback tells of these", 0, createdFor(DetectedOutput.Known(Connection.Wired)))
         }
 
     private fun TestScope.newPlayer() {

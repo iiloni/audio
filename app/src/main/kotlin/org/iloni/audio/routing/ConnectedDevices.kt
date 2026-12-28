@@ -97,9 +97,13 @@ private class BluetoothProfiles(
         }.distinctUntilChanged()
             .flowOn(io)
 
-    /** On the main thread, where the answers and broadcasts arrive as well. */
+    /**
+     * All on the main thread, where the answers and broadcasts arrive as well. This flow never waits for it, as that
+     * thread may wait for the flow to end.
+     */
     private fun changes(adapter: BluetoothAdapter): Flow<Unit> =
         callbackFlow {
+            val main = ContextCompat.getMainExecutor(context)
             var isClosed = false
             val listener =
                 object : BluetoothProfile.ServiceListener {
@@ -129,19 +133,23 @@ private class BluetoothProfiles(
                         trySend(Unit)
                     }
                 }
-            // Bluetooth sends these from an app of its own, which only reach an exported receiver. No other app can send
-            // them, as the system protects them.
-            ContextCompat.registerReceiver(context, receiver, CHANGES, ContextCompat.RECEIVER_EXPORTED)
-            // If Bluetooth is off, the answer comes once it is on (AOSP: BluetoothAdapter.java, getProfileProxy).
-            PROFILES.forEach { adapter.getProfileProxy(context, listener, it) }
-            trySend(Unit)
-            awaitClose {
-                isClosed = true
-                context.unregisterReceiver(receiver)
-                proxies.forEach { (profile, proxy) -> adapter.closeProfileProxy(profile, proxy) }
-                proxies.clear()
+            main.execute {
+                // Bluetooth sends these from an app of its own, which only reach an exported receiver. No other app can
+                // send them, as the system protects them.
+                ContextCompat.registerReceiver(context, receiver, CHANGES, ContextCompat.RECEIVER_EXPORTED)
+                // If Bluetooth is off, the answer comes once it is on (AOSP: BluetoothAdapter.java, getProfileProxy).
+                PROFILES.forEach { adapter.getProfileProxy(context, listener, it) }
+                trySend(Unit)
             }
-        }.conflate().flowOn(Dispatchers.Main)
+            awaitClose {
+                main.execute {
+                    isClosed = true
+                    context.unregisterReceiver(receiver)
+                    proxies.forEach { (profile, proxy) -> adapter.closeProfileProxy(profile, proxy) }
+                    proxies.clear()
+                }
+            }
+        }.conflate()
 
     private fun read(adapter: BluetoothAdapter): BluetoothReading =
         try {
