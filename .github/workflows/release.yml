@@ -1,0 +1,260 @@
+name: Release
+
+# Builds, checks and publishes the signed APK of a release tag. See docs/releases.md. The run number of
+# this workflow is in every version code: do not rename or replace this file.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# With pipefail, unlike the default shell.
+defaults:
+  run:
+    shell: bash
+
+# One at a time, so that each knows what the one before has published.
+concurrency:
+  group: audio-release
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # GitHub drops an output that contains a secret's value, such as the key's alias. So names and the
+    # application ID are left to the jobs that use them.
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      version_code: ${{ steps.version.outputs.version_code }}
+    steps:
+      - name: Require releases to be enabled
+        # Compared in Bash, which unlike an expression minds case: only "true" enables them.
+        env:
+          ENABLED: ${{ vars.RELEASES_ENABLED }}
+        run: |
+          if [[ "$ENABLED" != true ]]; then
+            echo '::error::Releases are off. docs/releases.md has the one-time setup, which ends with setting RELEASES_ENABLED to true.'
+            exit 1
+          fi
+      - name: Require the signing secrets
+        # Only whether they are set reaches the runner.
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          missing=()
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [[ "${!name}" == true ]] || missing+=("$name")
+          done
+          if ((${#missing[@]} > 0)); then
+            echo "::error::Missing Actions secrets: ${missing[*]}. See docs/releases.md."
+            exit 1
+          fi
+      - name: Require a tag
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+        run: |
+          if [[ "$REF_TYPE" != tag ]]; then
+            echo '::error::Run Release on an existing release tag, not on a branch.'
+            exit 1
+          fi
+      # The release notes come from the history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # Only reviewed code gets near the release key.
+      - name: Require a commit of the default branch
+        env:
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git fetch --quiet --no-tags origin "+refs/heads/$DEFAULT_BRANCH:refs/remotes/origin/$DEFAULT_BRANCH"
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" "refs/remotes/origin/$DEFAULT_BRANCH"; then
+            echo "::error::$GITHUB_SHA is not on $DEFAULT_BRANCH. Only merged commits are released."
+            exit 1
+          fi
+      - name: Determine the version
+        id: version
+        run: python3 -I scripts/release.py metadata
+      - name: Require a newer version than all published ones
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+          AUDIO_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: python3 -I scripts/release.py require-newest
+      # Written again to publish them. Here, a failure costs no build.
+      - name: Preview the release notes
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: python3 -I scripts/release.py changelog "$RELEASE_TAG" >> "$GITHUB_STEP_SUMMARY"
+
+  checks:
+    needs: version
+    runs-on: ubuntu-latest
+    # Longer than release.py waits for CI.
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Wait for CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 -I scripts/release.py wait-for-ci
+
+  android:
+    needs: [version, checks]
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      cert_sha256: ${{ steps.certificate.outputs.sha256 }}
+    env:
+      AUDIO_VERSION_NAME: ${{ needs.version.outputs.version }}
+      AUDIO_VERSION_CODE: ${{ needs.version.outputs.version_code }}
+      BUILD_TOOLS_VERSION: 36.0.0
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6.0.1
+        with:
+          distribution: temurin
+          java-version: '21'
+      # Reads the dependencies that CI on main has cached, and writes nothing there.
+      - uses: gradle/actions/setup-gradle@3f5f9adaf7d9fecd50b5935e54106014257a94e6 # v6.4.0
+        with:
+          cache-read-only: true
+      - name: Install Android SDK packages
+        # The same as in ci.yml.
+        run: '"$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-37.2" "build-tools;$BUILD_TOOLS_VERSION"'
+      # From here to its removal, the key is on the runner. No other action runs in between.
+      - name: Write the signing key to a temporary file
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+        run: |
+          umask 077
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+      - name: Read the signing certificate
+        id: certificate
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          # The password goes through the environment, never the command line.
+          sha256=$(keytool -list -v -keystore "$ANDROID_KEYSTORE_PATH" -alias "$ANDROID_KEY_ALIAS" -storepass:env ANDROID_KEYSTORE_PASSWORD |
+            python3 -I scripts/release.py keytool-sha256)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+      # Without the configuration cache, which would store the passwords, and without the build cache, so
+      # that all of a release is built from its own commit.
+      - name: Build the signed APK
+        env:
+          ANDROID_KEYSTORE_PATH: ${{ runner.temp }}/release.keystore
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: ./scripts/dev.sh build stable release --no-daemon --no-configuration-cache --no-build-cache --console=plain
+      - name: Remove the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.keystore"
+      - name: Check, name and describe the APK
+        env:
+          CERT_SHA256: ${{ steps.certificate.outputs.sha256 }}
+        run: |
+          python3 -I scripts/release.py package \
+            --version "$AUDIO_VERSION_NAME" \
+            --version-code "$AUDIO_VERSION_CODE" \
+            --apk-dir app/build/outputs/apk/stable/release \
+            --out "$RUNNER_TEMP/release-assets" \
+            --build-tools "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION" \
+            --cert-sha256 "$CERT_SHA256"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: release-assets
+          path: ${{ runner.temp }}/release-assets/
+          if-no-files-found: error
+          # When all jobs are run again.
+          overwrite: true
+          retention-days: 7
+
+  publish:
+    needs: [version, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_TAG: ${{ github.ref_name }}
+      VERSION: ${{ needs.version.outputs.version }}
+      AUDIO_VERSION_CODE: ${{ needs.version.outputs.version_code }}
+      CERT_SHA256: ${{ needs.android.outputs.cert_sha256 }}
+    steps:
+      # The release notes come from the history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+        with:
+          name: release-assets
+          path: release-assets
+      - name: Check the downloaded APK
+        run: |
+          cd release-assets
+          sha256sum --check --strict -- "audio-$VERSION.apk.sha256"
+      - name: Write the release notes
+        run: |
+          python3 -I scripts/release.py changelog "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
+          cat >> "$RUNNER_TEMP/release-notes.md" <<EOF
+
+          ## Release details
+
+          Android package: \`org.iloni.audio\`
+
+          Android version code: $AUDIO_VERSION_CODE
+
+          Signing certificate SHA-256: \`$CERT_SHA256\`
+
+          Source commit: \`$GITHUB_SHA\`
+
+          Install \`audio-$VERSION.apk\`, for Android 14 and newer. The \`.sha256\` file has its checksum, and \`audio-release.json\` describes the release for the app's updater.
+          EOF
+      # The commit that was built may no longer be what the tag names.
+      - name: Require the tag at the built commit
+        run: python3 -I scripts/release.py require-tag
+      # Again, as this may be a later attempt. It also fails if the version has been published.
+      - name: Require a newer version than all published ones
+        id: newest
+        run: python3 -I scripts/release.py require-newest
+      - name: Create or resume the draft
+        env:
+          HAS_DRAFT: ${{ steps.newest.outputs.draft }}
+        run: |
+          if [[ "$HAS_DRAFT" == true ]]; then
+            gh release edit "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
+          else
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Audio $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+          fi
+          gh release upload "$RELEASE_TAG" --clobber -- \
+            "release-assets/audio-$VERSION.apk" "release-assets/audio-$VERSION.apk.sha256" release-assets/audio-release.json
+      - name: Publish the release
+        run: |
+          python3 -I scripts/release.py require-tag
+          gh release edit "$RELEASE_TAG" --draft=false --latest
+          echo "Published [Audio $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG)." >> "$GITHUB_STEP_SUMMARY"

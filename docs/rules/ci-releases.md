@@ -38,4 +38,12 @@ paths:
 
 ## Releases
 
-There is no release workflow yet. `app/build.gradle.kts` is ready for one (`docs/rules/builds.md`, "Signing").
+`docs/releases.md` describes them, and ADR 0003 has the reasons.
+
+- **Never without the owner's specific approval:** running Tag release or Release, pushing a tag, changing `RELEASES_ENABLED`, a secret or a setting, and
+  creating a signing key. Try signing with a throwaway key in a temporary directory.
+- The names of the assets and the fields of `audio-release.json` are a contract with every installed app. Do not change them.
+- Never rename or replace `release.yml`: its run number is in the version code.
+- `release.py` runs with the runner's Python alone, and never tags or publishes. The job that creates the tag checks out no code.
+- No action runs while the signing key is on the runner, and no job output contains the app's name, which could be part of a secret.
+- Nothing runs the release workflows before a release does. `scripts/tests/test_release_workflows.py` runs those of their scripts that decide something: add yours.

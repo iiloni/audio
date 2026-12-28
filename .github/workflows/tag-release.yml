@@ -1,0 +1,143 @@
+name: Tag release
+
+# Tags the commit of main it is run on with the next version, once CI has passed there, and starts
+# Release on the tag. See docs/releases.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version_type:
+        description: Version bump
+        type: choice
+        required: true
+        default: patch
+        options: [patch, minor, major]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+# One at a time, so that each bump sees the tag of the one before.
+concurrency:
+  group: audio-tag-release
+  queue: max
+  cancel-in-progress: false
+
+jobs:
+  prepare:
+    runs-on: ubuntu-latest
+    # Longer than release.py waits for CI.
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      tag: ${{ steps.next.outputs.tag }}
+    steps:
+      - name: Require releases to be enabled
+        # Compared in Bash, which unlike an expression minds case: only "true" enables them.
+        env:
+          ENABLED: ${{ vars.RELEASES_ENABLED }}
+        run: |
+          if [[ "$ENABLED" != true ]]; then
+            echo '::error::Releases are off. docs/releases.md has the one-time setup, which ends with setting RELEASES_ENABLED to true.'
+            exit 1
+          fi
+      # Release needs them. Without this, a tag would be used up before that comes out. Only whether
+      # they are set reaches the runner.
+      - name: Require the signing secrets
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD != '' }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS != '' }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD != '' }}
+        run: |
+          missing=()
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            [[ "${!name}" == true ]] || missing+=("$name")
+          done
+          if ((${#missing[@]} > 0)); then
+            echo "::error::Missing Actions secrets: ${missing[*]}. See docs/releases.md."
+            exit 1
+          fi
+      # The tag goes on the commit this runs on, so it has to be reviewed code.
+      - name: Require the default branch
+        env:
+          REF: ${{ github.ref }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          if [[ "$REF" != "refs/heads/$DEFAULT_BRANCH" ]]; then
+            echo "::error::Run Tag release on $DEFAULT_BRANCH."
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      # Before there is a tag: one on a commit that CI fails would use up its version.
+      - name: Wait for CI
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: python3 -I scripts/release.py wait-for-ci
+      - name: Determine the next version
+        id: next
+        env:
+          VERSION_TYPE: ${{ inputs.version_type }}
+        run: python3 -I scripts/release.py next-tag "$VERSION_TYPE"
+
+  tag:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: write
+    steps:
+      # This job can write, so it never checks out code nor installs anything.
+      - name: Create the annotated tag
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        with:
+          script: |
+            const tag = process.env.RELEASE_TAG ?? '';
+            if (tag.length > 64 || !/^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$/.test(tag)) {
+              throw new Error('The prepare job gave no valid release tag.');
+            }
+            const { data: object } = await github.rest.git.createTag({
+              ...context.repo,
+              tag,
+              message: `Audio ${tag.slice(1)}`,
+              object: context.sha,
+              type: 'commit',
+              tagger: {
+                name: 'github-actions[bot]',
+                email: '41898282+github-actions[bot]@users.noreply.github.com',
+              },
+            });
+            // Fails if the tag exists: it is never moved.
+            await github.rest.git.createRef({
+              ...context.repo,
+              ref: `refs/tags/${tag}`,
+              sha: object.sha,
+            });
+            await core.summary
+              .addRaw(`Created ${tag} at ${context.sha}.\n`)
+              .addRaw('Should Release not start, run it on this tag. Running Tag release again makes another version.\n')
+              .write();
+      # A tag that was created with GITHUB_TOKEN starts no workflow by itself.
+      - name: Start Release on the tag
+        uses: actions/github-script@ed597411d8f924073f98dfc5c65a23a2325f34cd # v8
+        env:
+          RELEASE_TAG: ${{ needs.prepare.outputs.tag }}
+        with:
+          script: |
+            await github.rest.actions.createWorkflowDispatch({
+              ...context.repo,
+              workflow_id: 'release.yml',
+              ref: process.env.RELEASE_TAG,
+            });
