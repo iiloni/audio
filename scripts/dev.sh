@@ -65,9 +65,9 @@ count_slots() {
     fi
 }
 
-# Takes the gate and then a free slot, and returns holding both. Sets slot_lock.
+# Takes the gate and then a free slot for the run $1, and returns holding both. Sets slot_lock.
 claim_slot() {
-    local slot lock status announced=false holders=()
+    local run=$1 slot lock status announced=false holders=()
     exec 7>>"$turn_dir/queue.lock"
     if ! flock -n 7; then
         echo "Queued behind earlier runs for a dev test slot."
@@ -80,6 +80,10 @@ claim_slot() {
             lock="$turn_dir/slot-$slot.lock"
             exec 9>>"$lock"
             if flock -n 9; then
+                # Others read what runs, where and since when from this line, so it is written in this form,
+                # and at once: until then a held slot has the line of an earlier run. One that is given
+                # back keeps its line, as nobody reads that of a free slot.
+                echo "$run in $repo_root since $(date +%H:%M)" >"$lock" || return
                 slot_lock=$lock
                 return 0
             else
@@ -136,7 +140,7 @@ wait_for_turn() {
         build_memory wait "$waited" "$@" || return
         # Time in the queue does not count, but each time around does, or it could go on forever.
         waited=$((waited + SECONDS - begun + 10))
-        claim_slot || return
+        claim_slot "$note" || return
         status=0
         build_memory check "$@" || status=$?
         ((status != 0)) || break
@@ -144,8 +148,6 @@ wait_for_turn() {
         slot_lock=''
         ((status == 75)) || return "$status"
     done
-    # Others read what runs, where and since when from this line, so it is written once and in this form.
-    echo "$note in $repo_root since $(date +%H:%M)" >"$slot_lock"
     # Let the next run in line take the head of the queue.
     exec 7>&-
     lock_build
