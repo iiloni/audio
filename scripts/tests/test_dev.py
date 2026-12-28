@@ -179,6 +179,24 @@ class DevTest(unittest.TestCase):
         process.communicate(timeout=30)
         self.assertEqual(process.returncode, 0)
 
+    def test_its_slot_says_what_runs_before_it_looks_at_the_memory_again(self):
+        # Notes what the slot says at each look, and has the first one find too little.
+        looks = self.root / "looks"
+        executable(
+            self.checkout / "scripts/build-memory.py",
+            "import os, sys\n"
+            "if sys.argv[1] == 'check':\n"
+            f"    with open({str(looks)!r}, 'a+') as looks:\n"
+            "        looks.write(open(os.environ['AUDIO_SLOT_LOCK']).read())\n"
+            "        looks.seek(0)\n"
+            "        sys.exit(75 if len(looks.readlines()) == 1 else 0)\n",
+        )
+        self.hold("slot-1.lock", "check in /elsewhere since 01:02\n").close()
+        code, output = self.run_dev("build")
+        self.assertEqual(code, 0, output)
+        note = rf"build \(light\) in {re.escape(str(self.checkout))} since \d\d:\d\d\n"
+        self.assertRegex(looks.read_text(encoding="utf-8"), rf"^({note}){{2}}$")
+
     def test_the_number_of_slots_must_be_one(self):
         self.assertEqual(self.run_dev("lint", DEV_TEST_SLOTS="none")[0], 2)
         self.assertEqual(self.run_dev("lint", DEV_TEST_SLOTS="none", AUDIO_TEST_SLOTS="1")[0], 0)
