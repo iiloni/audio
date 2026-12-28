@@ -46,4 +46,36 @@ class EffectTargetsTest {
             legacyMode.emit(true)
             assertEquals(listOf<EffectTargets>(EffectTargets.GlobalMix), seen)
         }
+
+    private fun detected(
+        id: Int,
+        player: String? = SPOTIFY,
+    ) = DetectedSession(AudioSession(id, player), active = true, AudioOutput(21, 48_000, emptySet()))
+
+    @Test
+    fun `a session both announced and found is there once, under the audio server's name`() {
+        assertEquals(
+            listOf(AudioSession(97), AudioSession(41, SPOTIFY), AudioSession(5, SPOTIFY)),
+            allSessions(sessions, listOf(detected(41), detected(5))),
+        )
+        assertEquals(
+            listOf(AudioSession(97), AudioSession(41, "com.example.player")),
+            allSessions(sessions, listOf(detected(41, null))),
+        )
+    }
+
+    @Test
+    fun `either kind alone is all there is`() {
+        assertEquals(sessions, allSessions(sessions, emptyList()))
+        assertEquals(listOf(AudioSession(5, SPOTIFY)), allSessions(emptyList(), listOf(detected(5))))
+    }
+
+    @Test
+    fun `made-up announcements push out nothing that was found`() {
+        val announced = (1..AnnouncedSessions.MAX_SESSIONS).map { AudioSession(it) }
+
+        val all = allSessions(announced, listOf(detected(101), detected(102)))
+
+        assertEquals((3..AnnouncedSessions.MAX_SESSIONS) + listOf(101, 102), all.map { it.id })
+    }
 }

@@ -109,6 +109,7 @@ On the Fold 7, a `mediaPlayback` service kept an effect on Spotify's session for
 | Visualizer sizes and real rate | Both | `f` | The spectrum |
 | A `specialUse` service | Fold 7 | `e` | Which service type to declare |
 | An effect on session 0 | Both | `d` | The legacy mode for players that announce nothing |
+| Enhanced detection: the permission through Shizuku and over ADB, whether the app may then read the dump, and how soon a player is found | Both | none, in the app itself | Players that announce nothing |
 | An effect on Spotify's session, and the service | Tab S8+ | `d`, `e` | The same as on the Fold 7 |
 | The car: Android Auto by cable and wireless, and plain Bluetooth | Fold 7 | `g` | Recognizing the car, and how late it appears |
 

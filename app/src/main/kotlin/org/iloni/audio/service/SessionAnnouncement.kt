@@ -48,7 +48,7 @@ fun Intent.toSessionAnnouncement(): SessionAnnouncement? =
         null
     }
 
-private fun canBePackageName(name: String) = name.length <= MAX_PACKAGE_NAME && PACKAGE_NAME.matches(name)
+internal fun canBePackageName(name: String) = name.length <= MAX_PACKAGE_NAME && PACKAGE_NAME.matches(name)
 
 private const val MAX_PACKAGE_NAME = 255
 private val PACKAGE_NAME = Regex("""[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+""")
