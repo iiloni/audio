@@ -40,6 +40,17 @@ class ReportPrivacyTest {
     }
 
     @Test
+    fun `an address in a setting's name becomes a label`() {
+        for (address in listOf("00:11:22:AA:BB:CC", "00_11_22_aa_bb_cc", "001122AABBCC")) {
+            val name = safeSettingName("bluetooth_a2dp_sink_priority_$address", redaction)
+
+            assertFalse(name, name.contains(address))
+            assertEquals("bluetooth_a2dp_sink_priority_" + redaction.label("address", address), name)
+        }
+        assertEquals("volume_music_speaker", safeSettingName("volume_music_speaker", redaction))
+    }
+
+    @Test
     fun `snapshots differ by what was added, removed and changed`() {
         val changes = differences(mapOf("a" to "1", "b" to "1", "c" to "1"), mapOf("a" to "1", "b" to "0", "d" to "2"))
 

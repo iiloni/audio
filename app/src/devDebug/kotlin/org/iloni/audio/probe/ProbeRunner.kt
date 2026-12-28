@@ -35,16 +35,17 @@ object ProbeRunner {
         probe: String,
         args: Args,
         inForeground: Boolean,
+        fromBroadcast: Boolean = false,
     ): Job {
         val app = context.applicationContext
         if (probe == "stop") {
             scope.coroutineContext[Job]?.children?.forEach { it.cancel() }
-            AttachedEffects.releaseAll()
             SoakService.stop(app)
+            AttachedEffects.releaseAll()
             Log.i(LOG_TAG, "STOPPED")
             return Job().apply { complete() }
         }
-        return scope.launch { turn.withLock { run(app, probe, args, inForeground) } }
+        return scope.launch { turn.withLock { run(app, probe, args, inForeground, fromBroadcast) } }
     }
 
     private suspend fun run(
@@ -52,6 +53,7 @@ object ProbeRunner {
         probe: String,
         args: Args,
         inForeground: Boolean,
+        fromBroadcast: Boolean,
     ) {
         val store = ProbeStore(context)
         val id = "${idFormat.format(Instant.now())}-$probe"
@@ -62,6 +64,11 @@ object ProbeRunner {
         var probeRun: ProbeRun? = null
         try {
             val run = ProbeRun(context, args).also { probeRun = it }
+            if (measures(probe, args)) {
+                // In the background the system would freeze it halfway, with its effect left on.
+                check(!fromBroadcast) { "This probe needs the tool's screen: start ProbeCommandActivity instead" }
+                check(!SoakService.running) { "Probe E is running, and both would measure each other: stop it first" }
+            }
             when (probe) {
                 "a" -> run.bandLimits()
                 "b" -> run.dynamics()
@@ -105,6 +112,13 @@ object ProbeRunner {
             mutableStatus.value = "Finished $probe\n\n$result"
         }
     }
+
+    /** Whether a probe plays or measures for a while, instead of only looking or switching something. */
+    fun measures(
+        probe: String,
+        args: Args,
+    ): Boolean =
+        probe in listOf("a", "b", "f", "path", "rate", "listen") || (probe == "d" && args.text("action") == "measure")
 
     private suspend fun awaitForeground(): Boolean {
         val state = ActivityManager.RunningAppProcessInfo()

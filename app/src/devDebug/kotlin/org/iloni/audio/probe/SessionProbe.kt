@@ -5,14 +5,18 @@ import android.content.Context
 import android.content.Intent
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
+import android.provider.Settings
 import android.util.Log
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.int
+import kotlinx.serialization.json.intOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.time.Instant
@@ -36,6 +40,7 @@ class SessionReceiver : BroadcastReceiver() {
         val player = intent.getStringExtra(AudioEffect.EXTRA_PACKAGE_NAME).orEmpty().take(MAX_NAME)
         ProbeStore(context).addSessionEvent(
             event(if (opened) "open" else "close", session) {
+                put("boot", bootCount(context))
                 put("package", player)
                 put("contentType", intent.getIntExtra(AudioEffect.EXTRA_CONTENT_TYPE, -1))
             },
@@ -60,13 +65,21 @@ private fun event(
         more()
     }.also { Log.i(LOG_TAG, "SESSION $it") }
 
-/** The session last opened and not closed since, by [player] if one is named. */
+/** Counts the device's starts. Sessions and their numbers do not outlive one. */
+fun bootCount(context: Context): Int = Settings.Global.getInt(context.contentResolver, Settings.Global.BOOT_COUNT, -1)
+
+/**
+ * The session last opened and not closed since, in this [boot], by [player] if one is named. A player that crashed never
+ * closed its session, so a result also says when it was announced.
+ */
 fun lastOpenSession(
     events: List<JsonObject>,
     player: String?,
+    boot: Int,
 ): Int? {
     val open = LinkedHashSet<Int>()
     for (event in events) {
+        if (event["boot"]?.jsonPrimitive?.intOrNull != boot) continue
         val session = event["session"]?.jsonPrimitive?.int ?: continue
         when (event["event"]?.jsonPrimitive?.contentOrNull) {
             "open" -> {
@@ -221,7 +234,7 @@ suspend fun ProbeRun.sessions() {
         when (val wanted = args.text("session", "last")) {
             "last" -> {
                 requireNotNull(
-                    lastOpenSession(store.sessionEvents(), player),
+                    lastOpenSession(store.sessionEvents(), player, bootCount(context)),
                 ) { "$player has announced no session" }
             }
 
@@ -237,6 +250,12 @@ suspend fun ProbeRun.sessions() {
             step("attach") {
                 val session = session()
                 put("session", session)
+                store
+                    .sessionEvents()
+                    .lastOrNull {
+                        it["event"] == JsonPrimitive("open") &&
+                            it["session"] == JsonPrimitive(session)
+                    }?.let { put("announcedAt", it["at"] ?: JsonNull) }
                 put("curve", curve.name)
                 val effect =
                     AttachedEffects.attach(context, session, curve, args.int("priority") ?: 0, frameMs)
@@ -257,7 +276,7 @@ suspend fun ProbeRun.sessions() {
             step("follow") {
                 AttachedEffects.follow(curve, player)
                 put("package", player)
-                val open = lastOpenSession(store.sessionEvents(), player)
+                val open = lastOpenSession(store.sessionEvents(), player, bootCount(context))
                 put("attachedNow", open)
                 if (open != null) put("state", AttachedEffects.attach(context, open, curve).stateJson())
             }

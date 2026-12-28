@@ -30,8 +30,8 @@ class ProbeCommandReceiver : BroadcastReceiver() {
         intent: Intent,
     ) {
         val probe = intent.getStringExtra(EXTRA_PROBE) ?: return
-        val job = ProbeRunner.submit(context, probe, Args.of(intent.extras), inForeground = false)
-        // Until then the system must not freeze the process.
+        val job = ProbeRunner.submit(context, probe, Args.of(intent.extras), inForeground = false, fromBroadcast = true)
+        // Until then the system does not freeze the process. Nothing longer is let in this way.
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             withTimeoutOrNull(BROADCAST_MS) { job.join() }

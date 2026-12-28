@@ -71,8 +71,8 @@ private suspend fun ProbeRun.bandCount(
                 )
             }
         put("measured", JsonArray(results.map { it.toJson(cutoffs) }))
-        put("processes", results.all { it.isRight(it.createdDb) })
-        put("processesLiveChange", results.all { it.isRight(it.liveDb) })
+        put("processes", verdict(results) { it.createdDb })
+        put("processesLiveChange", verdict(results) { it.liveDb })
         bench.tone.play(Signal.Silence)
         delay(FADE_MS)
     }
@@ -86,8 +86,6 @@ private class BandResult(
     val liveDb: Double?,
     val json: JsonObject,
 ) {
-    fun isRight(changeDb: Double?): Boolean = changeDb != null && isBoost(changeDb) == boosted
-
     fun toJson(cutoffsHz: List<Double>) =
         buildJsonObject {
             put("band", band)
@@ -97,6 +95,15 @@ private class BandResult(
             put("changeLiveDb", liveDb?.let(::round2))
             put("levels", json)
         }
+}
+
+/** Whether every band did what it was told, or null if any could not be measured: that is no fault of the effect. */
+private fun verdict(
+    results: List<BandResult>,
+    changeDb: (BandResult) -> Double?,
+): Boolean? {
+    val changes = results.map { it.boosted to (changeDb(it) ?: return null) }
+    return changes.all { (boosted, change) -> isBoost(change) == boosted }
 }
 
 /** Nearer to the whole gain than to none. A narrow band gives a tone less, and the path may drift by a few dB. */

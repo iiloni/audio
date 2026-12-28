@@ -34,6 +34,14 @@ fun safeSetting(
         else -> redaction.label("text", value).orEmpty()
     }
 
+private val address = Regex("(?<![0-9a-f])[0-9a-f]{2}([:_-]?[0-9a-f]{2}){5}(?![0-9a-f])", RegexOption.IGNORE_CASE)
+
+/** A setting's name, in which Android puts the Bluetooth address when it keeps the setting for one device. */
+fun safeSettingName(
+    name: String,
+    redaction: Redaction,
+): String = name.replace(address) { redaction.label("address", it.value).orEmpty() }
+
 /** What changed between two snapshots, as `before -> after` by name. */
 fun differences(
     before: Map<String, String>,
@@ -59,8 +67,11 @@ fun soundState(context: Context): Map<String, String> {
         )
     for ((table, uri) in tables) {
         runCatching { settingsOf(context, uri) }
-            .onSuccess { all -> all.forEach { (name, value) -> state["$table/$name"] = safeSetting(value, redaction) } }
-            .onFailure { state["$table (error)"] = it.toString() }
+            .onSuccess { all ->
+                all.forEach { (name, value) ->
+                    state["$table/${safeSettingName(name, redaction)}"] = safeSetting(value, redaction)
+                }
+            }.onFailure { state["$table (error)"] = it.toString() }
     }
     val audio = context.getSystemService(AudioManager::class.java)
     AudioEffect.queryEffects().orEmpty().forEach { state["effect/${it.uuid}"] = "${it.name}, ${it.implementor}" }

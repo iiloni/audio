@@ -204,6 +204,9 @@ class RecorderService : Service() {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private lateinit var store: ProbeStore
     private lateinit var connections: Connections
+    private var car: Int? = null
+
+    /** When projection began, if it was seen to begin. */
     private var projectionAt: Long? = null
     private var looking: Job? = null
 
@@ -261,16 +264,22 @@ class RecorderService : Service() {
         getSystemService(AudioManager::class.java).registerAudioDeviceCallback(audioCallback, null)
         val filter = IntentFilter()
         broadcasts.keys.forEach(filter::addAction)
-        // All of these are the system's own, which reach a receiver that is not exported.
-        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+        // Bluetooth sends its broadcasts from an app of its own, which only reach an exported receiver. No other app can
+        // send any of these, as the system protects them.
+        ContextCompat.registerReceiver(this, receiver, filter, ContextCompat.RECEIVER_EXPORTED)
         scope.launch { record("connected") { with(connections) { putEverything() } } }
         return START_STICKY
     }
 
     private fun onCar(type: Int) {
+        val before = car
+        // The same again must not restart the clock.
+        if (type == before) return
+        car = type
         val now = SystemClock.elapsedRealtime()
         if (type == CarConnection.CONNECTION_TYPE_PROJECTION) {
-            projectionAt = now
+            // The first answer only says that it projects now, and not since when.
+            projectionAt = now.takeIf { before != null }
             looking?.cancel()
             looking =
                 scope.launch {
@@ -287,7 +296,10 @@ class RecorderService : Service() {
                     }
                 }
         }
-        record("car") { put("connection", carConnectionName(type)) }
+        record("car") {
+            put("connection", carConnectionName(type))
+            if (before == null) put("alreadySo", true)
+        }
         if (type != CarConnection.CONNECTION_TYPE_PROJECTION) {
             looking?.cancel()
             projectionAt = null

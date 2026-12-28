@@ -30,10 +30,16 @@ suspend fun ProbeRun.visualizer() {
             val name = sessionName(session, bench)
             step("capture rate, $name") { captureRate(session) }
         }
+    }
+    // With no other Visualizer open: a second one in a session is only another handle to the first, wherever that sits.
+    val level = safeLevelDb(args.float("level", Bench.DEFAULT_LEVEL_DB), BOOST_DB)
+    ToneSource(audioManager).use { tone ->
+        tone.play(Signal.tone(TONE_HZ, level))
         for (effectFirst in listOf(false, true)) {
-            for (session in listOf(0, bench.session)) {
+            for (session in listOf(0, tone.sessionId)) {
                 val order = if (effectFirst) "effect first" else "visualizer first"
-                step("tap, ${sessionName(session, bench)}, $order") { tapOf(bench, session, effectFirst) }
+                val where = if (session == 0) "session 0" else "own session"
+                step("tap, $where, $order") { tapOf(tone.sessionId, session, effectFirst) }
             }
         }
     }
@@ -115,7 +121,7 @@ private suspend fun JsonObjectBuilder.captureRate(session: Int) {
 private suspend fun <T> onMain(create: () -> T): T = withContext(Dispatchers.Main) { create() }
 
 private suspend fun JsonObjectBuilder.tapOf(
-    bench: Bench,
+    playing: Int,
     session: Int,
     effectFirst: Boolean,
 ) {
@@ -131,10 +137,9 @@ private suspend fun JsonObjectBuilder.tapOf(
             scalingMode = Visualizer.SCALING_MODE_AS_PLAYED
             enabled = true
         }
-    bench.tone.play(Signal.tone(TONE_HZ, bench.levelDb))
     try {
         if (!effectFirst) visualizer = open()
-        withEffect(bench.session, bandConfig(BandStage.PRE, cutoffs, emptyMap(), frameMs)) { effect ->
+        withEffect(playing, bandConfig(BandStage.PRE, cutoffs, emptyMap(), frameMs)) { effect ->
             val capture = visualizer ?: open().also { visualizer = it }
             delay(CAPTURE_SETTLE_MS)
             val flat = capture.toneMagnitude()

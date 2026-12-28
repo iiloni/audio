@@ -54,9 +54,8 @@ suspend fun ProbeRun.foregroundService() {
                         }
 
                         "last" -> {
-                            requireNotNull(
-                                lastOpenSession(ProbeStore(context).sessionEvents(), SPOTIFY),
-                            ) { "No session" }
+                            val events = ProbeStore(context).sessionEvents()
+                            requireNotNull(lastOpenSession(events, SPOTIFY, bootCount(context))) { "No session" }
                         }
 
                         else -> {
@@ -122,6 +121,7 @@ class SoakService : Service() {
                 put("minutes", minutes)
             }
         started = asked
+        running = true
         try {
             startForeground(NOTIFICATION, probeNotification("Foreground service test, $typeName"), type)
         } catch (
@@ -155,9 +155,9 @@ class SoakService : Service() {
     ) {
         val audio = getSystemService(AudioManager::class.java)
         val tone = if (wanted == OWN_SESSION) ToneSource(audio) else null
+        val session = tone?.sessionId ?: wanted
         try {
             tone?.play(Signal.tone(TONE_HZ, Bench.DEFAULT_LEVEL_DB))
-            val session = tone?.sessionId ?: wanted
             // The Visualizer needs the microphone permission, which the system may withhold in the background. The
             // microphone itself is left alone.
             LevelMeter(audio, session, useMic = false, settleMs = SETTLE_MS).use { meter ->
@@ -198,9 +198,10 @@ class SoakService : Service() {
                     delay((everyMs - (SystemClock.elapsedRealtime() - begun)).coerceAtLeast(0))
                 }
             }
-            AttachedEffects.release(session)
         } finally {
             tone?.close()
+            // Also when stopped early: another app must not stay quieter for it.
+            AttachedEffects.release(session)
         }
     }
 
@@ -230,6 +231,7 @@ class SoakService : Service() {
     private fun finish(end: String) {
         val asked = started ?: return
         started = null
+        running = false
         val gaps = ticks.count { it.containsKey("error") }
         val result =
             buildJsonObject {
@@ -275,6 +277,10 @@ class SoakService : Service() {
         private const val TONE_HZ = 1000.0
         private const val TOLERANCE_DB = 3.0
         private const val RUN_DIGITS = 14
+
+        /** While it runs, its sound and its effect would spoil any other measurement. */
+        @Volatile var running = false
+            private set
 
         /** The last tick, or the result of the last run. */
         @Volatile var status: JsonObject = JsonObject(emptyMap())

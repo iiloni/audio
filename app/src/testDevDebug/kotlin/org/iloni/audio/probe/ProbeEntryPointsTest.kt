@@ -35,6 +35,8 @@ class ProbeEntryPointsTest {
             .putExtra(AudioEffect.EXTRA_PACKAGE_NAME, player),
     )
 
+    private fun lastOpen(player: String?) = lastOpenSession(store.sessionEvents(), player, bootCount(app))
+
     private val open = AudioEffect.ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION
     private val close = AudioEffect.ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION
 
@@ -61,14 +63,29 @@ class ProbeEntryPointsTest {
         announce(open, 11)
         announce(open, 22)
         announce(open, 33, player = "com.example.other")
-        assertEquals(22, lastOpenSession(store.sessionEvents(), SPOTIFY))
+        assertEquals(22, lastOpen(SPOTIFY))
 
         announce(close, 22)
-        assertEquals(11, lastOpenSession(store.sessionEvents(), SPOTIFY))
-        assertEquals(33, lastOpenSession(store.sessionEvents(), null))
+        assertEquals(11, lastOpen(SPOTIFY))
+        assertEquals(33, lastOpen(null))
 
         announce(close, 11)
-        assertNull(lastOpenSession(store.sessionEvents(), SPOTIFY))
+        assertNull(lastOpen(SPOTIFY))
+    }
+
+    @Test
+    fun `a session from before a restart is gone`() {
+        announce(open, 11)
+
+        assertNull(lastOpenSession(store.sessionEvents(), SPOTIFY, bootCount(app) + 1))
+    }
+
+    @Test
+    fun `whatever takes a while needs the screen`() {
+        assertTrue(ProbeRunner.measures("a", Args.of()))
+        assertTrue(ProbeRunner.measures("d", Args.of("action" to "measure")))
+        assertFalse(ProbeRunner.measures("d", Args.of("action" to "attach")))
+        assertFalse(ProbeRunner.measures("g", Args.of()))
     }
 
     @Test
