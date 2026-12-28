@@ -17,10 +17,10 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val container = (application as AudioApplication).container
         setContent {
-            val appearance by container.appearance.appearance.collectAsStateWithLifecycle(initialValue = null)
-            // Draws nothing until the choice is read, rather than flash in another theme.
-            appearance?.let {
-                AudioAppTheme(it) {
+            val settings by container.settings.settings.collectAsStateWithLifecycle(initialValue = null)
+            // Draws nothing until the choice of theme is read, rather than flash in another theme.
+            settings?.let {
+                AudioAppTheme(it.appearance) {
                     AudioApp(container.appInfo, ProfileSwitcherState(), NO_ACTIONS)
                 }
             }

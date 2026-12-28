@@ -8,13 +8,19 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.iloni.audio.data.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,6 +38,25 @@ class MainActivityTest {
     private val pill get() =
         compose.onNodeWithContentDescription("Active profile: No profile. Output: No output detected.")
 
+    /** The app shows nothing before its settings are read, on a thread that Compose's tests do not wait for. */
+    @Before
+    fun awaitSettings() =
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("DEV").fetchSemanticsNodes().isNotEmpty()
+        }
+
+    @Test
+    fun `a stored theme is used`() {
+        val settings = (compose.activity.application as AudioApplication).container.settings
+        val window = compose.activity.window
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        assertTrue(bars.isAppearanceLightStatusBars)
+
+        runBlocking { settings.setThemeMode(ThemeMode.Dark) }
+
+        compose.waitUntil(timeoutMillis = 10_000) { !bars.isAppearanceLightStatusBars }
+    }
+
     @Test
     fun `it opens on Tune with the badge, and invents no profile or output`() {
         item("Tune").assertIsSelected()
@@ -46,6 +71,7 @@ class MainActivityTest {
         compose.onNodeWithText("Switch profile").assertIsDisplayed()
 
         compose.activityRule.scenario.recreate()
+        awaitSettings()
 
         compose.onNodeWithText("Switch profile").assertIsDisplayed()
         item("Profiles").assertIsSelected()

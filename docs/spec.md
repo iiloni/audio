@@ -124,8 +124,12 @@ its band to the neutral values; `enabled` does nothing.
 ### 3.5 Finding sessions
 
 1. **Without ADB, for everyone:** the broadcasts `ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION` and `ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION`. For apps that send
-   none, an optional legacy mode attaches to the global mix (session 0) **(probe)**. Spotify announces its session on both devices, to a
-   receiver in the manifest too. It can close it and open another while the app runs, so the effect has to follow.
+   none, an optional legacy mode attaches to the global mix (session 0) **(probe)**. It is off by default and replaces the players' own sessions rather
+   than joining them, as their sound would otherwise be processed twice.
+   - Spotify announces its session on both devices, to a receiver in the manifest too. It can close it and open another while the app runs, so the
+     effect has to follow.
+   - Any app can send these broadcasts, so the package in them is only a label, session 0 is refused, and at most 16 sessions are kept.
+   - Open sessions are saved until the device restarts, because a player announces each only once and the app's process can end while it plays.
 2. **Enhanced, with Shizuku or one ADB command:** a `NotificationListenerService` and `android.permission.DUMP` to read the active sessions from `dumpsys
    media.audio_flinger`. The parser is a module of its own and returns nothing for what it does not recognize, as the format changes between
    versions.
@@ -223,7 +227,7 @@ Versions are in `gradle/libs.versions.toml`.
 
 - **UI:** Kotlin, Jetpack Compose, Material 3 Expressive, `NavigationSuiteScaffold` and the adaptive pane scaffolds
 - **Dependencies:** wired by hand in `AppContainer`, with constructor injection (ADR 0001)
-- **Storage:** Room for profiles, bindings and the AutoEq catalog; Preferences DataStore for settings and dismissed banners
+- **Storage:** Room for profiles, bindings and the AutoEq catalog; Preferences DataStore for settings and dismissed banners, and in a file of its own the open sessions
 - **JSON:** `kotlinx.serialization`
 - **State:** coroutines, `StateFlow` and `SharedFlow`
 - **Car:** `androidx.car.app.connection`
