@@ -82,7 +82,6 @@ class ProfilesScreenTest {
                         onOpen = { opened = it },
                         dialog = dialog,
                         onDialog = { dialog = it },
-                        isDev = true,
                     )
                 }
             }

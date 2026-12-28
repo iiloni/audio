@@ -66,25 +66,23 @@ class AudioAppTest {
 
     private fun item(label: String): SemanticsNodeInteraction = compose.onNode(hasText(label) and hasClickAction())
 
-    private fun show(
-        isDev: Boolean = true,
-        fontScale: Float = 1f,
-    ) = compose.setContent {
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-            AudioTheme {
-                AudioApp(
-                    switcher = state,
-                    switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
-                    profiles = { DestinationScaffold(Destination.Profiles, isDev) { Text("All profiles") } },
-                    settings = { DestinationScaffold(Destination.Settings, isDev) { Text("All settings") } },
-                ) { onOpenSwitcher ->
-                    DestinationScaffold(Destination.Tune, isDev) { insets ->
-                        TextButton(onOpenSwitcher, Modifier.padding(insets)) { Text("The screen Tune") }
+    private fun show(fontScale: Float = 1f) =
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                AudioTheme {
+                    AudioApp(
+                        switcher = state,
+                        switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
+                        profiles = { DestinationScaffold(Destination.Profiles) { Text("All profiles") } },
+                        settings = { DestinationScaffold(Destination.Settings) { Text("All settings") } },
+                    ) { onOpenSwitcher ->
+                        DestinationScaffold(Destination.Tune) { insets ->
+                            TextButton(onOpenSwitcher, Modifier.padding(insets)) { Text("The screen Tune") }
+                        }
                     }
                 }
             }
         }
-    }
 
     @Test
     @Config(qualifiers = COVER)
@@ -223,12 +221,5 @@ class AudioAppTest {
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         item("Tune").assertIsSelected()
         assertTrue(!compose.activity.isFinishing)
-    }
-
-    @Test
-    fun `stable has no badge`() {
-        show(isDev = false)
-
-        compose.onNodeWithText("DEV").assertDoesNotExist()
     }
 }

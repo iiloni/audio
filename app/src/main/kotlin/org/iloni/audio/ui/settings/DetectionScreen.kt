@@ -54,9 +54,8 @@ fun DetectionScreen(
     onCopyCommand: () -> Unit,
     screens: SystemScreens,
     onBack: () -> Unit,
-    isDev: Boolean,
     modifier: Modifier = Modifier,
-) = PageScaffold(stringResource(R.string.detection), isDev, modifier, onBack) { insets ->
+) = PageScaffold(stringResource(R.string.detection), modifier, onBack) { insets ->
     SettingsColumn(insets) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(R.string.detection_intro), style = MaterialTheme.typography.bodyLarge)

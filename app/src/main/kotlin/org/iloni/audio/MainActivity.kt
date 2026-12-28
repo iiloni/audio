@@ -80,7 +80,6 @@ class MainActivity : ComponentActivity() {
                             profiles = {
                                 ProfilesDestination(
                                     sources = container.backupSources,
-                                    isDev = container.appInfo.isDev,
                                     onUse = { id -> store(R.string.select_failed) { container.profiles.select(id) } },
                                     canReadBluetooth = canReadBluetooth,
                                     onAllowBluetooth = actions.onAllowBluetooth,
@@ -96,7 +95,6 @@ class MainActivity : ComponentActivity() {
                         ) { onOpenSwitcher ->
                             TuneDestination(
                                 sources = container.tuneSources,
-                                isDev = container.appInfo.isDev,
                                 onChooseProfile = onOpenSwitcher,
                                 onCreateProfile = {
                                     createProfile {
