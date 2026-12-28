@@ -111,11 +111,13 @@ internal fun ProfileSwitcher(
                     },
                 )
             }
-            AutoSwitchRow(
-                isOn = state.isAutoSwitchOn,
-                onChange = actions.onAutoSwitchChange,
-                enabled = state.profiles.isNotEmpty(),
-            )
+            if (state.canAutoSwitch) {
+                AutoSwitchRow(
+                    isOn = state.isAutoSwitchOn,
+                    onChange = actions.onAutoSwitchChange,
+                    enabled = state.profiles.isNotEmpty(),
+                )
+            }
             if (state.profiles.isEmpty()) {
                 Text(
                     text = stringResource(R.string.switcher_empty),

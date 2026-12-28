@@ -58,7 +58,12 @@ class SettingsJsonTest {
 
         assertEquals(CurveReference("HD 600", "crinacle"), settings.autoEq.reference)
         assertEquals(1.0, settings.autoEq.curve!!.gainAtDb(20.0), 0.0)
-        assertEquals(150f, settings.bandDynamics.ranges.single().highHz)
+        assertEquals(
+            150f,
+            settings.bandDynamics.ranges
+                .single()
+                .highHz,
+        )
         if (format.version == 1) assertEquals(text, format.encode(settings))
     }
 

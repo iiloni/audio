@@ -37,7 +37,15 @@ val tuned =
             ),
         graphicEq = GraphicEqSettings(isOn = false, gainsDb = List(10) { it - 4.7f }),
         bassTuner = BassTunerSettings(isOn = false, cutoffHz = 111.1f, gainDb = 4.4f),
-        limiter = LimiterSettings(true, thresholdDb = -3.3f, ratio = 12f, attackMs = 2f, releaseMs = 70f, postGainDb = 1.2f),
+        limiter =
+            LimiterSettings(
+                true,
+                thresholdDb = -3.3f,
+                ratio = 12f,
+                attackMs = 2f,
+                releaseMs = 70f,
+                postGainDb = 1.2f,
+            ),
     )
 
 // All addresses in tests are invented.

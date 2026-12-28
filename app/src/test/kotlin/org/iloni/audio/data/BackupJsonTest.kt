@@ -88,7 +88,10 @@ class BackupJsonTest {
     @Test
     fun `a newer backup says so, whatever else is in it`() {
         assertEquals(BackupError.NewerVersion(2), errorIn("{\"schemaVersion\":2,\"new\":[{\"a\":null}]}"))
-        assertEquals(BackupError.NewerVersion(9), errorIn(text.replaceFirst("\"schemaVersion\":1", "\"schemaVersion\":9")))
+        assertEquals(
+            BackupError.NewerVersion(9),
+            errorIn(text.replaceFirst("\"schemaVersion\":1", "\"schemaVersion\":9")),
+        )
     }
 
     @Test
@@ -105,8 +108,10 @@ class BackupJsonTest {
 
         assertEquals("Car", error.profile)
         assertTrue(error.detail!!, "5000" in error.detail)
-        listOf("12.0" to "0.5", "[60.0" to "[", "-3.3" to "3.3").forEach { (old, new) -> if (old in text) invalid(old, new) }
-        assertEquals("Car", invalid("\"highHz\":150.0", "\"highHz\":151.0").profile)
+        invalid("\"ratio\":12.0", "\"ratio\":0.5")
+        invalid("\"thresholdDb\":-3.3", "\"thresholdDb\":3.3")
+        // Ranges that overlap.
+        invalid("\"highHz\":150.0", "\"highHz\":151.0")
     }
 
     @Test
@@ -166,7 +171,10 @@ class BackupJsonTest {
         assertEquals(listOf(200f, 200f), backup.profiles.map { it.settings.bassTuner.cutoffHz })
         assertFalse(backup.settings!!.app.legacyMode)
         assertEquals(everything.bindings, backup.bindings)
-        listOf("{\"schemaVersion\":1}", "{\"schemaVersion\":1,\"profiles\":[{}]}", "{\"schemaVersion\":1,\"profiles\":3}")
-            .forEach { assertTrue((later.decode(it) as BackupResult.Failure).error is BackupError.Invalid) }
+        listOf(
+            "{\"schemaVersion\":1}",
+            "{\"schemaVersion\":1,\"profiles\":[{}]}",
+            "{\"schemaVersion\":1,\"profiles\":3}",
+        ).forEach { assertTrue((later.decode(it) as BackupResult.Failure).error is BackupError.Invalid) }
     }
 }

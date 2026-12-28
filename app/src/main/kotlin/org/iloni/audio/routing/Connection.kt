@@ -47,7 +47,7 @@ sealed interface Connection {
         const val MAX_NAME_LENGTH = 248
 
         private fun requireName(name: String?) =
-            require(name == null || name.isNotBlank() && name.length <= MAX_NAME_LENGTH) {
+            require(name == null || (name.isNotBlank() && name.length <= MAX_NAME_LENGTH)) {
                 "A device's name is blank or too long"
             }
     }

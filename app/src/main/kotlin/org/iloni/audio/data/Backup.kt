@@ -25,7 +25,11 @@ data class Backup(
             library: ProfileLibrary,
             settings: AppSettings,
         ): Backup {
-            val readable = library.bindings.filter { it.profileId == ProfileId.BYPASS || library.profile(it.profileId) != null }
+            val readable =
+                library.bindings.filter {
+                    it.profileId == ProfileId.BYPASS ||
+                        library.profile(it.profileId) != null
+                }
             return Backup(
                 profiles = library.profiles.map { BackupProfile(it.name, it.settings) },
                 bindings = readable.map { BackupBinding(it.connection, library.profile(it.profileId)?.name) },
@@ -86,8 +90,10 @@ data class ImportPreview(
             val mine = library.profiles.associate { it.name to it.settings }
             val conflictingProfiles =
                 backup.profiles
-                    .filter { it.name in library.unreadable || mine[it.name].let { my -> my != null && my != it.settings } }
-                    .map { it.name }
+                    .filter {
+                        it.name in library.unreadable ||
+                            mine[it.name].let { my -> my != null && my != it.settings }
+                    }.map { it.name }
             val bound = library.bindings.associate { it.connection.key to library.profile(it.profileId)?.name }
             return ImportPreview(
                 backup = backup,
@@ -98,15 +104,36 @@ data class ImportPreview(
                             connection.key in bound &&
                                 (bound[connection.key] != profile || profile in conflictingProfiles)
                         }.map { it.connection },
-                unpaired = paired?.let { backup.bindings.map(BackupBinding::connection).filterNot { c -> c.isPaired(it) } },
+                unpaired =
+                    paired?.let {
+                        backup.bindings.map(BackupBinding::connection).filterNot { c ->
+                            c.isPaired(it)
+                        }
+                    },
             )
         }
 
         private fun Connection.isPaired(devices: Collection<Connection.Bluetooth>) =
             when (this) {
-                is Connection.AndroidAuto -> devices.any { it.address == car }
-                is Connection.Bluetooth -> devices.any { if (address != null) it.address == address else it.name == name }
-                Connection.Speaker, Connection.Wired -> true
+                is Connection.AndroidAuto -> {
+                    devices.any { it.address == car }
+                }
+
+                is Connection.Bluetooth -> {
+                    devices.any {
+                        if (address !=
+                            null
+                        ) {
+                            it.address == address
+                        } else {
+                            it.name == name
+                        }
+                    }
+                }
+
+                Connection.Speaker, Connection.Wired -> {
+                    true
+                }
             }
     }
 }
