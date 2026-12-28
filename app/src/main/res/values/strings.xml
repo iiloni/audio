@@ -48,4 +48,17 @@
     <string name="create_profile">Create profile</string>
     <string name="bind_title">Bind %1$s to</string>
     <string name="cancel">Cancel</string>
+
+    <string name="processing_channel">Sound processing</string>
+    <string name="bypass_action">Bypass</string>
+    <string name="resume">Resume</string>
+    <string name="bypassed">Bypassed</string>
+    <string name="output_speaker">Speaker</string>
+    <string name="output_wired">Wired audio</string>
+    <string name="output_bluetooth">Bluetooth</string>
+    <string name="output_other">Other output</string>
+    <string name="failure_title">Your sound isn\'t being processed</string>
+    <string name="failure_start_refused">Android didn\'t allow it to start in the background. Tap to start it.</string>
+    <string name="failure_error">It stopped because of an error. Tap to start it again.</string>
+    <string name="tile_failed">Not running</string>
 </resources>

@@ -42,17 +42,41 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
-    fun `all settings can be replaced at once`() =
+    fun `the processing is off until it is turned on, and that and the last profile are stored`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("c.preferences_pb") }
+            val repository = DataStoreSettingsRepository(store)
+
+            assertEquals(AppSettings(isProcessingOn = false, lastProfile = null), repository.settings.first())
+            repository.setProcessingOn(true)
+            repository.setLastProfile(ProfileId(4))
+            assertEquals(
+                AppSettings(isProcessingOn = true, lastProfile = ProfileId(4)),
+                DataStoreSettingsRepository(store).settings.first(),
+            )
+        }
+
+    @Test
+    fun `all settings of a backup can be replaced at once, and the processing stays as it is`() =
         runTest {
             val store =
                 PreferenceDataStoreFactory.create(
                     scope = backgroundScope,
                 ) { folder.root.resolve("all.preferences_pb") }
+            val repository = DataStoreSettingsRepository(store)
+            repository.setProcessingOn(true)
+            repository.setLastProfile(ProfileId(4))
             val settings = AppSettings(legacyMode = true, Appearance(ThemeMode.Light, useDynamicColor = false))
 
-            DataStoreSettingsRepository(store).replaceAll(settings)
+            repository.replaceAll(settings)
 
-            assertEquals(settings, DataStoreSettingsRepository(store).settings.first())
+            assertEquals(
+                settings.copy(isProcessingOn = true, lastProfile = ProfileId(4)),
+                DataStoreSettingsRepository(store).settings.first(),
+            )
         }
 
     @Test
@@ -106,7 +130,12 @@ class DataStoreSettingsRepositoryTest {
     @Test
     fun `settings that stay unreadable are the defaults until they can be read`() =
         runTest {
-            assertEquals(listOf(false, true), seen(storeReading(fail, fail, fail, fail, fail, { emit(on) })))
+            val store = storeReading(fail, fail, fail, fail, fail, { emit(on) })
+
+            assertEquals(
+                listOf(AppSettings(isRead = false), AppSettings(legacyMode = true)),
+                DataStoreSettingsRepository(store).settings.toList(),
+            )
         }
 
     @Test

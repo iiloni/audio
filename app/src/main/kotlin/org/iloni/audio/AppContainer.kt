@@ -14,11 +14,14 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import org.iloni.audio.autoeq.AutoEqCatalog
 import org.iloni.audio.autoeq.AutoEqDatabase
 import org.iloni.audio.autoeq.GraphicEqImporter
@@ -35,6 +38,9 @@ import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.routing.AndroidPairedDevices
 import org.iloni.audio.routing.PairedDevices
+import org.iloni.audio.routing.playback
+import org.iloni.audio.service.ActiveProfile
+import org.iloni.audio.service.AndroidServiceHost
 import org.iloni.audio.service.AnnouncedSessions
 import org.iloni.audio.service.DumpPermission
 import org.iloni.audio.service.DumpReader
@@ -42,6 +48,10 @@ import org.iloni.audio.service.EffectTargets
 import org.iloni.audio.service.EnhancedAccess
 import org.iloni.audio.service.EnhancedSessions
 import org.iloni.audio.service.PlayerListenerService
+import org.iloni.audio.service.Processing
+import org.iloni.audio.service.ProcessingNotifications
+import org.iloni.audio.service.Processor
+import org.iloni.audio.service.SelectedProfile
 import org.iloni.audio.service.ShizukuApp
 import org.iloni.audio.service.allSessions
 import org.iloni.audio.service.effectTargets
@@ -56,6 +66,7 @@ class AppContainer(
     context: Context,
 ) {
     private val appContext = context.applicationContext
+    private val audioManager by lazy { appContext.getSystemService(AudioManager::class.java) }
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
 
     val appInfo: AppInfo by lazy { AppInfo.of(appContext) }
@@ -78,6 +89,8 @@ class AppContainer(
         AnnouncedSessions(DataStoreSessionRepository(preferences("sessions"), ::bootCount), scope)
     }
 
+    val activeProfile: ActiveProfile by lazy { SelectedProfile(profiles, settings) }
+
     val dumpPermission: DumpPermission by lazy {
         DumpPermission(appContext, ShizukuApp(appContext)) { enhancedSessions.refresh() }
     }
@@ -96,9 +109,22 @@ class AppContainer(
             .stateIn(scope, SharingStarted.Eagerly, EffectTargets.NONE)
     }
 
-    val effectController: EffectController by lazy {
-        EffectController(DynamicsProcessingEffects(appContext.getSystemService(AudioManager::class.java)))
+    val effectController: EffectController by lazy { EffectController(DynamicsProcessingEffects(audioManager)) }
+
+    val processor: Processor by lazy {
+        Processor(effectController, effectTargets, activeProfile, audioManager.playback())
     }
+
+    val notifications: ProcessingNotifications by lazy { ProcessingNotifications(appContext) }
+
+    /** Turns the processing on and off. Its state is for the screens and Diagnostics. */
+    val processing: Processing by lazy {
+        val host = AndroidServiceHost(appContext, notifications)
+        Processing(settings, activeProfile, processor.input, effectController.state, host, scope)
+    }
+
+    /** Ends all work, and waits for what is under way. Only for tests: on a device it ends with the process. */
+    internal fun close() = runBlocking { scope.coroutineContext.job.cancelAndJoin() }
 
     private fun missingAccess(): Set<EnhancedAccess> =
         buildSet {

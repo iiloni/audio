@@ -38,6 +38,10 @@ class RoomProfileRepositoryTest {
         var beforeReplacing = {}
         override val settings = MutableStateFlow(AppSettings())
 
+        override suspend fun setProcessingOn(on: Boolean) = error("unused")
+
+        override suspend fun setLastProfile(id: ProfileId) = error("unused")
+
         override suspend fun setLegacyMode(on: Boolean) = error("unused")
 
         override suspend fun setThemeMode(mode: ThemeMode) = error("unused")

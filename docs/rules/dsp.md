@@ -31,6 +31,8 @@ paths:
 - State is immutable. One controller owns the effects and applies the difference; nothing else creates or changes one.
 - `ProcessingSettings` holds what the user set, and `plan()` fits it to an output and a device. Never write a snapped or capped value back into the settings.
 - `EffectController` blocks while it talks to the audio server. Keep it off the main thread, and skip settings that are out of date.
+- `Processor` is the only caller of `EffectController`, and `ActiveProfile` decides what it applies. Whatever else should change the sound goes through one of its inputs.
+- `Processing` turns the service on and off. Nothing else starts it, as Android refuses most starts from the background and each has to be caught and shown (ADR 0002).
 - Never try something out on a player's session: a constructor that throws leaves an effect behind that nobody can release.
 - Math (bins, filler bands, headroom, interpolation) is plain Kotlin with unit tests, and needs no device.
 - Say in the name or the type what a number is: `Db`, `Hz`, `Ms`.

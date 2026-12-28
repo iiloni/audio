@@ -169,7 +169,8 @@ its band to the neutral values; `enabled` does nothing.
 A profile is a complete snapshot of every module: AutoEq reference and curve, graphic EQ, Bass Tuner, Band Dynamics, limiter, headroom and balance. Nothing is
 inherited from another profile.
 
-- **Bypass / Off** is built in and cannot be deleted. It turns processing off and leaves the service running.
+- **Bypass / Off** is built in and cannot be deleted. It turns processing off and leaves the service running. It is the only bypass there is: the notification's selects it too. A
+  profile that cannot be read acts like it.
 - **Default** is whichever profile the user chooses for connections the app does not know. It can be Bypass.
 - **A new installation** has one profile, "My profile", which is flat, active and the default, so that the first thing the user tunes is heard.
 - **Names are unique.** A new profile or a copy whose name is taken gets a number, as in "Car (2)".
@@ -227,8 +228,12 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 ### 5.2 Outside the app
 
-- **Quick settings tile:** turns processing on and off. A long press opens the app.
-- **Notification** of the foreground service: active profile, detected output, and one action, Bypass or Resume.
+- **Quick settings tile:** turns processing on and off. A long press opens the app. On and off never changes the active profile, so Bypass stays selected.
+- **Notification** of the foreground service: active profile, detected output, and one action, Bypass or Resume. Bypass selects the built-in profile, wherever the active one came
+  from. Resume selects the last active profile that was not Bypass, or the default if that is gone. If both are gone or the default is Bypass, there is no Resume.
+- **The service** has the type `specialUse` and runs for as long as processing is on, also while bypassed or while nothing plays. It starts again after a restart of the device and an update.
+  Where Android refuses a start, a notification and the tile say so, and opening the app makes up for it. It works without the permission for notifications. Why is in
+  [ADR 0002](decisions/0002-foreground-service.md).
 
 ### 5.3 Look
 
@@ -276,7 +281,7 @@ Milestone 0 has to answer the following. `docs/hardware-probes.md` has the answe
 2. Whether MBC compresses at all on the phone, and whether neutral bands pass sound unchanged.
 3. Exact block size, overlap and rounding of band edges, and the exact neutral values of an `MbcBand`.
 4. What Dolby Atmos does to the effect, and how to detect it and the other conflicts.
-5. Whether a `mediaPlayback` foreground service may attach and update effects with the screen off on Android 17, and which service type to declare.
+5. Whether a foreground service may attach and update effects with the screen off on Android 17. A `mediaPlayback` one may; the type to declare is `specialUse` (ADR 0002), which is still to be tested.
 6. Which of the source apps announce their sessions, and whether session 0 processes them over Bluetooth and Android Auto.
 7. The visualizer's capture size and rate, and where it taps the sound.
 8. What identifies the car in each way of connecting, and how late it appears.

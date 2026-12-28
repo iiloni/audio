@@ -5,7 +5,7 @@ import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -23,6 +23,12 @@ data class AppSettings(
     /** One effect on the global mix, for players that announce no session (docs/spec.md, 3.5). */
     val legacyMode: Boolean = false,
     val appearance: Appearance = Appearance(),
+    /** Whether the service should run. Off until the user turns it on. This is not in backups, like all below. */
+    val isProcessingOn: Boolean = false,
+    /** The last active profile that was not Bypass, which Resume goes back to. */
+    val lastProfile: ProfileId? = null,
+    /** False for the defaults that stand in for settings that cannot be read, which say nothing about what the user wants. */
+    val isRead: Boolean = true,
 )
 
 interface SettingsRepository {
@@ -30,15 +36,21 @@ interface SettingsRepository {
     val settings: Flow<AppSettings>
 
     /** Throws an [IOException] when the setting could not be stored, and then nothing has changed. */
+    suspend fun setProcessingOn(on: Boolean)
+
+    /** Throws like [setProcessingOn]. */
+    suspend fun setLastProfile(id: ProfileId)
+
+    /** Throws like [setProcessingOn]. */
     suspend fun setLegacyMode(on: Boolean)
 
-    /** Throws like [setLegacyMode]. */
+    /** Throws like [setProcessingOn]. */
     suspend fun setThemeMode(mode: ThemeMode)
 
-    /** Throws like [setLegacyMode]. */
+    /** Throws like [setProcessingOn]. */
     suspend fun setUseDynamicColor(on: Boolean)
 
-    /** Takes the place of all settings at once. Throws like [setLegacyMode]. */
+    /** Takes the place of all settings that backups have, at once. Throws like [setProcessingOn]. */
     suspend fun replaceAll(settings: AppSettings)
 }
 
@@ -50,18 +62,26 @@ class DataStoreSettingsRepository(
             var known = false
             emitAll(
                 store.data
+                    .map(::toSettings)
                     .onEach { known = true }
                     .retryWhen { cause, attempt ->
                         if (cause !is IOException) return@retryWhen false
                         // A default can switch what gets an effect, so it is the last resort and never replaces a known value.
-                        if (attempt == QUICK_RETRIES && !known) emit(emptyPreferences())
+                        if (attempt == QUICK_RETRIES && !known) emit(AppSettings(isRead = false))
                         // Go on trying: whoever collects this does so for as long as the process lives.
                         delay(if (attempt < QUICK_RETRIES) QUICK_RETRY_AFTER else RETRY_AFTER)
                         true
                     },
             )
-        }.map(::toSettings)
-            .distinctUntilChanged()
+        }.distinctUntilChanged()
+
+    override suspend fun setProcessingOn(on: Boolean) {
+        store.edit { it[PROCESSING_ON] = on }
+    }
+
+    override suspend fun setLastProfile(id: ProfileId) {
+        store.edit { it[LAST_PROFILE] = id.value }
+    }
 
     override suspend fun setLegacyMode(on: Boolean) {
         store.edit { it[LEGACY_MODE] = on }
@@ -92,10 +112,14 @@ class DataStoreSettingsRepository(
                     themeMode = ThemeMode.entries.find { it.name == stored[THEME_MODE] } ?: defaults.themeMode,
                     useDynamicColor = stored[DYNAMIC_COLOR] ?: defaults.useDynamicColor,
                 ),
+            isProcessingOn = stored[PROCESSING_ON] ?: false,
+            lastProfile = stored[LAST_PROFILE]?.let(::ProfileId),
         )
     }
 
     private companion object {
+        val PROCESSING_ON = booleanPreferencesKey("processing_on")
+        val LAST_PROFILE = longPreferencesKey("last_profile")
         val LEGACY_MODE = booleanPreferencesKey("legacy_mode")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
