@@ -1,6 +1,8 @@
 package org.iloni.audio
 
+import android.database.sqlite.SQLiteException
 import android.os.Bundle
+import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -9,6 +11,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.launch
+import org.iloni.audio.data.ProfileId
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.ui.AudioApp
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
@@ -39,9 +42,19 @@ class MainActivity : ComponentActivity() {
     /** The output is not known yet, so the sheet offers nothing that would call the others. */
     private fun switcherActions(profiles: ProfileRepository) =
         ProfileSwitcherActions(
-            onSelectProfile = { id -> lifecycleScope.launch { profiles.select(profileIdOf(id)) } },
+            onSelectProfile = { id -> lifecycleScope.launch { select(profiles, profileIdOf(id)) } },
             onAutoSwitchChange = {},
             onBindOutput = { _, _ -> },
             onCreateProfile = {},
         )
+
+    private suspend fun select(
+        profiles: ProfileRepository,
+        id: ProfileId,
+    ) = try {
+        profiles.select(id)
+    } catch (_: SQLiteException) {
+        // As with full storage. The sheet goes on showing the profile that is still active.
+        Toast.makeText(this, R.string.select_failed, Toast.LENGTH_LONG).show()
+    }
 }

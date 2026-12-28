@@ -1,12 +1,15 @@
 package org.iloni.audio.data
 
+import androidx.datastore.core.IOException
 import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -90,23 +93,50 @@ internal class RoomProfileRepository(
     override suspend fun bind(
         connection: Connection,
         id: ProfileId,
-    ) = changeIfThere(id) { dao.bind(connection.toRow(it)) }
+    ) = changeIfThere(id) { row ->
+        dao.bindings().filter { it.address == null && it.toConnection().matches(connection) }.forEach {
+            dao.unbind(it.connection)
+        }
+        dao.bind(connection.toRow(row))
+    }
 
-    override suspend fun unbind(connection: Connection) = change { dao.unbind(connection.key) }
+    override suspend fun unbind(connection: Connection) = change { unbind(connection, dao.bindings()) }
+
+    private suspend fun unbind(
+        connection: Connection,
+        from: List<BindingRow>,
+    ) = from.filter { it.toConnection().matches(connection) }.forEach { dao.unbind(it.connection) }
 
     override suspend fun import(
         backup: Backup,
         choices: ImportChoices,
-    ) = change {
-        val ids = importProfiles(backup.profiles, choices.replaceProfiles)
-        val bound = dao.bindings().mapTo(mutableSetOf()) { it.connection }
-        backup.bindings
-            .filter { choices.replaceBindings || it.connection.key !in bound }
-            .forEach { dao.bind(it.connection.toRow(it.profile?.let(ids::getValue))) }
-        if (choices.replaceSettings && backup.settings != null) {
-            dao.setDefault(backup.settings.defaultProfile?.let(ids::getValue))
-            // Last, as this is stored elsewhere: if it fails, nothing of the above is kept either.
-            settings.replaceAll(backup.settings.app)
+    ) {
+        val newSettings = backup.settings?.takeIf { choices.replaceSettings }
+        val oldSettings = settings.settings.first()
+        var isReplaced = false
+        // The settings are stored elsewhere, which goes on writing when this is cancelled. So from here on it is not.
+        withContext(NonCancellable) {
+            try {
+                change {
+                    val ids = importProfiles(backup.profiles, choices.replaceProfiles)
+                    importBindings(backup.bindings, ids, choices.replaceBindings)
+                    if (newSettings != null) {
+                        dao.setDefault(newSettings.defaultProfile?.let(ids::getValue))
+                        // Last, so that nothing of the above is kept if it fails.
+                        settings.replaceAll(newSettings.app)
+                        isReplaced = true
+                    }
+                }
+            } catch (e: Exception) {
+                if (isReplaced) {
+                    try {
+                        settings.replaceAll(oldSettings)
+                    } catch (second: IOException) {
+                        e.addSuppressed(second)
+                    }
+                }
+                throw e
+            }
         }
     }
 
@@ -115,24 +145,29 @@ internal class RoomProfileRepository(
         profiles: List<BackupProfile>,
         replace: Boolean,
     ): Map<String, Long> {
-        val mine = dao.profiles().associateByTo(mutableMapOf()) { it.name }
-        val inBackup = profiles.mapTo(mutableSetOf()) { it.name }
-        val given = mutableSetOf<String>()
+        val mine = dao.profiles().associateBy { it.name }
+        val read = mine.mapValues { (_, row) -> row.settingsOrNull() }
+        val names = importedNames(profiles, read, replace)
         return profiles.associate { (name, settings) ->
-            // A copy that an earlier import has made is used again, rather than made twice.
-            val free =
-                numbered(name)
-                    .filter { it == name || (it !in inBackup && it !in given) }
-                    .first { it !in mine || replace || mine.getValue(it).settingsOrNull() == settings }
-            val old = mine[free]
-            val id =
-                when {
-                    old == null -> insert(free, settings)
-                    old.settingsOrNull() == settings -> old.id
-                    else -> old.id.also { dao.update(it, format.version, format.encode(settings)) }
-                }
-            given += free
-            name to id
+            val here = names.getValue(name)
+            val old = mine[here]
+            if (old != null && read[here] != settings) dao.update(old.id, format.version, format.encode(settings))
+            name to (old?.id ?: insert(here, settings))
+        }
+    }
+
+    private suspend fun importBindings(
+        bindings: List<BackupBinding>,
+        ids: Map<String, Long>,
+        replace: Boolean,
+    ) {
+        // Only what the user had: a backup can have a device by its address and another by the same name.
+        val mine = dao.bindings()
+        for ((connection, profile) in bindings) {
+            val isBound = mine.any { it.toConnection().matches(connection) }
+            if (isBound && !replace) continue
+            unbind(connection, mine)
+            dao.bind(connection.toRow(profile?.let(ids::getValue)))
         }
     }
 
@@ -143,7 +178,7 @@ internal class RoomProfileRepository(
 
     private suspend fun freeName(name: String): String {
         val taken = dao.profiles().mapTo(mutableSetOf()) { it.name }
-        return numbered(name).first { it !in taken }
+        return numberedNames(name).first { it !in taken }
     }
 
     private suspend fun changeIfThere(
@@ -184,8 +219,6 @@ internal class RoomProfileRepository(
     )
 
     private companion object {
-        val number = Regex(" \\([0-9]{1,6}\\)$")
-
         fun requireValid(name: String) = require(Profile.isValidName(name)) { "Not a name for a profile" }
 
         fun requireNotBypass(id: ProfileId) = require(id != ProfileId.BYPASS) { "Bypass cannot be changed" }
@@ -195,18 +228,5 @@ internal class RoomProfileRepository(
         fun Connection.toRow(profileId: Long?) = BindingRow(key, kind, address?.value, name, profileId)
 
         fun BindingRow.toConnection() = connectionOf(kind, address?.let(BluetoothAddress::parse), name)
-
-        /** "Car", "Car (2)", "Car (3)" and so on, each short enough to be valid. */
-        fun numbered(name: String): Sequence<String> =
-            sequence {
-                yield(name)
-                val base = name.replace(number, "")
-                for (n in 2..Int.MAX_VALUE) {
-                    val suffix = " ($n)"
-                    var start = base.take(Profile.MAX_NAME_LENGTH - suffix.length)
-                    if (start.last().isHighSurrogate()) start = start.dropLast(1)
-                    yield(start.trimEnd() + suffix)
-                }
-            }
     }
 }

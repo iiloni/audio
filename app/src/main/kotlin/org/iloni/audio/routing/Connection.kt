@@ -6,6 +6,20 @@ sealed interface Connection {
     val key: String
 
     /**
+     * Whether both may be the same device. A Bluetooth device's name counts only where one side has no address, as two
+     * devices can share it.
+     */
+    fun matches(other: Connection): Boolean =
+        key == other.key ||
+            (
+                this is Bluetooth &&
+                    other is Bluetooth &&
+                    name != null &&
+                    name == other.name &&
+                    (address == null || other.address == null)
+            )
+
+    /**
      * A car that shows Android Auto, by wire or through a wireless adapter. Only the Bluetooth address of its head unit tells
      * which one it is. A car without one is unknown and cannot be bound.
      */

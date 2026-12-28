@@ -53,8 +53,9 @@ internal class BackupJson(
     private val format: StoredFormat = StoredFormat(),
 ) {
     /** Throws an [IllegalArgumentException] for settings that are too long, which are never stored. */
-    fun encode(backup: Backup): String =
-        StoredFormat.json.encodeToString(
+    fun encode(backup: Backup): String {
+        backup.profiles.forEach { format.encode(it.settings) }
+        return StoredFormat.json.encodeToString(
             BackupDto(
                 schemaVersion = format.version,
                 profiles = backup.profiles.map { ProfileDto(it.name, SettingsDto.of(it.settings)) },
@@ -62,6 +63,7 @@ internal class BackupJson(
                 settings = backup.settings?.let(AppSettingsDto::of),
             ),
         )
+    }
 
     fun decode(text: String): BackupResult {
         val json = text.removePrefix("\uFEFF")

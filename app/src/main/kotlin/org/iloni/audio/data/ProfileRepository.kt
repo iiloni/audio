@@ -60,19 +60,14 @@ data class ProfileLibrary(
     fun profile(id: ProfileId): Profile? = profiles.find { it.id == id }
 
     /**
-     * What [connection] is bound to, or null if it is unknown and gets [defaultId]. A Bluetooth device goes by its address.
-     * Its name counts only where one side has no address, and not if it fits devices with different profiles.
+     * What [connection] is bound to, or null if it is unknown and gets [defaultId]. A Bluetooth device that is found only by
+     * its name is unknown too if that fits devices with different profiles.
      */
     fun boundTo(connection: Connection): ProfileId? {
         bindings.find { it.connection.key == connection.key }?.let { return it.profileId }
-        if (connection !is Connection.Bluetooth || connection.name == null) return null
         return bindings
-            .filter {
-                val other = it.connection
-                other is Connection.Bluetooth &&
-                    other.name == connection.name &&
-                    (other.address == null || connection.address == null)
-            }.distinctBy { it.profileId }
+            .filter { it.connection.matches(connection) }
+            .distinctBy { it.profileId }
             .singleOrNull()
             ?.profileId
     }
@@ -118,12 +113,16 @@ interface ProfileRepository {
 
     suspend fun setDefault(id: ProfileId)
 
-    /** Takes the place of what [connection] was bound to. */
+    /**
+     * Takes the place of what [connection] was bound to, also of a binding that has only the name of this device, from when
+     * its address was not known.
+     */
     suspend fun bind(
         connection: Connection,
         id: ProfileId,
     )
 
+    /** Removes all that [Connection.matches] it, so that it is unknown afterwards. */
     suspend fun unbind(connection: Connection)
 
     /** Adds all of [backup], or nothing if this throws. What is already there stays, except for what [choices] give up. */

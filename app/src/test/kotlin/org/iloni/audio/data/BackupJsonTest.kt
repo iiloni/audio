@@ -3,10 +3,12 @@ package org.iloni.audio.data
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
+import org.iloni.audio.dsp.CurveReference
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.routing.Connection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -150,6 +152,12 @@ class BackupJsonTest {
     fun `settings too long to store are refused before anything is imported`() {
         val error = invalid("Sony WF-1000XM4", "a".repeat(1_000_000))
         assertEquals("Car", error.profile)
+    }
+
+    @Test
+    fun `settings too long to read again are not written`() {
+        val long = tuned.copy(autoEq = tuned.autoEq.copy(reference = CurveReference("a".repeat(1_000_000))))
+        assertThrows(IllegalArgumentException::class.java) { json.encode(Backup(listOf(BackupProfile("Car", long)))) }
     }
 
     @Test

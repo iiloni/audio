@@ -84,4 +84,32 @@ class ProfileLibraryTest {
         assertEquals(listOf(buds, nameless), preview.unpaired)
         assertNull(ImportPreview.of(backup, library, paired = null).unpaired)
     }
+
+    @Test
+    fun `a binding to a profile that cannot be read is no binding to Bypass`() {
+        val library = library(Connection.Wired to ProfileId(9), Connection.Speaker to ProfileId.BYPASS)
+        val backup =
+            Backup(emptyList(), listOf(BackupBinding(Connection.Wired, null), BackupBinding(Connection.Speaker, null)))
+
+        assertEquals(listOf(Connection.Wired), ImportPreview.of(backup, library, paired = null).conflictingBindings)
+    }
+
+    @Test
+    fun `what an earlier import has added is no conflict`() {
+        val copy = ProfileId(3)
+        val library = library(carScreen to copy)
+        val withCopy = library.copy(profiles = library.profiles + Profile(copy, "Car (2)", ProcessingSettings()))
+        val backup =
+            Backup(listOf(BackupProfile("Car", ProcessingSettings())), listOf(BackupBinding(carScreen, "Car")))
+
+        assertEquals(emptyList<Connection>(), ImportPreview.of(backup, withCopy, paired = null).conflictingBindings)
+    }
+
+    @Test
+    fun `a device that is bound by its name is a conflict under its address`() {
+        val backup = Backup(emptyList(), listOf(BackupBinding(buds, null)))
+        val library = library(buds.copy(address = null) to car)
+
+        assertEquals(listOf(buds), ImportPreview.of(backup, library, paired = null).conflictingBindings)
+    }
 }

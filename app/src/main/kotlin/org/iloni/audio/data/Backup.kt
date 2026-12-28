@@ -87,53 +87,38 @@ data class ImportPreview(
             /** Null if unknown. */
             paired: Collection<Connection.Bluetooth>?,
         ): ImportPreview {
-            val mine = library.profiles.associate { it.name to it.settings }
-            val conflictingProfiles =
-                backup.profiles
-                    .filter {
-                        it.name in library.unreadable ||
-                            mine[it.name].let { my -> my != null && my != it.settings }
-                    }.map { it.name }
-            val bound = library.bindings.associate { it.connection.key to library.profile(it.profileId)?.name }
+            val mine = library.unreadable.associateWith { null } + library.profiles.associate { it.name to it.settings }
+            val names = importedNames(backup.profiles, mine, replace = false)
             return ImportPreview(
                 backup = backup,
-                conflictingProfiles = conflictingProfiles,
+                conflictingProfiles =
+                    backup.profiles.filter { it.name in mine && mine[it.name] != it.settings }.map { it.name },
                 conflictingBindings =
                     backup.bindings
                         .filter { (connection, profile) ->
-                            connection.key in bound &&
-                                (bound[connection.key] != profile || profile in conflictingProfiles)
+                            val name = profile?.let(names::getValue)
+                            library.bindings.any {
+                                it.connection.matches(connection) && !library.isNamed(it.profileId, name)
+                            }
                         }.map { it.connection },
                 unpaired =
-                    paired?.let {
-                        backup.bindings.map(BackupBinding::connection).filterNot { c ->
-                            c.isPaired(it)
-                        }
+                    paired?.let { devices ->
+                        backup.bindings.map { it.connection }.filterNot { it.isAmong(devices) }
                     },
             )
         }
 
-        private fun Connection.isPaired(devices: Collection<Connection.Bluetooth>) =
+        /** Null is the name of Bypass. A profile that cannot be read is never the one in a backup. */
+        private fun ProfileLibrary.isNamed(
+            id: ProfileId,
+            name: String?,
+        ) = if (name == null) id == ProfileId.BYPASS else profile(id)?.name == name
+
+        private fun Connection.isAmong(devices: Collection<Connection.Bluetooth>) =
             when (this) {
-                is Connection.AndroidAuto -> {
-                    devices.any { it.address == car }
-                }
-
-                is Connection.Bluetooth -> {
-                    devices.any {
-                        if (address !=
-                            null
-                        ) {
-                            it.address == address
-                        } else {
-                            it.name == name
-                        }
-                    }
-                }
-
-                Connection.Speaker, Connection.Wired -> {
-                    true
-                }
+                is Connection.AndroidAuto -> devices.any { it.address == car }
+                is Connection.Bluetooth -> devices.any { it.matches(this) }
+                Connection.Speaker, Connection.Wired -> true
             }
     }
 }

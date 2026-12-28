@@ -36,6 +36,7 @@
     <string name="switcher_title">Switch profile</string>
     <string name="switcher_output">Output: %1$s</string>
     <string name="switcher_empty">There are no profiles yet.</string>
+    <string name="select_failed">Couldn\'t switch the profile. Check that there is free storage.</string>
     <string name="auto_switch">Switch automatically</string>
     <string name="auto_switch_on">The output chooses the profile. One you pick here stays until the output changes.</string>
     <string name="auto_switch_off">The profile you pick stays, whatever the output.</string>

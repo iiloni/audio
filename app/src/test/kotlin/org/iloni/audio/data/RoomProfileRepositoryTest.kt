@@ -4,6 +4,8 @@ import android.app.Application
 import androidx.datastore.core.IOException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
@@ -11,6 +13,7 @@ import kotlinx.coroutines.flow.take
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.yield
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.routing.Connection
 import org.junit.After
@@ -32,6 +35,7 @@ class RoomProfileRepositoryTest {
 
     private class FakeSettings : SettingsRepository {
         var fails = false
+        var beforeReplacing = {}
         override val settings = MutableStateFlow(AppSettings())
 
         override suspend fun setLegacyMode(on: Boolean) = error("unused")
@@ -41,6 +45,8 @@ class RoomProfileRepositoryTest {
         override suspend fun setUseDynamicColor(on: Boolean) = error("unused")
 
         override suspend fun replaceAll(settings: AppSettings) {
+            beforeReplacing()
+            yield()
             if (fails) throw IOException("full")
             this.settings.value = settings
         }
@@ -253,6 +259,51 @@ class RoomProfileRepositoryTest {
 
             corrupt(car, StoredFormat().encode(tuned))
             assertEquals(tuned, library().activeSettings)
+        }
+
+    @Test
+    fun `a device bound by its name is the same once its address is known`() =
+        runBlocking {
+            val car = profiles.create("Car")
+            val unknown = buds.copy(address = null)
+
+            profiles.bind(unknown, car)
+            profiles.bind(buds, ProfileId.BYPASS)
+            assertEquals(mapOf<Connection, String?>(buds to null), bound())
+            assertEquals(ProfileId.BYPASS, library().boundTo(unknown))
+
+            profiles.unbind(unknown)
+            assertNull(library().boundTo(buds))
+            profiles.bind(unknown, car)
+            profiles.unbind(buds)
+            assertNull(library().boundTo(unknown))
+        }
+
+    @Test
+    fun `an import does not bind a device anew that is bound by its name`() =
+        runBlocking {
+            val mine = profiles.create("Mine")
+            profiles.bind(buds.copy(address = null), mine)
+
+            profiles.import(backup)
+            assertEquals(mine, library().boundTo(buds))
+
+            profiles.import(backup, ImportChoices(replaceBindings = true))
+            assertEquals("Car", bound()[buds])
+            assertFalse(buds.copy(address = null) in bound())
+        }
+
+    @Test
+    fun `an import that is cancelled while it stores the settings is still whole`() =
+        runBlocking {
+            lateinit var job: Job
+            settings.beforeReplacing = { job.cancel() }
+            job = launch(start = CoroutineStart.LAZY) { profiles.import(backup, ImportChoices(replaceSettings = true)) }
+            job.join()
+
+            assertTrue(settings.settings.value.legacyMode)
+            assertEquals(listOf("Car", "Home", "My profile"), names())
+            assertEquals(idOf("Home"), library().defaultId)
         }
 
     private val backup =
