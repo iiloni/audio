@@ -20,6 +20,10 @@ import kotlin.time.Duration.Companion.seconds
 
 /** What the user has set for the whole app, rather than in a profile. A new setting is a field with its default here. */
 data class AppSettings(
+    /** Whether the service should run. Off until the user turns it on. */
+    val isProcessingOn: Boolean = false,
+    /** Whether the running service leaves the sound alone. */
+    val isBypassed: Boolean = false,
     /** One effect on the global mix, for players that announce no session (docs/spec.md, 3.5). */
     val legacyMode: Boolean = false,
     val appearance: Appearance = Appearance(),
@@ -30,12 +34,18 @@ interface SettingsRepository {
     val settings: Flow<AppSettings>
 
     /** Throws an [IOException] when the setting could not be stored, and then nothing has changed. */
+    suspend fun setProcessingOn(on: Boolean)
+
+    /** Throws like [setProcessingOn]. */
+    suspend fun setBypassed(on: Boolean)
+
+    /** Throws like [setProcessingOn]. */
     suspend fun setLegacyMode(on: Boolean)
 
-    /** Throws like [setLegacyMode]. */
+    /** Throws like [setProcessingOn]. */
     suspend fun setThemeMode(mode: ThemeMode)
 
-    /** Throws like [setLegacyMode]. */
+    /** Throws like [setProcessingOn]. */
     suspend fun setUseDynamicColor(on: Boolean)
 }
 
@@ -60,6 +70,14 @@ class DataStoreSettingsRepository(
         }.map(::toSettings)
             .distinctUntilChanged()
 
+    override suspend fun setProcessingOn(on: Boolean) {
+        store.edit { it[PROCESSING_ON] = on }
+    }
+
+    override suspend fun setBypassed(on: Boolean) {
+        store.edit { it[BYPASSED] = on }
+    }
+
     override suspend fun setLegacyMode(on: Boolean) {
         store.edit { it[LEGACY_MODE] = on }
     }
@@ -75,6 +93,8 @@ class DataStoreSettingsRepository(
     private fun toSettings(stored: Preferences): AppSettings {
         val defaults = Appearance()
         return AppSettings(
+            isProcessingOn = stored[PROCESSING_ON] ?: false,
+            isBypassed = stored[BYPASSED] ?: false,
             legacyMode = stored[LEGACY_MODE] ?: false,
             appearance =
                 Appearance(
@@ -85,6 +105,8 @@ class DataStoreSettingsRepository(
     }
 
     private companion object {
+        val PROCESSING_ON = booleanPreferencesKey("processing_on")
+        val BYPASSED = booleanPreferencesKey("bypassed")
         val LEGACY_MODE = booleanPreferencesKey("legacy_mode")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")

@@ -22,8 +22,10 @@ import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
+import org.iloni.audio.service.ActiveProfile
 import org.iloni.audio.service.AnnouncedSessions
 import org.iloni.audio.service.EffectTargets
+import org.iloni.audio.service.NeutralProfile
 import org.iloni.audio.service.effectTargets
 
 /**
@@ -45,6 +47,8 @@ class AppContainer(
     val announcedSessions: AnnouncedSessions by lazy {
         AnnouncedSessions(DataStoreSessionRepository(preferences("sessions"), ::bootCount), scope)
     }
+
+    val activeProfile: ActiveProfile by lazy { NeutralProfile(settings) }
 
     /** What the effects follow. Another way of finding sessions joins the announced ones here. */
     val effectTargets: StateFlow<EffectTargets> by lazy {
