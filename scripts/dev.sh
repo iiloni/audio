@@ -94,7 +94,8 @@ claim_slot() {
             printf '%s\n' "${holders[@]}"
             announced=true
         fi
-        sleep 1
+        # Should this run be killed here, neither may sleep keep the locks.
+        sleep 1 7>&- 8>&-
     done
 }
 
@@ -235,9 +236,9 @@ android() {
     apk="$repo_root/app/build/outputs/apk/dev/$type/app-dev-$type.apk"
     echo "Installing Audio Dev ($type) on $serial."
     adb -s "$serial" install -r "$apk"
-    # am reports a failure only in what it prints.
-    output=$(adb -s "$serial" shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity 2>&1)
-    if [[ $output == *Error* ]]; then
+    # am can also report a failure only in what it prints.
+    if ! output=$(adb -s "$serial" shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity 2>&1) ||
+        [[ $output == *Error* ]]; then
         printf '%s\n' "$output" >&2
         return 1
     fi
@@ -275,9 +276,15 @@ case "$command" in
         gradle spotlessApply "$@"
         ;;
     build)
-        channel=${1:-dev}
-        build_type=${2:-debug}
-        shift $(($# < 2 ? $# : 2))
+        channel=dev build_type=debug
+        if (($#)) && [[ $1 != -* ]]; then
+            channel=$1
+            shift
+            if (($#)) && [[ $1 != -* ]]; then
+                build_type=$1
+                shift
+            fi
+        fi
         case "$channel" in dev | stable) ;; *)
             echo "Unknown channel '$channel'; use dev or stable." >&2
             exit 2

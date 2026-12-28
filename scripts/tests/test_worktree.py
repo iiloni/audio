@@ -73,6 +73,34 @@ class WorktreeTest(unittest.TestCase):
                 self.assertIn("Refusing", output)
                 self.assertTrue(created.exists())
 
+    def test_it_refuses_commits_that_are_on_no_branch(self):
+        created = self.create("feat/x")
+        self.git(created, "checkout", "-q", "--detach")
+        self.git(created, "commit", "-q", "--allow-empty", "-m", "adrift")
+        code, output = self.worktree(created, "self-remove", "-y")
+        self.assertEqual(code, 1, output)
+        self.assertIn("adrift", output)
+        self.git(created, "checkout", "-q", "--detach", "feat/x")
+        self.assertEqual(self.worktree(created, "self-remove", "-y")[0], 0)
+
+    def test_a_squash_merged_branch_is_kept_without_failing(self):
+        created = self.create("feat/x")
+        self.git(created, "commit", "-q", "--allow-empty", "-m", "merged as another commit")
+        code, output = self.worktree(created, "self-remove", "-y", "--delete-branch")
+        self.assertEqual(code, 0, output)
+        self.assertIn("Branch preserved: feat/x", output)
+
+    def test_a_branch_may_be_called_like_a_folder(self):
+        created = self.create("scripts")
+        self.assertEqual(self.worktree(self.primary, "remove", "scripts", "-y")[0], 0)
+        self.assertFalse(created.exists())
+
+    def test_paths_are_relative_to_where_it_is_called_from(self):
+        script = "../scripts/worktree.sh"
+        for args in (("create", "feat/x", "../../here"), ("remove", "../../here", "-y")):
+            subprocess.run([script, *args], cwd=self.primary / "scripts", env=self.env, check=True, capture_output=True)
+            self.assertEqual((self.root / "here").exists(), args[0] == "create")
+
     def test_it_refuses_the_primary_checkout(self):
         self.assertEqual(self.worktree(self.primary, "self-remove", "-y")[0], 1)
         self.assertTrue((self.primary / "scripts").exists())

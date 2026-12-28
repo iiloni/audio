@@ -17,6 +17,7 @@ paths:
   | `validation` | `merge on pass` is on, and on `main` | Merging needs it. `check` passed and the approval holds for the tested commit |
 
 - The gate fails closed: a result that is skipped, cancelled or missing never passes. Removing `merge on pass` takes a pass back.
+- A pull request that is retargeted to `main` gets its checks with the next push, or when `merge on pass` is added.
 - A skipped job counts as a passed required check on GitHub, so never let one be named `validation`.
 - Pin actions to a commit, with the version in a comment. Give a job only the permissions it needs, and never run a pull request's
   code with a secret or a write permission.

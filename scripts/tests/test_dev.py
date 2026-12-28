@@ -30,7 +30,7 @@ if [[ $1 == devices ]]; then
     printf 'List of devices attached\\n{PHONE}\\tdevice\\nemulator-5554\\tdevice\\nGONE\\toffline\\n'
 else
     echo "adb $*" >> "$FAKE_LOG"
-    [[ $* != *"am start"* ]] || echo "${{FAKE_START:-Starting}}"
+    [[ $* != *"am start"* ]] || {{ echo "${{FAKE_START:-Starting}}"; exit "${{FAKE_START_CODE:-0}}"; }}
 fi
 """
 FAKE_JAVA = """#!/usr/bin/env bash
@@ -203,6 +203,9 @@ class DevTest(unittest.TestCase):
     def test_build_takes_the_channels_and_types_there_are(self):
         self.assertEqual(self.run_dev("build", "stable", "release", "--info")[0], 0)
         self.assertEqual(self.logged(), ["gradle :app:assembleStableRelease --info"])
+        self.run_dev("build", "--info")
+        self.run_dev("build", "stable", "--info")
+        self.assertEqual(self.logged()[1:], ["gradle :app:assembleDevDebug --info", "gradle :app:assembleStableDebug --info"])
         self.assertEqual(self.run_dev("build", "preview")[0], 2)
         self.assertEqual(self.run_dev("build", "dev", "fast")[0], 2)
 
@@ -237,9 +240,11 @@ class DevTest(unittest.TestCase):
         self.assertEqual(self.run_dev("android", ANDROID_SERIAL=PHONE)[0], 0)
 
     def test_android_fails_if_the_app_does_not_open(self):
-        code, output = self.run_dev("android", "--target", PHONE, FAKE_START="Error: Activity class does not exist.")
-        self.assertEqual(code, 1)
-        self.assertIn("does not exist", output)
+        for said, exit_code in (("Error: Activity class does not exist.", "0"), ("device 'R5CX' not found", "1")):
+            with self.subTest(said):
+                code, output = self.run_dev("android", "--target", PHONE, FAKE_START=said, FAKE_START_CODE=exit_code)
+                self.assertEqual(code, 1)
+                self.assertIn(said, output)
 
 
 if __name__ == "__main__":

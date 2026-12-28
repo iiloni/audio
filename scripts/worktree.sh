@@ -2,8 +2,14 @@
 # Creates, lists and removes Git worktrees of Audio. See WORKTREES.md.
 set -euo pipefail
 
+caller=$PWD
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 cd "$repo_root"
+
+# A path as whoever called this meant it.
+absolute() {
+    [[ $1 == /* ]] && printf '%s' "$1" || printf '%s' "$caller/$1"
+}
 
 slugify() {
     printf '%s' "$1" | tr '[:upper:]' '[:lower:]' | sed -E 's#[^a-z0-9]+#-#g; s#^-+##; s#-+$##'
@@ -25,7 +31,11 @@ create_worktree() {
     # A primary checkout named like `audio-main` yields siblings like `audio-<branch>`.
     name="$(basename "$(primary_worktree)")"
     name="${name%-main}-$(slugify "$branch")"
-    target=${2:-"$(dirname "$(primary_worktree)")/$name"}
+    if [[ -n ${2:-} ]]; then
+        target=$(absolute "$2")
+    else
+        target="$(dirname "$(primary_worktree)")/$name"
+    fi
 
     if [[ -n "$(git status --porcelain)" ]]; then
         echo "Note: uncommitted changes in $repo_root are not copied into the new worktree."
@@ -42,16 +52,17 @@ create_worktree() {
 }
 
 resolve_worktree() {
-    local query=$1
-    [[ ! -d "$query" ]] || query=$(cd "$query" && pwd -P)
-    git worktree list --porcelain | awk -v query="$query" '
+    local query=$1 directory
+    directory=$(absolute "$query")
+    [[ ! -d "$directory" ]] || directory=$(cd "$directory" && pwd -P)
+    git worktree list --porcelain | awk -v query="$query" -v directory="$directory" '
         /^worktree / { path = substr($0, 10); branch = "" }
         /^branch / { branch = substr($0, 8); sub(/^refs\/heads\//, "", branch) }
         /^$/ {
-            if (path == query || branch == query) { print path "\t" branch; found = 1; exit }
+            if (path == directory || branch == query) { print path "\t" branch; found = 1; exit }
         }
         END {
-            if (!found && (path == query || branch == query)) print path "\t" branch
+            if (!found && (path == directory || branch == query)) print path "\t" branch
         }
     ' | head -n 1
 }
@@ -99,6 +110,13 @@ remove_worktree() {
         exit 1
     }
 
+    # A branch keeps its commits. Without one, nothing would know of those made here.
+    if [[ -z "$branch" && -z "$(git -C "$target" for-each-ref --contains HEAD --count 1)" ]]; then
+        echo "Refusing to remove a worktree whose commits are on no branch: $(git -C "$target" log -1 --format='%h %s')" >&2
+        echo "Create a branch there, then retry." >&2
+        exit 1
+    fi
+
     filter='^$'
     $allow_artifacts && filter="$DISPOSABLE"
     ignored=$(
@@ -121,7 +139,8 @@ remove_worktree() {
     git worktree remove --force "$target"
     echo "Removed worktree: $target"
     if $delete_branch && [[ -n "$branch" ]]; then
-        git branch -d "$branch"
+        # Git does not see that a squash-merged branch is merged. The worktree is gone by now either way.
+        git branch -d "$branch" || echo "Branch preserved: $branch"
     elif [[ -n "$branch" ]]; then
         echo "Branch preserved: $branch"
     fi
