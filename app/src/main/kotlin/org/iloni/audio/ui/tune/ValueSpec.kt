@@ -6,6 +6,7 @@ import androidx.compose.runtime.Immutable
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import org.iloni.audio.R
+import org.iloni.audio.data.SpectrumDelays
 import org.iloni.audio.dsp.BassTunerSettings
 import org.iloni.audio.dsp.ChannelBalance
 import org.iloni.audio.dsp.DynamicsRange
@@ -149,6 +150,12 @@ data class ValueSpec(
         val RangeGain = ValueSpec(RangeDynamics.GAIN_RANGE_DB, ValueUnit.Gain)
         val SafetyMargin = ValueSpec(HeadroomSettings.SAFETY_MARGIN_RANGE_DB, ValueUnit.Level)
         val ManualHeadroom = ValueSpec(HeadroomSettings.MANUAL_GAIN_RANGE_DB, ValueUnit.Level)
+        val SpectrumDelay =
+            ValueSpec(
+                range = SpectrumDelays.RANGE_MS.first.toFloat()..SpectrumDelays.RANGE_MS.last.toFloat(),
+                unit = ValueUnit.Time,
+                step = SpectrumDelays.STEP_MS.toFloat(),
+            )
         val Balance = ValueSpec(ChannelBalance.RANGE_DB, ValueUnit.Level)
     }
 }

@@ -37,6 +37,7 @@ import org.iloni.audio.visualizer.SpectrumFrame
  *
  * @param isSpectrumOn false without the microphone permission, which [onTurnSpectrumOn] then asks for
  * @param frame the spectrum now. It is only read where that does not compose everything again.
+ * @param spectrumDelay how late the spectrum is, for the user to set. Null without a spectrum.
  * @param isGraphWide the user's choice for windows that are not compact
  * @param insets what bars lie over
  */
@@ -51,7 +52,9 @@ fun TuneScreen(
     onGraphWideChange: (isWide: Boolean) -> Unit,
     modifier: Modifier = Modifier,
     insets: PaddingValues = PaddingValues(),
+    spectrumDelay: SpectrumDelay? = null,
 ) {
+    var isSettingDelay by rememberSaveable { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf(GraphMode.Equalizer) }
     var open by rememberSaveable { mutableStateOf(FIRST_OPEN) }
     val profileKey = (state as? TuneState.Editable)?.profileKey
@@ -76,6 +79,9 @@ fun TuneScreen(
                     isSpectrumOn = isSpectrumOn,
                     onTurnSpectrumOn = onTurnSpectrumOn,
                     frame = frame,
+                    spectrumDelay = spectrumDelay,
+                    isSettingDelay = isSettingDelay,
+                    onSettingDelayChange = { isSettingDelay = it },
                     arrangement = arrangement,
                     isGraphWide = isGraphWide,
                     onGraphWideChange = onGraphWideChange,

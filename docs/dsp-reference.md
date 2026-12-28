@@ -19,6 +19,11 @@ all of it, and what the two target devices really do goes in `docs/hardware-prob
 | Java API | `frameworks/base`, `media/java/android/media/audiofx/DynamicsProcessing.java` | the same |
 | Effect chains | `frameworks/av`, `services/audioflinger/Effects.cpp` | `android-17.0.0_r2`, and `android-16.0.0_r4` where named |
 | Visualizer | `frameworks/av`, `media/libeffects/visualizer/EffectVisualizer.cpp`, and `VisualizerContext.cpp` of the AIDL one | both |
+| Visualizer, AIDL | Android 17: `hardware/interfaces`, `audio/aidl/default/visualizer/VisualizerContext.cpp`. Android 16: `frameworks/av`, `media/libeffects/visualizer/aidl/` | the same |
+| Output latency | `frameworks/av`, `services/audioflinger/Threads.cpp`, and `media/libaudiohal/impl/StreamHalAidl.cpp` | the same |
+| Bluetooth output, legacy | `packages/modules/Bluetooth`, `system/audio_bluetooth_hw/stream_apis.cc` | the same |
+| Bluetooth output, AIDL | `hardware/interfaces`, `audio/aidl/default/bluetooth/StreamBluetooth.cpp` | the same |
+| Headphones' delay report | `packages/modules/Bluetooth`, `system/btif/src/btif_av.cc`, and `system/audio_hal_interface/aidl/a2dp/` | `android-17.0.0_r2` |
 | Visualizer's FFT | `frameworks/base`, `media/jni/audioeffect/Visualizer.cpp` (`doFft`), and `system/media`, `audio_utils/fixedfft.cpp` | the same tags, and equal in both |
 
 The tag `android-17.0.0_r2` is commit `358ba8a2ab5c` of `frameworks/av`, and `android-16.0.0_r4` is `22fd1c5d895e`.
@@ -184,6 +189,26 @@ quieter by the volume, and is zero at volume 0.
 - **`getFft` is no measure of the level** (read, and simulated with its arithmetic). It is the waveform of `getWaveForm` after an FFT in 16-bit integers, whose values are then halved, each on its
   own, until they fit 8 bits. Tones at 0, -3, -6, -9 and -12 dBFS all read between about 90 and 180, those at 0 and -12 both about 128, and one at -50 dBFS reads 0. An FFT of `getWaveForm` in
   floating point keeps the differences, so the app has its own (`CaptureAnalyzer`).
+
+### What delay it allows for
+
+A `Visualizer` gives what is **heard** now and not what is mixed now, as far as the output tells its latency.
+
+- `getWaveForm` returns the samples from that latency ago, less the time since the last buffer (read, the same in the legacy effect and the AIDL one). It holds 65,536 samples, about 1.4 s, and takes up to 3 s of latency.
+- The latency is `latency_l()` of the playback thread (`EffectModule::configure_l`): what the audio HAL reports for the stream, and what waits in the fast mixer's pipe where there is one.
+- **With Bluetooth (A2DP) that is what the headphones report,** with AVDTP's delay report. What a HAL does without one differs (read):
+
+| | Legacy | AIDL |
+| --- | --- | --- |
+| Headphones report 51 to 999 ms | That | That |
+| They report less or nothing | The stream's buffer and 200 ms | What they report. With nothing, the output's nominal latency, about 10 ms |
+| The Bluetooth stack gives no answer | The same | 200 ms |
+
+- **What is left is what nobody reports,** so the spectrum is ahead of the sound by as much (inferred). Headphones that report nothing on AIDL would show that most. The Fold 7 has AIDL effects, but its vendor's Bluetooth HAL, and what the Momentum 4 reports to it, have not been looked at.
+- **It is told the latency only when an effect is added to or removed from its chain,** and never again (read). A HAL may know the headphones' delay only once sound plays: AOSP's AIDL one starts with the nominal latency. So a `Visualizer` that was
+  opened before the music may allow for less than one opened after it (inferred).
+- **An app cannot learn more than that.** `AudioTrack.getLatency()` and `AudioManager.getOutputLatency()` are hidden, and `BluetoothA2dp.getCodecStatus()` is a system API. The public `AudioTrack.getTimestamp()` is only about the app's own
+  track, and rests on the same report, which would then count twice. So the app adds nothing by itself, and the user sets the rest by ear (`heldBack`).
 
 ## What this changed in the spec
 
