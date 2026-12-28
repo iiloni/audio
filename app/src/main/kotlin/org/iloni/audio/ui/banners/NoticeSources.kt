@@ -71,7 +71,7 @@ fun rememberSetProcessing(processing: Processing): (isOn: Boolean) -> Unit {
     }
 }
 
-private fun Context.mayNotify() =
+internal fun Context.mayNotify() =
     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
 /** Also false if the user has turned them off in Android's settings. */

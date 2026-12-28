@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -60,13 +61,14 @@ internal fun hasRail(): Boolean = LocalWindowInfo.current.containerDpSize.width 
 internal val LocalToolbarSpace = compositionLocalOf { 0.dp }
 
 /**
- * The navigation and the [profileButton] around a destination: a floating toolbar on compact windows, which the content scrolls
- * behind, and a rail from [RAIL_FROM] on. [content] is the same composition in both, so it keeps its state.
+ * The navigation, the [powerButton] and the [profileButton] around a destination: a floating toolbar on compact windows, which the
+ * content scrolls behind, and a rail from [RAIL_FROM] on. [content] is the same composition in both, so it keeps its state.
  */
 @Composable
 fun AppShell(
     destination: Destination,
     onDestinationChange: (Destination) -> Unit,
+    powerButton: @Composable () -> Unit,
     profileButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
@@ -74,10 +76,12 @@ fun AppShell(
     val hasRail = hasRail()
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
         Row {
-            if (hasRail) Rail(destination, onDestinationChange, profileButton)
+            if (hasRail) Rail(destination, onDestinationChange, powerButton, profileButton)
             Scaffold(
                 modifier = Modifier.weight(1f),
-                bottomBar = { if (!hasRail) FloatingNavigation(destination, onDestinationChange, profileButton) },
+                bottomBar = {
+                    if (!hasRail) FloatingNavigation(destination, onDestinationChange, powerButton, profileButton)
+                },
                 contentWindowInsets = WindowInsets(),
             ) { covered ->
                 // What the rail covers of the system bars is no longer the content's to avoid.
@@ -103,13 +107,15 @@ fun AppShell(
 private fun FloatingNavigation(
     current: Destination,
     onChange: (Destination) -> Unit,
+    powerButton: @Composable () -> Unit,
     profileButton: @Composable () -> Unit,
 ) {
     val offset = FloatingToolbarDefaults.ScreenOffset
     // Labels that do not fit would only be cut off. TalkBack has the names in either case.
-    val labelled = ITEM_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)
-    val room = LocalWindowInfo.current.containerDpSize.width - offset * 2 - BESIDE_ITEMS
-    val hasLabels = labelled * Destination.entries.size <= room
+    val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val room = (LocalWindowInfo.current.containerDpSize.width - offset * 2 - BESIDE_ITEMS) / Destination.entries.size
+    val hasLabels = LABEL_WIDTH * fontScale <= room
+    val itemWidth = room.coerceIn(48.dp, if (hasLabels) ITEM_WIDTH * fontScale else ITEM_WIDTH)
     // Content that scrolls behind fades out, so that it does not compete with the toolbar.
     val background = MaterialTheme.colorScheme.background
     val fade = Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.9f)))
@@ -138,25 +144,28 @@ private fun FloatingNavigation(
                     modifier =
                         Modifier
                             .heightIn(min = FloatingToolbarDefaults.ContainerSize)
-                            .padding(horizontal = 8.dp)
-                            .selectableGroup(),
+                            .padding(horizontal = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    Destination.entries.forEach { destination ->
-                        val name = stringResource(destination.label)
-                        ShortNavigationBarItem(
-                            selected = destination == current,
-                            onClick = { onChange(destination) },
-                            icon = {
-                                Icon(
-                                    painterResource(destination.icon),
-                                    contentDescription = name.takeUnless { hasLabels },
-                                )
-                            },
-                            label = if (hasLabels) ({ Text(name, maxLines = 1) }) else null,
-                            modifier = Modifier.width(if (hasLabels) labelled else ITEM_WIDTH),
-                        )
+                    Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
+                        Destination.entries.forEach { destination ->
+                            val name = stringResource(destination.label)
+                            ShortNavigationBarItem(
+                                selected = destination == current,
+                                onClick = { onChange(destination) },
+                                icon = {
+                                    Icon(
+                                        painterResource(destination.icon),
+                                        contentDescription = name.takeUnless { hasLabels },
+                                    )
+                                },
+                                label = if (hasLabels) ({ Text(name, maxLines = 1) }) else null,
+                                modifier = Modifier.width(itemWidth),
+                            )
+                        }
                     }
+                    powerButton()
                 }
             }
             profileButton()
@@ -165,19 +174,20 @@ private fun FloatingNavigation(
 }
 
 /**
- * Material's collapsed rail, with a foot for the profile button, which Material's own has no place for. The destinations
- * scroll if large text leaves too little height for them, and the button always stays in place.
+ * Material's collapsed rail, with a foot for the two buttons, which Material's own has no place for. The destinations scroll if
+ * large text leaves too little height for them, and the buttons always stay in place. A low window has them side by side.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Rail(
     current: Destination,
     onChange: (Destination) -> Unit,
+    powerButton: @Composable () -> Unit,
     profileButton: @Composable () -> Unit,
 ) {
     val isShort = LocalWindowInfo.current.containerDpSize.height < SHORT_BELOW
     // Material's 96 dp, and more where large text would not fit it.
-    val width = (72.dp * LocalDensity.current.fontScale).coerceIn(96.dp, 144.dp)
+    val width = (72.dp * LocalDensity.current.fontScale).coerceIn(if (isShort) 124.dp else 96.dp, 144.dp)
     Surface(color = MaterialTheme.colorScheme.surfaceContainer) {
         Column(
             modifier =
@@ -211,13 +221,25 @@ private fun Rail(
                     )
                 }
             }
-            Box(Modifier.padding(bottom = if (isShort) 8.dp else 16.dp)) { profileButton() }
+            FlowRow(
+                modifier = Modifier.padding(bottom = if (isShort) 8.dp else 16.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+                maxItemsInEachRow = if (isShort) 2 else 1,
+            ) {
+                powerButton()
+                profileButton()
+            }
         }
     }
 }
 
-/** Of a destination in the toolbar, for text of the usual size. */
+/** Of a destination in the toolbar if there is room, for text of the usual size. */
 private val ITEM_WIDTH = 72.dp
 
-/** What the toolbar's ends, the profile button and the gap before it take. */
-private val BESIDE_ITEMS = 80.dp
+/** What the longest label needs at least, for text of the usual size. */
+private val LABEL_WIDTH = 54.dp
+
+/** What the toolbar's ends, the two buttons and the gap before each take. */
+private val BESIDE_ITEMS = 136.dp

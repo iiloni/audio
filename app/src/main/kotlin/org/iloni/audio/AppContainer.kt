@@ -74,6 +74,7 @@ import org.iloni.audio.service.logTo
 import org.iloni.audio.service.toSpectrumTargets
 import org.iloni.audio.ui.backup.BackupSources
 import org.iloni.audio.ui.banners.NoticeSources
+import org.iloni.audio.ui.power.PowerSources
 import org.iloni.audio.ui.settings.SettingsSources
 import org.iloni.audio.ui.tune.TuneSources
 import org.iloni.audio.visualizer.SpectrumScaling
@@ -188,6 +189,8 @@ class AppContainer(
     val noticeSources: NoticeSources by lazy {
         NoticeSources(settings, processing, DismissedBanners(preferences("banners"))) { Surroundings.of(appContext) }
     }
+
+    val powerSources: PowerSources by lazy { PowerSources(settings, activeProfile, processing) }
 
     val settingsSources: SettingsSources by lazy {
         SettingsSources(
