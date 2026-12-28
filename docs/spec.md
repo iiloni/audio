@@ -257,10 +257,18 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 - **Height goes to the content.** The three destinations have no title: the navigation shows which one it is, and screen readers hear its name. Pages inside one have a title bar with a back arrow.
   Content scrolls under the status bar, which stays readable, and behind the toolbar, and every list ends clear of it.
-- **The toolbar floats and never hides,** as it is small and the only way to the other destinations. With large text it has icons only.
+- **The toolbar floats and never hides,** as it is small and the only way to the other destinations. Its labels are there at 360 dp and the usual text size. With large text it has icons only.
+  The selected destination's background covers its icon and label, also in the rail, and its corners follow its place in the toolbar.
+- **The rail has the destinations in the middle of its height,** and the two buttons at its foot.
 - **The profile button is beside the toolbar,** in reach of the thumb, or at the foot of the rail. It shows the kind of output, with a dot if that has no profile. It opens a small floating window that
   names the active profile and the output, and is there to switch profiles, turn automatic switching on or off, and bind an unknown connection. The window stays by the button when the phone is
   folded or rotated.
+- **The power button switches between Bypass and the last profile,** as the notification does (5.2). It is at the end of the toolbar, or above the profile button at the foot of the rail, and
+  beside it in a low window. It is a circle, filled while the sound is processed and only outlined while it is not. Screen readers hear a switch that is on, off or bypassed.
+  - It shows a tap at once, and after quick taps the last one counts.
+  - While processing is off or has failed, it shows off. A tap then turns processing on, asks for the permission for notifications if that is missing, and leaves Bypass if there is a
+    profile to resume.
+  - With nothing to resume, a tap opens the profile window.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it takes about a third of the height, up to 280 dp, and stays while the cards scroll. Nothing is written below the switch: a module that is off is turned on in its card.
 - **The spectrum's delay is set in a small window,** which a button at the end of the `Equalizer` / `Dynamics` row opens while there is a spectrum. It names the output and lies over the cards, so that the graph stays in sight. With `Bypass / Off`
@@ -281,7 +289,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 - **Quick settings tile:** turns processing on and off. A long press opens the app. On and off never changes the active profile, so Bypass stays selected.
 - **Notification** of the foreground service: active profile, detected output, and one action, Bypass or Resume. Bypass selects the built-in profile, wherever the active one came
-  from. Resume selects the last active profile that was not Bypass, or the default if that is gone. If both are gone or the default is Bypass, there is no Resume.
+  from. Resume selects the last active profile that was not Bypass, or the default if that is gone. If both are gone or the default is Bypass, there is no Resume. The power button in the app does the same.
 - **The service** has the type `specialUse` and runs for as long as processing is on, also while bypassed or while nothing plays. It starts again after a restart of the device and an update.
   Where Android refuses a start, a notification and the tile say so, and opening the app makes up for it. It works without the permission for notifications. Why is in
   [ADR 0002](decisions/0002-foreground-service.md).

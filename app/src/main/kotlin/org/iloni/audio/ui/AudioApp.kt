@@ -13,6 +13,8 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.roundToIntRect
+import org.iloni.audio.ui.power.PowerButton
+import org.iloni.audio.ui.power.PowerState
 import org.iloni.audio.ui.profiles.ProfileButton
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
 import org.iloni.audio.ui.profiles.ProfileSwitcherState
@@ -21,6 +23,8 @@ import org.iloni.audio.ui.profiles.ProfileSwitcherWindow
 /** The whole app. It keeps the place in it, each destination's own state included, as long as the task lives. */
 @Composable
 fun AudioApp(
+    power: PowerState,
+    onPowerChange: (isOn: Boolean) -> Unit,
     switcher: ProfileSwitcherState,
     switcherActions: ProfileSwitcherActions,
     profiles: @Composable () -> Unit,
@@ -38,6 +42,16 @@ fun AudioApp(
     AppShell(
         destination = destination,
         onDestinationChange = { destination = it },
+        powerButton = {
+            PowerButton(
+                state = power,
+                onChange = { isOn ->
+                    onPowerChange(isOn)
+                    // Only the user can say what to process the sound with.
+                    if (isOn && !power.hasProfile) isSwitcherOpen = true
+                },
+            )
+        },
         profileButton = {
             ProfileButton(
                 state = switcher,
