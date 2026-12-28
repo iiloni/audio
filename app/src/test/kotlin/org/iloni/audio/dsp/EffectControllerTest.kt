@@ -16,20 +16,24 @@ class EffectControllerTest {
 
     private fun sessionState(id: Int) = state.sessions.getValue(id)
 
+    private fun attach(id: Int) = controller.setSessions(state.sessions.keys + id)
+
+    private fun detach(id: Int) = controller.setSessions(state.sessions.keys - id)
+
     /** Forgets what happened so far, so that a test sees only its own step. */
     private fun startLog() = effects.log.clear()
 
     /** Whatever a test does, every session has at most one effect, and none outlives its session. */
     @After
     fun `nothing leaks`() {
-        controller.detachAll()
+        controller.setSessions(emptySet())
         assertEquals(emptyList<Any>(), effects.alive)
         assertTrue(effects.created.all { it.isReleased })
     }
 
     @Test
     fun `nothing is processed until there are settings`() {
-        controller.attach(7)
+        attach(7)
 
         assertEquals(emptyList<String>(), effects.log)
         assertEquals(SessionState.Bypassed, sessionState(7))
@@ -39,7 +43,7 @@ class EffectControllerTest {
     @Test
     fun `a session gets an effect with all values, which is then enabled`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
 
         assertEquals(listOf("create 7", "enable 7"), effects.log)
         assertEquals(state.plan!!.spec.parameters, effects.alive.single().parameters)
@@ -48,9 +52,9 @@ class EffectControllerTest {
 
     @Test
     fun `settings reach every session, whichever came first`() {
-        controller.attach(7)
+        attach(7)
         controller.apply(settings)
-        controller.attach(8)
+        attach(8)
 
         assertEquals(listOf(7, 8), effects.alive.map { it.sessionId })
     }
@@ -58,9 +62,9 @@ class EffectControllerTest {
     @Test
     fun `attaching again does nothing`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         startLog()
-        repeat(3) { controller.attach(7) }
+        repeat(3) { attach(7) }
 
         assertEquals(emptyList<String>(), effects.log)
         assertEquals(emptyList<EffectParameter>(), effects.alive.single().writes)
@@ -69,22 +73,33 @@ class EffectControllerTest {
     @Test
     fun `detaching releases the effect once, and is harmless for others`() {
         controller.apply(settings)
-        controller.attach(7)
-        controller.attach(8)
+        attach(7)
+        attach(8)
         startLog()
-        repeat(2) { controller.detach(7) }
-        controller.detach(99)
+        repeat(2) { detach(7) }
+        detach(99)
 
         assertEquals(listOf("release 7"), effects.log)
         assertEquals(setOf(8), state.sessions.keys)
     }
 
     @Test
+    fun `sessions that go are released before others come`() {
+        controller.apply(settings)
+        controller.setSessions(setOf(7, 8, 9))
+        startLog()
+        controller.setSessions(setOf(0, 8))
+
+        assertEquals(listOf("release 7", "release 9", "create 0", "enable 0"), effects.log)
+        assertEquals(setOf(8, 0), state.sessions.keys)
+    }
+
+    @Test
     fun `a session that closes and opens again gets a new effect`() {
         controller.apply(settings)
         repeat(3) {
-            controller.attach(7)
-            controller.detach(7)
+            attach(7)
+            detach(7)
         }
 
         assertEquals(List(3) { listOf("create 7", "enable 7", "release 7") }.flatten(), effects.log)
@@ -93,7 +108,7 @@ class EffectControllerTest {
     @Test
     fun `changed values go to the running effect, and only those`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         val before = state.plan!!.spec
         startLog()
         controller.apply(louderBass)
@@ -114,7 +129,7 @@ class EffectControllerTest {
     @Test
     fun `the same settings again write nothing`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         controller.apply(settings.copy())
 
         assertEquals(emptyList<EffectParameter>(), effects.alive.single().writes)
@@ -123,7 +138,7 @@ class EffectControllerTest {
     @Test
     fun `another number of ranges makes a new effect, after the old one is released`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         startLog()
         controller.apply(settings.copy(bandDynamics = dynamicsOf(range(60, 150), range(400, 900))))
 
@@ -133,8 +148,8 @@ class EffectControllerTest {
     @Test
     fun `bypass releases every effect and keeps the sessions`() {
         controller.apply(settings)
-        controller.attach(7)
-        controller.attach(8)
+        attach(7)
+        attach(8)
         startLog()
         controller.apply(null)
 
@@ -148,7 +163,7 @@ class EffectControllerTest {
     @Test
     fun `an output change makes every effect new, even if the rate stays the same or unknown`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         for (rate in listOf(null, null, 48_000, 48_000)) {
             startLog()
             controller.outputChanged(rate)
@@ -160,7 +175,7 @@ class EffectControllerTest {
     fun `the rate is a guess until it is measured`() {
         controller.apply(settings)
         effects.reported = 44_100
-        controller.attach(7)
+        attach(7)
         assertEquals(OutputRate(44_100, isCertain = false), state.rate)
 
         controller.outputChanged(48_000)
@@ -190,7 +205,7 @@ class EffectControllerTest {
     @Test
     fun `confirming the guess only moves edges, another rate makes new effects`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         startLog()
         controller.confirmRate(48_000)
 
@@ -219,10 +234,10 @@ class EffectControllerTest {
     @Test
     fun `a new report when a player comes back makes the other effects new too`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         startLog()
         effects.reported = 44_100
-        controller.attach(8)
+        attach(8)
 
         assertEquals(listOf("release 7", "create 7", "enable 7", "create 8", "enable 8"), effects.log)
     }
@@ -230,7 +245,7 @@ class EffectControllerTest {
     @Test
     fun `an effect that was lost is replaced with the next change`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         effects.alive.single().hasControl = false
         startLog()
         controller.apply(louderBass)
@@ -243,10 +258,10 @@ class EffectControllerTest {
     @Test
     fun `an effect that was lost is replaced when its session is attached again`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         effects.alive.single().hasControl = false
         startLog()
-        controller.attach(7)
+        attach(7)
 
         assertEquals(listOf("release 7", "create 7", "enable 7"), effects.log)
     }
@@ -255,8 +270,8 @@ class EffectControllerTest {
     fun `a session that refuses the effect fails alone and says why`() {
         effects.refused += 7
         controller.apply(settings)
-        controller.attach(7)
-        controller.attach(8)
+        attach(7)
+        attach(8)
 
         assertEquals(SessionState.Failed("refused"), sessionState(7))
         assertEquals(SessionState.Processing(), sessionState(8))
@@ -266,7 +281,7 @@ class EffectControllerTest {
     fun `a session that failed is not tried for every small change, but when attached again`() {
         effects.refused += 7
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         startLog()
         controller.apply(louderBass)
         controller.apply(settings)
@@ -274,7 +289,7 @@ class EffectControllerTest {
         assertEquals(SessionState.Failed("refused"), sessionState(7))
 
         effects.refused.clear()
-        controller.attach(7)
+        attach(7)
         assertEquals(listOf("create 7", "enable 7"), effects.log)
         assertEquals(SessionState.Processing(), sessionState(7))
     }
@@ -283,7 +298,7 @@ class EffectControllerTest {
     fun `an effect that cannot be enabled is released`() {
         effects.refusesEnable = true
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
 
         assertEquals(SessionState.Failed("not enabled"), sessionState(7))
         assertEquals(emptyList<Any>(), effects.alive)
@@ -293,7 +308,7 @@ class EffectControllerTest {
     fun `values that the device changed are reported until they are met`() {
         effects.clamp = { if (it is EffectParameter.InputGain) EffectParameter.InputGain(-2f, -2f) else it }
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         assertEquals(SessionState.Processing(), sessionState(7).withoutGain())
         assertEquals(1, (sessionState(7) as SessionState.Processing).adjustments.size)
 
@@ -310,7 +325,7 @@ class EffectControllerTest {
     @Test
     fun `values that cannot be read back are reported, and the effect stays`() {
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
         effects.alive.single().isUnreadable = true
         startLog()
         controller.apply(settings.copy(limiter = LimiterSettings(isOn = true)))
@@ -327,9 +342,9 @@ class EffectControllerTest {
         assertNull("not before they are needed", state.limits)
         assertEquals(emptyList<Int>(), effects.silentSessions)
 
-        controller.attach(7)
+        attach(7)
         val tries = effects.silentSessions.size
-        controller.attach(8)
+        attach(8)
         controller.outputChanged()
 
         assertEquals(effects.limits, state.limits)
@@ -348,7 +363,7 @@ class EffectControllerTest {
     fun `without an answer about limits, the measured ones are tried`() {
         effects.refusesSilentSessions = true
         controller.apply(settings)
-        controller.attach(7)
+        attach(7)
 
         assertNull(state.limits)
         assertEquals(SessionState.Processing(), sessionState(7))

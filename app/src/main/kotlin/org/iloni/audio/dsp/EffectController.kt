@@ -60,31 +60,22 @@ class EffectController(
     private val mutableState = MutableStateFlow(ControllerState())
     val state: StateFlow<ControllerState> = mutableState.asStateFlow()
 
-    /** Processes [sessionId] from now on. For one that is attached and in order, this does nothing; one that failed is tried again. */
-    fun attach(sessionId: Int) =
+    /**
+     * Processes exactly these sessions from now on. Those that are no longer among them are released first, so that a
+     * player and the global mix it is part of never have an effect at the same time.
+     *
+     * Sessions that are attached and in order are left alone, so it costs little to call this again. One that failed, or
+     * whose effect was lost, is tried again.
+     */
+    fun setSessions(sessionIds: Set<Int>) =
         synchronized(lock) {
-            val session = sessions.getOrPut(sessionId) { Session(sessionId) }
-            if (session.effect?.hasControl != true) {
-                session.release()
-                if (!rate.isCertain) rate = reportedRate()
-                update()
-            }
-        }
-
-    /** Releases the effect of [sessionId], if there is one. */
-    fun detach(sessionId: Int) =
-        synchronized(lock) {
-            val session = sessions.remove(sessionId)
-            if (session != null) {
-                session.release()
-                update()
-            }
-        }
-
-    fun detachAll() =
-        synchronized(lock) {
-            sessions.values.forEach { it.release() }
-            sessions.clear()
+            (sessions.keys - sessionIds).forEach { sessions.remove(it)?.release() }
+            val waiting =
+                sessionIds
+                    .map { id -> sessions.getOrPut(id) { Session(id) } }
+                    .filter { it.effect?.hasControl != true }
+            waiting.forEach { it.release() }
+            if (waiting.isNotEmpty() && !rate.isCertain) rate = reportedRate()
             update()
         }
 
@@ -164,7 +155,7 @@ class EffectController(
 
                 current == null || current.needsNewEffectFor(next) -> create(next)
 
-                // One that was refused is not tried again for every small change, only for another layout or when attached again.
+                // One that was refused is not tried again for every small change, only for another layout or by setSessions.
                 running != null && current != next -> change(running, current, next)
             }
         }
