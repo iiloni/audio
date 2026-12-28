@@ -21,6 +21,7 @@ import org.iloni.audio.dsp.ProcessingPlan
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.equalizerGainDb
 import org.iloni.audio.dsp.gainBeforeDynamicsDb
+import org.iloni.audio.visualizer.BinPowers
 import org.iloni.audio.visualizer.SpectrumFrame
 import org.iloni.audio.visualizer.SpectrumPoints
 
@@ -40,6 +41,27 @@ internal class GraphCurves(
 
     val gainsBeforeDynamicsDb =
         FloatArray(SpectrumPoints.count) { gainBeforeDynamicsDb(SpectrumPoints.frequenciesHz[it]) }
+
+    private val ranges =
+        settings
+            ?.bandDynamics
+            ?.takeIf { it.isOn }
+            ?.ranges
+            .orEmpty()
+
+    /** The level of all sound in each range that is on, as it is compared with the range's threshold. */
+    fun rangeLevelsDb(bins: BinPowers) =
+        FloatArray(ranges.size) {
+            val range = ranges[it]
+            bins.levelDb(range.lowHz.toDouble(), range.highHz.toDouble(), gainBeforeDynamicsDb) +
+                range.dynamics.preGainDb
+        }
+
+    fun hasSameEdges(other: GraphCurves) =
+        ranges.size == other.ranges.size &&
+            ranges.indices.all {
+                ranges[it].lowHz == other.ranges[it].lowHz && ranges[it].highHz == other.ranges[it].highHz
+            }
 }
 
 /**
@@ -49,7 +71,7 @@ internal class GraphCurves(
  * also in the cards, with every value, so for assistive technology this is a picture with a description.
  *
  * @param settings null while nothing is processed
- * @param frame read while drawing, so that a new one draws and does not recompose
+ * @param frame the latest capture. The graph moves towards it by itself, and a new one draws and does not recompose.
  * @param canGrabAnywhere whether a finger may go down anywhere above or below what it drags. Not if the graph scrolls with the
  * page, which could then not be scrolled there.
  */
@@ -69,6 +91,8 @@ fun FrequencyGraph(
     val span = remember { mutableFloatStateOf(0f) }
     if (held == null) span.floatValue = GraphScale.gainSpanFor(curves.gainsDb)
     val style = rememberGraphStyle()
+    val spectrum = rememberGraphSpectrum(frame)
+    val paths = remember { GraphPaths() }
     val label = held?.let { heldLabel(it, settings) }
     val description = graphDescription(settings, curves)
     val drags by rememberUpdatedState(
@@ -90,7 +114,8 @@ fun FrequencyGraph(
                 .semantics { contentDescription = description }
                 .pointerInput(Unit) { detectGraphDrags { drags } },
     ) {
-        drawGraph(style, style.layout(size, span.floatValue), curves, mode, frame(), held, label)
+        spectrum.observe()
+        drawGraph(style, style.layout(size, span.floatValue), paths, curves, mode, spectrum, held, label)
     }
 }
 

@@ -130,6 +130,22 @@ class VisualizerSpectrumTest {
         }
 
     @Test
+    fun `another player starts another picture, and the same one goes on with its own`() =
+        runTest {
+            playing += mapOf(8 to silence, 7 to music)
+            targets.value = SpectrumTargets(listOf(8, 7))
+            listen()
+            advanceTimeBy(500)
+            val first = frames.last()
+            assertTrue(first.isSamePicture(frames.first()))
+
+            playing[8] = music
+            advanceTimeBy(500)
+            assertEquals(listOf(SpectrumTap.Player), taps())
+            assertFalse(frames.last().isSamePicture(first))
+        }
+
+    @Test
     fun `a short pause of the player does not bring in the mix`() =
         runTest {
             playing += mapOf(7 to music, MIX to music)

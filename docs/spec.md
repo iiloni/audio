@@ -159,6 +159,9 @@ its band to the neutral values; `enabled` does nothing.
 - It is drawn on a Compose `Canvas` behind the EQ curve, with each active range's threshold as a line across it.
 - The horizontal axis is logarithmic, 20 Hz to 20 kHz, and the vertical one in dBFS, by RMS as the thresholds are. The curve is smoothed over time and interpolated over the coarse
   bins at the low end, and peaks are held and fall slowly.
+- **It is captured about 30 times a second and moves at the screen's own rate.** With every picture, the spectrum, its peaks and the ranges' levels go on towards the latest capture: up within
+  about 10 ms, down within about 30 ms. That trails the sound less than playing the last two captures back would. What is shown always is between captured levels, so no bar passes a threshold
+  that the sound did not. Nothing is drawn once they have arrived, and with Android's setting that removes animations each capture is drawn as it is.
 - **Where it taps depends on its session.** On the session of a player it sees the sound before `DynamicsProcessing`, at full scale at every volume. On session 0 it sees
   what is played: after the effect, and lowered by the volume.
 - **It shows a player's own session where one has sound, and session 0 otherwise.** Only the first can be compared with the thresholds. As nothing says which session plays, it listens to

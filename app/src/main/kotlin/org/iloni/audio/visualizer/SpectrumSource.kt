@@ -27,7 +27,11 @@ class SpectrumFrame(
     val spectrum: SmoothSpectrum,
     val tap: SpectrumTap,
     val scaling: SpectrumScaling,
+    /** Another number is another picture, which started over and does not go on from the one before. */
+    private val picture: Int = 0,
 ) {
+    fun isSamePicture(other: SpectrumFrame) = picture == other.picture && tap == other.tap && scaling == other.scaling
+
     /** The levels are those that thresholds are compared with, once the gain in front of them is added. */
     val isComparable: Boolean get() = tap != SpectrumTap.Output && scaling == SpectrumScaling.AsPlayed
 }
@@ -167,6 +171,7 @@ class VisualizerSpectrum(
         private var tap = SpectrumTap.Output
         private var scaling = SpectrumScaling.AsPlayed
         private var lastMs: Long? = null
+        private var number = 0
 
         val isAtRest get() = smoother.isAtRest
 
@@ -176,7 +181,7 @@ class VisualizerSpectrum(
             scaling: SpectrumScaling,
             isOther: Boolean,
         ) {
-            if (isOther || tap != this.tap || scaling != this.scaling) smoother = SpectrumSmoother()
+            if (isOther || tap != this.tap || scaling != this.scaling) startOver()
             this.tap = tap
             this.scaling = scaling
         }
@@ -189,11 +194,16 @@ class VisualizerSpectrum(
             val wasAtRest = isAtRest
             val spectrum = smoother.add(powers, (now - (lastMs ?: now)).coerceAtLeast(1).toDouble())
             lastMs = now
-            return if (isAtRest && wasAtRest) null else SpectrumFrame(spectrum, tap, scaling)
+            return if (isAtRest && wasAtRest) null else SpectrumFrame(spectrum, tap, scaling, number)
         }
 
         /** Whether there was something to see. */
-        fun clear(): Boolean = !isAtRest.also { smoother = SpectrumSmoother() }
+        fun clear(): Boolean = !isAtRest.also { startOver() }
+
+        private fun startOver() {
+            smoother = SpectrumSmoother()
+            number++
+        }
     }
 
     private class Tapped(
