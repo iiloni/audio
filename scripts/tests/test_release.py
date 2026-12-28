@@ -75,16 +75,28 @@ class VersionTest(Scratch):
         with self.refuses():
             release.next_tag(tags, "promote")
 
-    def test_a_published_release_is_never_made_again(self):
-        releases = [{"tag": "v0.2.0", "draft": False}, {"tag": "v0.9.0", "draft": True}, {"tag": "other", "draft": False}]
-        self.assertTrue(release.is_latest("v0.10.0", releases))
-        self.assertTrue(release.is_latest("v0.9.0", releases))
-        self.assertFalse(release.is_latest("v0.1.1", releases))
-        with self.refuses("already published"):
-            release.is_latest("v0.2.0", releases)
-        for malformed in ({}, [{"tag": "v0.1.0"}], [{"draft": False}], ["v0.1.0"]):
-            with self.subTest(malformed), self.refuses():
-                release.is_latest("v0.2.0", malformed)
+    def test_a_release_must_be_newer_than_all_published_ones(self):
+        def listed(tag, draft=False):
+            return {"tag_name": tag, "draft": draft}
+
+        releases = [listed("v0.2.0"), listed("v0.10.0"), listed("v0.12.0", draft=True), listed("other")]
+        codes = {"v0.10.0": CODE}
+
+        def check(tag, code, among=releases):
+            return release.require_newest(tag, code, among, lambda newest: codes[newest["tag_name"]])
+
+        self.assertIs(check("v0.11.0", CODE + 1), False)
+        self.assertIs(check("v0.12.0", CODE + 1), True)
+        self.assertIs(check("v0.1.0", 1, []), False)
+        for published in ("v0.10.0", "v0.2.0"):
+            with self.refuses("already published, and is never overwritten"):
+                check(published, CODE + 1)
+        with self.refuses("v0.10.0 is already published, and Android"):
+            check("v0.9.0", CODE + 1)
+        # A run from before the last release that is run again.
+        for code in (CODE, CODE - 1):
+            with self.refuses("start Release anew on v0.11.0"):
+                check("v0.11.0", code)
 
     def test_version_codes_stay_in_audios_range(self):
         self.assertEqual(release.version_code("1"), 1_300_000_001)
@@ -126,14 +138,22 @@ class HistoryTest(Scratch):
         self.assertEqual(release.next_tag_for_head(self.root, "minor"), "v0.1.0")
         self.assertEqual(self.git("tag"), "")
         self.commit("feat: two", tag="v0.1.0")
+        self.commit("feat: three")
         self.assertEqual(release.next_tag_for_head(self.root, "patch"), "v0.1.1")
 
     def test_a_tag_on_a_later_commit_is_not_reused(self):
         self.commit("feat: one", tag="v0.1.0")
         self.commit("feat: two", tag="v0.2.0")
         self.git("checkout", "--quiet", "v0.1.0")
-        with self.refuses("v0.2.0 exists already"):
-            release.next_tag_for_head(self.root, "minor")
+        # Nor does a lower version follow a higher one.
+        for bump in ("minor", "patch"):
+            with self.subTest(bump), self.refuses("v0.2.0 is on a commit"):
+                release.next_tag_for_head(self.root, bump)
+
+    def test_a_commit_is_released_once(self):
+        self.commit("feat: one", tag="v0.1.0")
+        with self.refuses("is v0.1.0 already"):
+            release.next_tag_for_head(self.root, "patch")
 
     def test_the_notes_list_the_changes_since_the_last_release(self):
         self.commit("feat: old", tag="v0.1.0")
@@ -177,6 +197,7 @@ class HistoryTest(Scratch):
 
     def test_commit_text_is_neither_markup_nor_a_mention(self):
         self.assertEqual(release.inline("a <b> [c](d) `<e>`"), "a &lt;b> \\[c\\](d) `<e>`")
+        self.assertEqual(release.inline("call __init__ *once* &lt; `a_b`"), r"call \_\_init\_\_ \*once\* &amp;lt; `a_b`")
         self.assertEqual(release.inline("hoist @Composable, thank @a/b, `@Keep`"), "hoist `@Composable`, thank `@a/b`, `@Keep`")
         self.assertEqual(release.inline("mail a@b.com"), "mail a@b.com")
 
@@ -358,16 +379,26 @@ class CommandLineTest(Scratch):
         self.assertEqual((self.root / "output").read_text(encoding="utf-8"), "version=1.2.3\nversion_code=1300000003\n")
         self.assertEqual(self.call("metadata", GITHUB_REF_NAME="main", GITHUB_RUN_NUMBER="3").returncode, 1)
 
-    def test_is_latest_reads_githubs_list(self):
-        (self.root / "releases.json").write_text('[{"tag": "v0.1.0", "draft": false}]', encoding="utf-8")
-        self.assertEqual(self.call("is-latest", "v0.2.0", "releases.json").stdout, "latest=true\n")
-        self.assertEqual(self.call("is-latest", "v0.0.9", "releases.json").stdout, "latest=false\n")
-        done = self.call("is-latest", "v0.1.0", "releases.json")
-        self.assertEqual((done.returncode, done.stdout), (1, ""))
-        self.assertIn("already published", done.stderr)
+    def test_require_newest_reads_githubs_releases(self):
+        described = {"tag_name": "v0.1.0", "draft": False, "assets": [{"name": "x.apk", "id": 1}, {"name": "audio-release.json", "id": 2}]}
+        answers = {"repos/o/r/releases?per_page=100": [[described], []], "repos/o/r/releases/assets/2": {"versionCode": CODE}}
+        environment = {"GITHUB_REPOSITORY": "o/r", "RELEASE_TAG": "v0.2.0", "GITHUB_OUTPUT": ""}
+
+        def call(code):
+            with mock.patch.dict(os.environ, {**environment, "AUDIO_VERSION_CODE": str(code)}), redirect_stdout(io.StringIO()) as printed:
+                with mock.patch.object(release, "gh_api", side_effect=lambda *args: answers[args[-1]]):
+                    release.main(["require-newest"])
+            return printed.getvalue()
+
+        self.assertEqual(call(CODE + 1), "draft=false\n")
+        with self.refuses("not above"):
+            call(CODE)
+        described["assets"].pop()
+        with self.refuses("has no audio-release.json"):
+            call(CODE + 1)
 
     def test_a_failure_is_one_message(self):
-        for args in (("is-latest", "v1.0.0", "missing.json"), ("wait-for-ci",), ("changelog",)):
+        for args in (("require-newest",), ("wait-for-ci",), ("changelog",)):
             done = self.call(*args)
             with self.subTest(args):
                 self.assertEqual(done.returncode, 1)

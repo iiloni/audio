@@ -8,7 +8,7 @@ Obtainium rely on. It never creates or pushes a tag, and never publishes anythin
     release.py next-tag <major|minor|patch>    the tag that Tag release would create for HEAD
     release.py changelog [vX.Y.Z]              a release's notes, or the changes since the last one
     release.py metadata                        (workflow: GITHUB_REF_NAME, GITHUB_RUN_NUMBER)
-    release.py is-latest <tag> <releases.json> fails if the tag's release is already published
+    release.py require-newest                  (workflow: GITHUB_REPOSITORY, RELEASE_TAG, AUDIO_VERSION_CODE)
     release.py wait-for-ci                     (workflow: GITHUB_REPOSITORY, GITHUB_SHA, DEFAULT_BRANCH)
     release.py require-tag                     (workflow: GITHUB_REPOSITORY, GITHUB_SHA, RELEASE_TAG)
     release.py keytool-sha256                  the fingerprint that `keytool -list -v` prints, from stdin
@@ -88,18 +88,25 @@ def next_tag(tags: Iterable[str], bump: str) -> str:
     return tag
 
 
-def is_latest(tag: str, releases: object) -> bool:
-    """Whether no higher version is published. Fails if [tag] itself is."""
-    version = parse_tag(tag)
-    if not isinstance(releases, list) or not all(
-        isinstance(release, dict) and isinstance(release.get("tag"), str) and isinstance(release.get("draft"), bool)
-        for release in releases
-    ):
-        raise ReleaseError("Expected a list of releases, each with its tag and whether it is a draft.")
-    published = [release["tag"] for release in releases if not release["draft"]]
-    if tag in published:
-        raise ReleaseError(f"{tag} is already published, and is never overwritten. Release a new version.")
-    return all(parse_tag(other) < version for other in published if is_release_tag(other))
+def require_newest(tag: str, code: int, releases: list[dict], published_code: Callable[[dict], int]) -> bool:
+    """Fails unless both the version and its code are higher than all that are published, so that every
+    installed app can update to it. Returns whether [tag] has a draft already."""
+    published = [release for release in releases if not release["draft"] and is_release_tag(release["tag_name"])]
+    if published:
+        newest = max(published, key=lambda release: parse_tag(release["tag_name"]))
+        name = newest["tag_name"]
+        if any(release["tag_name"] == tag for release in published):
+            raise ReleaseError(f"{tag} is already published, and is never overwritten. Release a new version.")
+        if parse_tag(tag) < parse_tag(name):
+            raise ReleaseError(f"{name} is already published, and Android would refuse to update {tag} to it.")
+        # As this has held for each release before, the newest one has the highest code.
+        highest = published_code(newest)
+        if code <= highest:
+            raise ReleaseError(
+                f"Version code {code} is not above that of {name} ({highest}). "
+                f"Do not run this run again: start Release anew on {tag}, which gives it a higher one."
+            )
+    return any(release["draft"] and release["tag_name"] == tag for release in releases)
 
 
 def version_code(run_number: object) -> int:
@@ -138,11 +145,14 @@ def require_history(cwd: Path | str) -> None:
 
 def next_tag_for_head(cwd: Path | str, bump: str) -> str:
     require_history(cwd)
-    tag = next_tag(reachable_tags(cwd, "HEAD"), bump)
-    # One on a commit that HEAD does not contain, as when a later commit was released first.
-    if git(cwd, "tag", "--list", tag):
-        raise ReleaseError(f"{tag} exists already, on a commit that this one does not contain. Tags are never moved.")
-    return tag
+    reachable, every = reachable_tags(cwd, "HEAD"), release_tags(git(cwd, "tag").splitlines())
+    # As when an old run is run again after a later commit was released.
+    if reachable[-1:] != every[-1:]:
+        raise ReleaseError(f"{every[-1]} is on a commit that this one does not contain. Release a newer commit.")
+    here = release_tags(git(cwd, "tag", "--points-at", "HEAD").splitlines())
+    if here:
+        raise ReleaseError(f"This commit is {here[-1]} already. If that is not published, run Release on it.")
+    return next_tag(reachable, bump)
 
 
 # --- Release notes -------------------------------------------------------------------------------
@@ -164,16 +174,17 @@ BREAKING_FOOTER = re.compile(r"^BREAKING[ -]CHANGE: ", re.MULTILINE)
 def inline(text: str) -> str:
     """Commit text as plain Markdown. Outside code spans, `<` would start HTML, a bracket a link or an image,
     and `@name` (an annotation such as `@Composable`) would notify whoever has that GitHub account."""
+    entities = {"<": "&lt;", "&": "&amp;"}
 
     def escape(match: re.Match) -> str:
         found = match[0]
-        if found == "<":
-            return "&lt;"
+        if found in entities:
+            return entities[found]
         if found.startswith("@"):
             return f"`{found}`"
         return "\\" + found if len(found) == 1 else found
 
-    return re.sub(r"(`+)[^`]*\1|[<\[\]]|(?<![\w`])@[A-Za-z0-9][\w-]*(?:/[\w-]+)?", escape, text)
+    return re.sub(r"(`+)[^`]*\1|[<&\[\]*_~\\]|(?<![\w`])@[A-Za-z0-9][\w-]*(?:/[\w-]+)?", escape, text)
 
 
 def note(commit: str, subject: str, body: str, github: str) -> tuple[str, str]:
@@ -330,6 +341,22 @@ def wait_for_ci_command() -> None:
     print(f"CI has passed: {wait_for_ci(sha, runs, jobs, branch)}")
 
 
+def require_newest_command() -> None:
+    repository = required_env("GITHUB_REPOSITORY", REPOSITORY_PATTERN)
+    tag = required_env("RELEASE_TAG", TAG_PATTERN)
+    code = int(required_env("AUDIO_VERSION_CODE", re.compile(r"[0-9]{1,10}")))
+    pages = gh_api("--paginate", "--slurp", f"repos/{repository}/releases?per_page=100")
+
+    def published_code(release: dict) -> int:
+        for asset in release["assets"]:
+            if asset["name"] == MANIFEST_NAME:
+                address = f"repos/{repository}/releases/assets/{asset['id']}"
+                return int(gh_api("-H", "Accept: application/octet-stream", address)["versionCode"])
+        raise ReleaseError(f"The release {release['tag_name']} has no {MANIFEST_NAME}.")
+
+    write_outputs(draft=require_newest(tag, code, [release for page in pages for release in page], published_code))
+
+
 def require_tag_command() -> None:
     """Fails unless the tag still names the commit that this run has built. Only a tag ruleset covers the
     moments between this and the next step."""
@@ -477,9 +504,7 @@ def main(argv: list[str]) -> None:
     commands.add_parser("next-tag").add_argument("bump", choices=("major", "minor", "patch"))
     commands.add_parser("changelog").add_argument("tag", nargs="?")
     commands.add_parser("metadata")
-    latest = commands.add_parser("is-latest")
-    latest.add_argument("tag")
-    latest.add_argument("releases")
+    commands.add_parser("require-newest")
     commands.add_parser("wait-for-ci")
     commands.add_parser("require-tag")
     commands.add_parser("keytool-sha256")
@@ -497,8 +522,8 @@ def main(argv: list[str]) -> None:
         tag = os.environ.get("GITHUB_REF_NAME", "")
         parse_tag(tag)
         write_outputs(version=tag[1:], version_code=version_code(os.environ.get("GITHUB_RUN_NUMBER")))
-    elif args.command == "is-latest":
-        write_outputs(latest=is_latest(args.tag, json.loads(Path(args.releases).read_text(encoding="utf-8"))))
+    elif args.command == "require-newest":
+        require_newest_command()
     elif args.command == "wait-for-ci":
         wait_for_ci_command()
     elif args.command == "require-tag":

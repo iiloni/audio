@@ -15,7 +15,7 @@ defaults:
   run:
     shell: bash
 
-# One at a time, so that each knows whether it is the latest.
+# One at a time, so that each knows what the one before has published.
 concurrency:
   group: audio-release
   queue: max
@@ -83,14 +83,12 @@ jobs:
       - name: Determine the version
         id: version
         run: python3 -I scripts/release.py metadata
-      - name: Require an unpublished version
+      - name: Require a newer version than all published ones
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-        run: |
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-            jq '[.[][] | {tag: .tag_name, draft}]' > "$RUNNER_TEMP/releases.json"
-          python3 -I scripts/release.py is-latest "$RELEASE_TAG" "$RUNNER_TEMP/releases.json"
+          AUDIO_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+        run: python3 -I scripts/release.py require-newest
       # Written again to publish them. Here, a failure costs no build.
       - name: Preview the release notes
         env:
@@ -203,7 +201,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ github.ref_name }}
       VERSION: ${{ needs.version.outputs.version }}
-      VERSION_CODE: ${{ needs.version.outputs.version_code }}
+      AUDIO_VERSION_CODE: ${{ needs.version.outputs.version_code }}
       CERT_SHA256: ${{ needs.android.outputs.cert_sha256 }}
     steps:
       # The release notes come from the history.
@@ -220,13 +218,6 @@ jobs:
         run: |
           cd release-assets
           sha256sum --check --strict -- "audio-$VERSION.apk.sha256"
-      # Again, as another release may have been published since the build began.
-      - name: Determine whether this is the latest release
-        id: releases
-        run: |
-          gh api --paginate --slurp "repos/$GITHUB_REPOSITORY/releases?per_page=100" |
-            jq '[.[][] | {tag: .tag_name, draft}]' > "$RUNNER_TEMP/releases.json"
-          python3 -I scripts/release.py is-latest "$RELEASE_TAG" "$RUNNER_TEMP/releases.json"
       - name: Write the release notes
         run: |
           python3 -I scripts/release.py changelog "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
@@ -236,7 +227,7 @@ jobs:
 
           Android package: \`org.iloni.audio\`
 
-          Android version code: $VERSION_CODE
+          Android version code: $AUDIO_VERSION_CODE
 
           Signing certificate SHA-256: \`$CERT_SHA256\`
 
@@ -247,22 +238,23 @@ jobs:
       # The commit that was built may no longer be what the tag names.
       - name: Require the tag at the built commit
         run: python3 -I scripts/release.py require-tag
+      # Again, as this may be a later attempt. It also fails if the version has been published.
+      - name: Require a newer version than all published ones
+        id: newest
+        run: python3 -I scripts/release.py require-newest
       - name: Create or resume the draft
+        env:
+          HAS_DRAFT: ${{ steps.newest.outputs.draft }}
         run: |
-          if ! draft=$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft); then
-            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Audio $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
-          elif [[ "$draft" == true ]]; then
+          if [[ "$HAS_DRAFT" == true ]]; then
             gh release edit "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           else
-            echo "::error::$RELEASE_TAG is already published, and is never overwritten."
-            exit 1
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Audio $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
           gh release upload "$RELEASE_TAG" --clobber -- \
             "release-assets/audio-$VERSION.apk" "release-assets/audio-$VERSION.apk.sha256" release-assets/audio-release.json
       - name: Publish the release
-        env:
-          LATEST: ${{ steps.releases.outputs.latest }}
         run: |
           python3 -I scripts/release.py require-tag
-          gh release edit "$RELEASE_TAG" --draft=false --latest="$LATEST"
+          gh release edit "$RELEASE_TAG" --draft=false --latest
           echo "Published [Audio $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG)." >> "$GITHUB_STEP_SUMMARY"

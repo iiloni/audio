@@ -182,7 +182,24 @@ class ReleaseTest(unittest.TestCase):
         tag = named(version, "Require a tag")
         self.assertEqual(tag["env"], {"REF_TYPE": "${{ github.ref_type }}"})
         self.assertEqual([bash(tag["run"], REF_TYPE=kind).returncode for kind in ("tag", "branch", "")], [0, 1, 1])
-        self.assertIn('git merge-base --is-ancestor "$GITHUB_SHA"', named(version, "Require a commit of the default branch")["run"])
+
+    def test_only_a_commit_of_main_goes_on(self):
+        script = named(self.jobs["version"], "Require a commit of the default branch")["run"]
+        identity = "-c user.name=t -c user.email=t@example.com -c commit.gpgSign=false"
+        commit = f"git {identity} commit --quiet --allow-empty -m"
+        # Off main after the clone, as main moves on while releases wait.
+        setup = f"""
+            git init --quiet --initial-branch=main origin
+            (cd origin; {commit} one; git checkout --quiet -b feat/x; {commit} two)
+            git clone --quiet origin clone
+            (cd origin; git checkout --quiet main; {commit} three)
+            cd clone
+        """
+        git = {"GIT_CONFIG_GLOBAL": os.devnull, "GIT_CONFIG_NOSYSTEM": "1", "DEFAULT_BRANCH": "main"}
+        for commit_, code in (("main", 0), ("main~1", 0), ("feat/x", 1)):
+            with self.subTest(commit_):
+                done = bash(f"{setup}\nGITHUB_SHA=$(git -C ../origin rev-parse {commit_})\n{script}", **git)
+                self.assertEqual((done.returncode, "::error::" in done.stdout), (code, code == 1), done.stderr)
 
     def test_only_publishing_can_write(self):
         for name, permissions in (("version", None), ("android", None), ("publish", {"contents": "write"})):
@@ -226,15 +243,15 @@ class ReleaseTest(unittest.TestCase):
     def test_nothing_published_is_overwritten(self):
         publish = self.jobs["publish"]
         names = [step.get("name") for step in publish["steps"]]
-        order = ("Check the downloaded APK", "Determine whether this is the latest release", "Require the tag at the built commit", "Create or resume the draft", "Publish the release")
+        order = ("Check the downloaded APK", "Require the tag at the built commit", "Require a newer version than all published ones", "Create or resume the draft", "Publish the release")
         self.assertEqual([names.index(name) for name in order], sorted(map(names.index, order)))
         self.assertIn("release.py require-tag\ngh release edit", named(publish, "Publish the release")["run"])
-        for drafts, code, called in (("exit 1", 0, "create"), ("echo true", 0, "edit"), ("echo false", 1, None)):
-            script = f'gh() {{ if [[ "$2" == view ]]; then ({drafts}); else echo "called $2"; fi; }}\n'
-            done = bash(script + named(publish, "Create or resume the draft")["run"], RELEASE_TAG="v0.1.0", VERSION="0.1.0")
-            with self.subTest(drafts):
-                self.assertEqual(done.returncode, code)
-                self.assertEqual(re.findall(r"called (\w+)", done.stdout), [called, "upload"] if called else [])
+        draft = named(publish, "Create or resume the draft")
+        self.assertEqual(draft["env"], {"HAS_DRAFT": "${{ steps.newest.outputs.draft }}"})
+        for has_draft, called in (("true", "edit"), ("false", "create")):
+            done = bash('gh() { echo "called $2"; }\n' + draft["run"], HAS_DRAFT=has_draft, RELEASE_TAG="v0.1.0", VERSION="0.1.0")
+            with self.subTest(has_draft):
+                self.assertEqual(re.findall(r"called (\w+)", done.stdout), [called, "upload"])
 
 
 @unittest.skipIf(yaml is None, "PyYAML is not installed; CI runs these.")

@@ -22,11 +22,12 @@ The native libraries in it are a few small ones of AndroidX. An APK for each pro
 ### The version code is the run number of the Release workflow
 
 1,300,000,000 plus the run number always rises, needs no commit to raise it, and stays in the range reserved for Audio. The price is that `release.yml` may never be
-renamed or replaced, and that a fix for an older version would get a higher code than a newer version that is already out. So only `main` is released.
+renamed or replaced, and that a fix for an older version would get a higher code than a newer version that is
+already out. So there are no such fixes: Release refuses a version, or a code, that is not above all published ones.
 
 ### A commit is tagged only after CI has passed for it
 
-Tags are never moved or reused, so a tag on a commit that fails uses up its version. Tag release therefore waits for `check` and `validation` on `main` first. Fetch
+Tags are never moved or reused, so a tag on a commit that fails uses up its version. (One whose release build fails still does: building it twice each time costs more than a skipped number.) Tag release therefore waits for `check` and `validation` on `main` first. Fetch
 tags at once, and lets Release start CI where it is missing. Here nothing starts CI: every merge has its own run, and one that failed or was cancelled is for a person to look at.
 
 ### Off means red

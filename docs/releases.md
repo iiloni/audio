@@ -102,7 +102,8 @@ gh workflow run tag-release.yml -R iiloni/audio --ref main -f version_type=minor
 
 1. **Tag release** takes the commit that `main` is on. It waits until CI's `check` and `validation` have passed for it there, and works out the next version. A separate job, which can
    write but runs no code of the repository, creates the tag and starts Release.
-2. **Release** requires a release tag on a commit of `main`, a version that is not published yet, and the same pass of CI, as a tag can also be pushed by hand.
+2. **Release** requires a release tag on a commit of `main`, a version and a version code above all published ones, and the same pass of CI, as a tag
+   can also be pushed by hand.
 3. It builds `stableRelease`. The key is in a temporary file only for the steps that need it, and is removed even if they fail.
 4. It checks the APK before anything is published:
 
@@ -114,7 +115,7 @@ gh workflow run tag-release.yml -R iiloni/audio --ref main -f version_type=minor
    | It is the optimized `stableRelease`, as one APK | Gradle's description, and the marker that R8 leaves in the code |
 
 5. It uploads the three files to a draft with the release notes, and publishes that if the tag still names the commit that was built. The notes list the Conventional Commits since the
-   last version. The release becomes GitHub's latest unless a higher version is out.
+   last version. The release is then GitHub's latest.
 
 ### If it stops
 
@@ -124,12 +125,14 @@ gh workflow run tag-release.yml -R iiloni/audio --ref main -f version_type=minor
 | Release did not start | `gh workflow run release.yml -R iiloni/audio --ref v0.1.0`, with the tag that Tag release has created |
 | Release, at a build or a download | Run the failed jobs of the same run again: `gh run rerun <run> --failed`. The version code stays the same. |
 | Release, at a check of the APK | Merge a fix and release the next version. The tag stays without a release. |
-| Release, while publishing | Run the failed jobs again. It goes on with its draft. |
+| Release, while publishing | Run the failed jobs again, and it goes on with its draft. After a week the built APK is gone: then run all jobs, without `--failed`. |
+| Release, as its version code is too low | Another version was published in between. Start Release anew on the tag, as if it had not started. |
+| Release, as a higher version is published | Release the next version from `main`. |
 | After it was published | It is never changed. Release a new version. |
 
-Do not start Tag release again to repair a run: that makes another version.
+Tag release refuses a commit that has a release tag already, and one that is older than the last release.
 
 ## Build one here
 
 `./scripts/dev.sh build stable release` makes an unsigned APK. It is signed only with the variables in [rules/builds.md](rules/builds.md), "Signing". To try that, use a
-throwaway key, `--no-configuration-cache`, which would otherwise store the passwords, and never install the result over the published app.
+throwaway key, and add `--no-configuration-cache`, as that cache would store the passwords. Never install the result over the published app.
