@@ -26,6 +26,20 @@ between all of them.
 `android` takes no slot and waits for no memory: whoever runs it is waiting to try the app. It waits only for a build in progress in the
 same worktree, and gives that lock back before it installs. `format` does not queue either.
 
+## Installing on a device
+
+`./scripts/dev.sh android` installs Audio Dev on one device and opens it.
+
+- **Which device:** the one that `--target` or `ANDROID_SERIAL` names, by its serial, the start of one, or part of the model's name. Without
+  a name, a person at a terminal gets the only phone or tablet, or is asked. An agent gets an error, as the connected phone is
+  usually the owner's. Nobody is given an emulator unasked, because it usually belongs to an agent.
+- **What it sends:** only what differs from the build on the device, or the whole app if that fails or the two differ too much. Over the
+  network it says how much has arrived.
+- **If it fails:** a refused install keeps the app that was there, with its data. An app that is installed but does not open is
+  reported, and the command still succeeds.
+
+This is `scripts/android-device.sh`, one of the files that `foundation.json` lists: copies from `iiloni/foundation`, never edited here.
+
 ## Memory
 
 A run also waits until there is memory for its build (`scripts/build-memory.py`).

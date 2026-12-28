@@ -4,6 +4,7 @@ machine's memory are made up, and the queue is a private one."""
 import fcntl
 import os
 import re
+import select
 import shutil
 import subprocess
 import sys
@@ -18,20 +19,48 @@ from fake_machine import FakeMachine  # noqa: E402
 
 SCRIPTS = Path(__file__).resolve().parents[1]
 PHONE = "R5CX"
+EMULATOR = "emulator-5554"
+DEVICES = {
+    PHONE: f"{PHONE} device usb:1-1 product:one model:Slab_One device:granite transport_id:1",
+    EMULATOR: f"{EMULATOR} device product:sdk_gphone64 model:sdk_gphone64 device:emu64xa transport_id:2",
+    "GONE": "GONE offline transport_id:3",
+}
+# What the shared script takes for a sign that an agent runs it. Agents often run these tests.
+AGENT_VARIABLES = ("AI_AGENT", "CLAUDECODE", "CODEX_THREAD_ID", "ANTIGRAVITY_AGENT")
 
 # Notes its arguments and who holds the slots, and waits if asked to.
 FAKE_GRADLEW = """#!/usr/bin/env bash
 echo "gradle $*" >> "$FAKE_LOG"
 cat "$DEV_TURN_DIR"/slot-1.lock >> "$FAKE_LOG.slot" 2>/dev/null
 while [[ -e $FAKE_LOG.gate ]]; do sleep 0.05; done
+[[ ! $1 =~ ^:app:assembleDev(Debug|Release)$ ]] || {
+    type=${BASH_REMATCH[1],,}
+    mkdir -p "app/build/outputs/apk/dev/$type"
+    echo "$type" > "app/build/outputs/apk/dev/$type/app-dev-$type.apk"
+}
 """
-FAKE_ADB = f"""#!/usr/bin/env bash
-if [[ $1 == devices ]]; then
-    printf 'List of devices attached\\n{PHONE}\\tdevice\\nemulator-5554\\tdevice\\nGONE\\toffline\\n'
-else
-    echo "adb $*" >> "$FAKE_LOG"
-    [[ $* != *"am start"* ]] || {{ echo "${{FAKE_START:-Starting}}"; exit "${{FAKE_START_CODE:-0}}"; }}
-fi
+# Notes what changes a device, with the device's serial. What it has installed is in a file.
+FAKE_ADB = """#!/usr/bin/env bash
+installed=$FAKE_LOG.installed
+case "$1 ${2:-}" in
+    "devices "*) printf 'List of devices attached\\n%s\\n' "$FAKE_DEVICES" ;;
+    "help ") echo "--fastdeploy: use fast deploy" ;;
+    "install "*)
+        echo "$ANDROID_SERIAL $*" >> "$FAKE_LOG"
+        flock -n "$FAKE_BUILD_LOCK" true || echo "the build lock is still held" >> "$FAKE_LOG"
+        [[ -z ${FAKE_REFUSAL:-} ]] || { echo "$FAKE_REFUSAL" >&2; exit 1; }
+        cp "${!#}" "$installed"
+        echo Success
+        ;;
+    "shell pm path "*) [[ ! -e $installed ]] || echo "package:$installed"; echo asked ;;
+    "shell cksum") cksum "$3" ;;
+    "shell am")
+        echo "$ANDROID_SERIAL $*" >> "$FAKE_LOG"
+        echo "${FAKE_START:-Starting}"
+        exit "${FAKE_START_CODE:-0}"
+        ;;
+    *) echo "$ANDROID_SERIAL $*" >> "$FAKE_LOG" ;;
+esac
 """
 FAKE_JAVA = """#!/usr/bin/env bash
 echo "    java.specification.version = 21" >&2
@@ -52,7 +81,7 @@ class DevTest(unittest.TestCase):
         self.root = Path(folder.name).resolve()
         self.machine = FakeMachine(self.root, available_gb=30)
         self.checkout = self.machine.checkout("audio", "checkout")
-        for name in ("dev.sh", "build-memory.py"):
+        for name in ("dev.sh", "android-device.sh", "build-memory.py"):
             executable(self.checkout / "scripts" / name, (SCRIPTS / name).read_text(encoding="utf-8"))
         shutil.copytree(SCRIPTS.parent / "gradle/wrapper", self.checkout / "gradle/wrapper")
         executable(self.checkout / "gradlew", FAKE_GRADLEW)
@@ -71,8 +100,10 @@ class DevTest(unittest.TestCase):
             "AUDIO_PROC": str(self.machine.proc),
             "AUDIO_POLL": "0.05",
             "FAKE_LOG": str(self.log),
+            "FAKE_DEVICES": "\n".join(DEVICES.values()),
+            "FAKE_BUILD_LOCK": str(self.checkout / ".git/audio-build.lock"),
         }
-        for name in ("JAVA_HOME", "ANDROID_SERIAL", "GITHUB_ACTIONS", "AUDIO_TEST_SLOTS", "AUDIO_BUILD_MEMORY_MB"):
+        for name in (*AGENT_VARIABLES, "JAVA_HOME", "ANDROID_SERIAL", "GITHUB_ACTIONS", "AUDIO_TEST_SLOTS", "AUDIO_BUILD_MEMORY_MB"):
             self.env.pop(name, None)
 
     def start(self, *args: str, **env: str) -> subprocess.Popen:
@@ -93,6 +124,36 @@ class DevTest(unittest.TestCase):
         process = self.start(*args, **env)
         output, _ = process.communicate(timeout=30)
         return process.returncode, output
+
+    def run_on_terminal(self, *args: str, keys: str = "", **env: str) -> tuple[int, str]:
+        """Runs dev.sh on a terminal of its own, and types the next key each time it asks."""
+        ours, theirs = os.openpty()
+        self.addCleanup(os.close, ours)
+        process = subprocess.Popen(
+            [str(self.checkout / "scripts/dev.sh"), *args],
+            env={**self.env, **env},
+            stdin=theirs,
+            stdout=theirs,
+            stderr=theirs,
+        )
+        os.close(theirs)
+        self.addCleanup(process.wait)
+        self.addCleanup(process.kill)
+        output, pending = b"", list(keys)
+        deadline = time.monotonic() + 30
+        while True:
+            ready, _, _ = select.select([ours], [], [], max(0, deadline - time.monotonic()))
+            self.assertTrue(ready, f"It took too long: {output.decode()}")
+            try:
+                read = os.read(ours, 4096)
+            except OSError:  # Everything that had the terminal open is gone.
+                read = b""
+            if not read:
+                return process.wait(timeout=20), output.decode().replace("\r", "")
+            output += read
+            if output.endswith(b"]: "):
+                self.assertTrue(pending, f"It asked: {output.decode()}")
+                os.write(ours, pending.pop(0).encode())
 
     def logged(self) -> list[str]:
         return self.log.read_text(encoding="utf-8").splitlines() if self.log.exists() else []
@@ -228,6 +289,18 @@ class DevTest(unittest.TestCase):
         self.assertEqual(self.run_dev("build", "dev", "fast")[0], 2)
 
     # --- android ---
+    # Foundation tests the shared script itself. These are about how dev.sh uses it.
+
+    def apk(self, build_type: str = "debug") -> str:
+        return str(self.checkout / f"app/build/outputs/apk/dev/{build_type}/app-dev-{build_type}.apk")
+
+    def steps(self, serial: str = PHONE) -> list[str]:
+        """What a run that goes well does."""
+        return [
+            "gradle :app:assembleDevDebug",
+            f"{serial} install -r -t --fastdeploy {self.apk()}",
+            f"{serial} shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity",
+        ]
 
     def test_android_neither_queues_nor_waits_for_memory(self):
         self.hold("queue.lock")
@@ -235,34 +308,73 @@ class DevTest(unittest.TestCase):
         self.machine.set_available(1)
         code, output = self.run_dev("android", "--target", PHONE)
         self.assertEqual(code, 0, output)
-        apk = self.checkout / "app/build/outputs/apk/dev/debug/app-dev-debug.apk"
-        self.assertEqual(
-            self.logged(),
-            [
-                "gradle :app:assembleDevDebug",
-                f"adb -s {PHONE} install -r {apk}",
-                f"adb -s {PHONE} shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity",
-            ],
-        )
+        # The fake adb would also have noted a build lock that is still held.
+        self.assertEqual(self.logged(), self.steps())
 
     def test_android_static_installs_the_optimized_dev_app(self):
-        self.assertEqual(self.run_dev("android", "--static", f"--target={PHONE}")[0], 0)
+        code, output = self.run_dev("android", "--static", f"--target={PHONE}")
+        self.assertEqual(code, 0, output)
         self.assertEqual(self.logged()[0], "gradle :app:assembleDevRelease")
-        self.assertTrue(self.logged()[1].endswith("/dev/release/app-dev-release.apk"))
+        self.assertEqual(self.logged()[1], f"{PHONE} install -r -t --fastdeploy {self.apk('release')}")
 
-    def test_android_does_nothing_without_a_connected_device_by_name(self):
-        for args, code in (((), 1), (("--target", "GONE"), 1), (("--target", "R5"), 1), (("--target",), 2), (("--target=",), 2)):
-            with self.subTest(args):
-                self.assertEqual(self.run_dev("android", *args)[0], code)
+    def test_android_picks_nothing_for_an_agent(self):
+        code, output = self.run_dev("android", FAKE_DEVICES=DEVICES[PHONE])
+        self.assertEqual(code, 1, output)
+        self.assertIn(f"{PHONE} (Slab_One)", output)
+        for name in AGENT_VARIABLES:
+            with self.subTest(name):
+                code, output = self.run_on_terminal("android", FAKE_DEVICES=DEVICES[PHONE], **{name: "1"})
+                self.assertEqual(code, 1, output)
+                self.assertIn("--target", output)
         self.assertEqual(self.logged(), [])
-        self.assertEqual(self.run_dev("android", ANDROID_SERIAL=PHONE)[0], 0)
 
-    def test_android_fails_if_the_app_does_not_open(self):
+    def test_android_takes_the_phone_for_a_person_and_leaves_the_emulator(self):
+        code, output = self.run_on_terminal("android")
+        self.assertEqual(code, 0, output)
+        self.assertIn(f"Using {PHONE} (Slab_One).", output)
+        self.assertEqual(self.logged(), self.steps())
+
+    def test_android_asks_a_person_before_it_takes_an_emulator(self):
+        code, output = self.run_on_terminal("android", keys="\x04", FAKE_DEVICES=DEVICES[EMULATOR])
+        self.assertEqual(code, 1, output)
+        self.assertEqual(self.logged(), [])
+        code, output = self.run_on_terminal("android", keys="1", FAKE_DEVICES=DEVICES[EMULATOR])
+        self.assertEqual(code, 0, output)
+        self.assertEqual(self.logged(), self.steps(EMULATOR))
+
+    def test_android_takes_part_of_a_name(self):
+        for args, env in ((("--target", "slab"), {}), (("--target=R5",), {}), ((), {"ANDROID_SERIAL": "Slab One"})):
+            with self.subTest(args=args, env=env):
+                self.log.unlink(missing_ok=True)
+                code, output = self.run_dev("android", *args, **env)
+                self.assertEqual(code, 0, output)
+                self.assertEqual(self.logged(), self.steps())
+
+    def test_android_prefers_the_target_to_the_environment(self):
+        self.assertEqual(self.run_dev("android", "--target", PHONE, ANDROID_SERIAL=EMULATOR)[0], 0)
+        self.assertEqual(self.logged(), self.steps())
+
+    def test_android_builds_nothing_without_a_device_that_is_ready(self):
+        for args, code in ((("--target", "GONE"), 1), (("--target", "other"), 1), (("--target",), 2), (("--target=",), 2)):
+            with self.subTest(args):
+                # An empty name must not fall back to this one.
+                self.assertEqual(self.run_dev("android", *args, ANDROID_SERIAL=PHONE)[0], code)
+        self.assertEqual(self.logged(), [])
+
+    def test_android_fails_and_opens_nothing_if_the_install_fails(self):
+        said = "adb: failed to install: INSTALL_FAILED_UPDATE_INCOMPATIBLE"
+        code, output = self.run_dev("android", "--target", PHONE, FAKE_REFUSAL=said)
+        self.assertEqual(code, 1, output)
+        self.assertIn(said, output)
+        self.assertIn("NOT installed", output)
+        self.assertFalse(any("am start" in line for line in self.logged()), "It opened the app after all.")
+
+    def test_android_says_if_the_app_does_not_open(self):
         for said, exit_code in (("Error: Activity class does not exist.", "0"), ("device 'R5CX' not found", "1")):
             with self.subTest(said):
-                code, output = self.run_dev("android", "--target", PHONE, FAKE_START=said, FAKE_START_CODE=exit_code)
-                self.assertEqual(code, 1)
+                _, output = self.run_dev("android", "--target", PHONE, FAKE_START=said, FAKE_START_CODE=exit_code)
                 self.assertIn(said, output)
+                self.assertIn("did not open", output)
 
 
 if __name__ == "__main__":

@@ -13,6 +13,7 @@ changing architecture. If the spec or a decision no longer holds, update it in t
 | --- | --- |
 | `app` | The only module, `org.iloni.audio`. `src/main` has the app, `src/dev` what only Audio Dev has, `src/test` the unit tests. |
 | `scripts` | `dev.sh` (every build command), `worktree.sh`, `build-memory.py`, the CI gate, and their tests (`scripts/tests`). |
+| `foundation.json` | The files copied from `iiloni/foundation`, now `scripts/android-device.sh`. Never edit those here (`docs/rules/ci-releases.md`). |
 | `tools` | `autoeq-sync`, which makes the committed AutoEq catalog. Its README says how to update that. |
 | `docs` | `spec.md` (the product and its DSP), `decisions/` (ADRs), `rules/` (below). |
 
@@ -57,8 +58,9 @@ and give queued commands a long timeout or run them in the background.
   `.method` for one test.
 - `./scripts/dev.sh lint`: Android lint and the formatting check.
 - `./scripts/dev.sh build [dev|stable] [debug|release]`: assemble an APK.
-- `./scripts/dev.sh android --target <serial>`: install Audio Dev on that device and open it. `--static` installs the
-  optimized `devRelease` in its place and keeps its data. It never queues.
+- `./scripts/dev.sh android --target <device>`: install Audio Dev on that device and open it. The name is a serial, or part of
+  a serial or model. An agent always has to give one. `--static` installs the optimized `devRelease` in its place and keeps
+  its data. It never queues.
 - `python3 -I -m unittest discover -s scripts/tests`: the scripts' own tests, which `check` includes. They need no build.
 
 What must never happen, as others build and test on the same machine and devices:
