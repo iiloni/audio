@@ -3,4 +3,17 @@
 <resources>
     <string name="dev_badge">DEV</string>
     <string name="version">Version %1$s (%2$d)</string>
+
+    <!-- Why a GraphicEQ text file cannot be imported. A point is a pair such as "20 -7.4". -->
+    <string name="graphic_eq_unreadable">The file can\'t be opened. It may have been moved or deleted.</string>
+    <string name="graphic_eq_too_large">The file is larger than %1$d KB, so it isn\'t a GraphicEQ file.</string>
+    <string name="graphic_eq_not_text">This isn\'t a text file.</string>
+    <string name="graphic_eq_none">The file has no \"GraphicEQ:\" line. In AutoEq, choose the file that ends in GraphicEQ.txt.</string>
+    <string name="graphic_eq_several">The file has more than one \"GraphicEQ:\" line.</string>
+    <string name="graphic_eq_unsupported_line">Line %1$d can\'t be imported: \"%2$s\"</string>
+    <string name="graphic_eq_too_few_points">The curve needs at least two points.</string>
+    <string name="graphic_eq_not_a_point">Point %1$d isn\'t a frequency and a gain: \"%2$s\"</string>
+    <string name="graphic_eq_frequency_out_of_range">Point %1$d has a frequency outside %3$d to %4$d Hz: \"%2$s\"</string>
+    <string name="graphic_eq_gain_out_of_range">Point %1$d has a gain outside %3$d to %4$d dB: \"%2$s\"</string>
+    <string name="graphic_eq_not_ascending">Point %1$d isn\'t higher in frequency than the one before it: \"%2$s\"</string>
 </resources>

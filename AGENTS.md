@@ -13,6 +13,7 @@ changing architecture. If the spec or a decision no longer holds, update it in t
 | --- | --- |
 | `app` | The only module, `org.iloni.audio`. `src/main` has the app, `src/dev` what only Audio Dev has, `src/test` the unit tests. |
 | `scripts` | `dev.sh` (every build command), `worktree.sh`, `build-memory.py`, the CI gate, and their tests (`scripts/tests`). |
+| `tools` | `autoeq-sync`, which makes the committed AutoEq catalog. Its README says how to update that. |
 | `docs` | `spec.md` (the product and its DSP), `decisions/` (ADRs), `rules/` (below). |
 
 The app's packages, each with one job, are listed in `docs/rules/app.md`.
