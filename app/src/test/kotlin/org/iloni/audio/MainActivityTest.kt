@@ -3,6 +3,9 @@ package org.iloni.audio
 import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -20,6 +24,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.iloni.audio.data.ProfileId
 import org.iloni.audio.data.ThemeMode
+import org.iloni.audio.dsp.GraphicEqPreset
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -46,6 +51,11 @@ class MainActivityTest {
     fun awaitSettings() =
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithText("DEV").fetchSemanticsNodes().isNotEmpty()
+        }
+
+    private fun awaitTune() =
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Limiter").fetchSemanticsNodes().isNotEmpty()
         }
 
     @Test
@@ -104,6 +114,39 @@ class MainActivityTest {
 
         item("Settings").assertIsSelected()
         assertSame(activity, compose.activity)
+    }
+
+    @Test
+    fun `what is open on Tune outlasts unfolding and a new activity`() {
+        awaitTune()
+        item("Limiter").performScrollTo().performClick()
+        item("Dynamics").performClick()
+
+        RuntimeEnvironment.setQualifiers("w750dp-h830dp")
+        compose.waitForIdle()
+        assertPlaceOnTune()
+
+        compose.activityRule.scenario.recreate()
+        awaitTune()
+        assertPlaceOnTune()
+    }
+
+    private fun assertPlaceOnTune() {
+        item("Dynamics").assertIsSelected()
+        item("Limiter").assert(expectValue(SemanticsProperties.StateDescription, "Controls shown"))
+        item("Bass Tuner").assert(expectValue(SemanticsProperties.StateDescription, "Controls hidden"))
+    }
+
+    @Test
+    fun `Tune changes the active profile, and what is stored`() {
+        awaitTune()
+        item("Bass boost").performScrollTo().performClick()
+
+        val profiles = (compose.activity.application as AudioApplication).container.profiles
+        compose.waitUntil(timeoutMillis = 10_000) {
+            val active = runBlocking { profiles.library.first() }.run { profile(activeId) }
+            active?.settings?.graphicEq?.preset == GraphicEqPreset.BASS_BOOST
+        }
     }
 
     @Test

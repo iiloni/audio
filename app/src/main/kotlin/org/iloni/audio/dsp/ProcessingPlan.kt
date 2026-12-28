@@ -115,7 +115,7 @@ private fun maxPositiveGainDb(
         max(it ?: 0f, 0f)
     }
 
-private fun List<EqBandSpec>.gainAtDb(frequencyHz: Float): Float = find { frequencyHz <= it.cutoffHz }?.gainDb ?: 0f
+internal fun List<EqBandSpec>.gainAtDb(frequencyHz: Float): Float = find { frequencyHz <= it.cutoffHz }?.gainDb ?: 0f
 
 /** Off is also neutral, in case a device does not go by the flag. */
 private fun LimiterSettings.toSpec() =

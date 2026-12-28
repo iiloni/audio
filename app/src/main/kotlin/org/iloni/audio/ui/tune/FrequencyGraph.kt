@@ -1,0 +1,169 @@
+package org.iloni.audio.ui.tune
+
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import org.iloni.audio.R
+import org.iloni.audio.dsp.GraphicEqSettings
+import org.iloni.audio.dsp.ProcessingPlan
+import org.iloni.audio.dsp.ProcessingSettings
+import org.iloni.audio.dsp.equalizerGainDb
+import org.iloni.audio.dsp.gainBeforeDynamicsDb
+import org.iloni.audio.visualizer.SpectrumFrame
+import org.iloni.audio.visualizer.SpectrumPoints
+
+/** What the graph draws beside the spectrum, worked out once for each change and not for each frame. */
+internal class GraphCurves(
+    val settings: ProcessingSettings?,
+    plan: ProcessingPlan?,
+) {
+    /** The equalizers together, at [SpectrumPoints.frequenciesHz]. */
+    val gainsDb =
+        FloatArray(SpectrumPoints.count) {
+            settings?.equalizerGainDb(SpectrumPoints.frequenciesHz[it])?.toFloat() ?: 0f
+        }
+
+    /** What brings a level from before the effect to where Band Dynamics compares it with its thresholds. */
+    val gainBeforeDynamicsDb: (Double) -> Float = { hz -> plan?.gainBeforeDynamicsDb(hz) ?: 0f }
+
+    val gainsBeforeDynamicsDb =
+        FloatArray(SpectrumPoints.count) { gainBeforeDynamicsDb(SpectrumPoints.frequenciesHz[it]) }
+}
+
+/**
+ * The spectrum of what plays, behind the curve of all equalizers and the ranges of Band Dynamics, from 20 Hz to 20 kHz.
+ *
+ * In [mode] a finger drags the bands of the graphic equalizer up and down, or the ranges and their thresholds. All of that is
+ * also in the cards, with every value, so for assistive technology this is a picture with a description.
+ *
+ * @param settings null while nothing is processed
+ * @param frame read while drawing, so that a new one draws and does not recompose
+ * @param canGrabAnywhere whether a finger may go down anywhere above or below what it drags. Not if the graph scrolls with the
+ * page, which could then not be scrolled there.
+ */
+@Composable
+fun FrequencyGraph(
+    settings: ProcessingSettings?,
+    plan: ProcessingPlan?,
+    mode: GraphMode,
+    frame: () -> SpectrumFrame?,
+    actions: TuneActions,
+    modifier: Modifier = Modifier,
+    canGrabAnywhere: Boolean = true,
+) {
+    val curves = remember(settings, plan) { GraphCurves(settings, plan) }
+    var held by remember { mutableStateOf<GraphHandle?>(null) }
+    // The scale stays as it is under a finger, which would otherwise lose what it holds.
+    val span = remember { mutableFloatStateOf(0f) }
+    if (held == null) span.floatValue = GraphScale.gainSpanFor(curves.gainsDb)
+    val style = rememberGraphStyle()
+    val label = held?.let { heldLabel(it, settings) }
+    val description = graphDescription(settings, curves)
+    val drags by rememberUpdatedState(
+        GraphDrags(
+            settings = settings,
+            mode = mode,
+            layout = { size -> style.layout(size, span.floatValue) },
+            canGrabAnywhere = canGrabAnywhere,
+            actions = actions,
+            onHold = { held = it },
+        ),
+    )
+
+    Canvas(
+        modifier =
+            modifier
+                .clip(style.shape)
+                .background(style.background)
+                .semantics { contentDescription = description }
+                .pointerInput(Unit) { detectGraphDrags { drags } },
+    ) {
+        drawGraph(style, style.layout(size, span.floatValue), curves, mode, frame(), held, label)
+    }
+}
+
+/** The numbers of what is held, as the finger hides it. */
+@Composable
+private fun heldLabel(
+    handle: GraphHandle,
+    settings: ProcessingSettings?,
+): String? {
+    val ranges = settings?.bandDynamics?.ranges ?: return null
+
+    @Composable
+    fun edges(index: Int) =
+        ranges.getOrNull(index)?.let {
+            stringResource(
+                R.string.graph_range_value,
+                ValueUnit.Frequency.format(it.lowHz),
+                ValueUnit.Frequency.format(it.highHz),
+            )
+        }
+    return when (handle) {
+        is GraphHandle.EqBand -> {
+            stringResource(
+                R.string.graph_band_value,
+                ValueUnit.Frequency.format(GraphicEqSettings.CENTERS_HZ[handle.index]),
+                ValueUnit.Gain.format(settings.graphicEq.gainsDb[handle.index]),
+            )
+        }
+
+        is GraphHandle.LowEdge -> {
+            edges(handle.range)
+        }
+
+        is GraphHandle.HighEdge -> {
+            edges(handle.range)
+        }
+
+        is GraphHandle.WholeRange -> {
+            edges(handle.range)
+        }
+
+        is GraphHandle.Threshold -> {
+            ranges.getOrNull(handle.range)?.let { ValueUnit.Level.format(it.dynamics.thresholdDb) }
+        }
+    }
+}
+
+@Composable
+private fun graphDescription(
+    settings: ProcessingSettings?,
+    curves: GraphCurves,
+): String {
+    if (settings == null) return stringResource(R.string.graph_description_flat)
+    val curve =
+        stringResource(
+            R.string.graph_description,
+            ValueUnit.Gain.format(curves.gainsDb.min()),
+            ValueUnit.Gain.format(curves.gainsDb.max()),
+        )
+    val ranges =
+        settings.bandDynamics
+            .takeIf { it.isOn }
+            ?.ranges
+            .orEmpty()
+    if (ranges.isEmpty()) return curve
+    val list =
+        ranges.map {
+            stringResource(
+                R.string.graph_description_range,
+                ValueUnit.Frequency.format(it.lowHz),
+                ValueUnit.Frequency.format(it.highHz),
+                ValueUnit.Level.format(it.dynamics.thresholdDb),
+            )
+        }
+    return stringResource(R.string.graph_description_ranges, curve, list.joinToString())
+}

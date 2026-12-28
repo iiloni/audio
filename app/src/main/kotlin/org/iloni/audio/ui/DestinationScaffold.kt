@@ -50,11 +50,7 @@ fun PlaceholderScreen(
     modifier: Modifier = Modifier,
 ) {
     val text =
-        when (destination) {
-            Destination.Tune -> R.string.tune_placeholder
-            Destination.Profiles -> R.string.profiles_placeholder
-            Destination.Settings -> R.string.settings_placeholder
-        }
+        if (destination == Destination.Profiles) R.string.profiles_placeholder else R.string.settings_placeholder
     DestinationScaffold(destination, appInfo.isDev, modifier) { insets ->
         Column(
             modifier =

@@ -20,6 +20,8 @@ fun AudioApp(
     switcher: ProfileSwitcherState,
     switcherActions: ProfileSwitcherActions,
     modifier: Modifier = Modifier,
+    /** The screen Tune, which can open the profile switcher. */
+    tune: @Composable (onOpenSwitcher: () -> Unit) -> Unit,
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.Tune) }
     var isSwitcherOpen by rememberSaveable { mutableStateOf(false) }
@@ -33,7 +35,12 @@ fun AudioApp(
         onOpenSwitcher = { isSwitcherOpen = true },
         modifier = modifier,
     ) {
-        destinations.SaveableStateProvider(destination) { PlaceholderScreen(destination, appInfo) }
+        destinations.SaveableStateProvider(destination) {
+            when (destination) {
+                Destination.Tune -> tune { isSwitcherOpen = true }
+                Destination.Profiles, Destination.Settings -> PlaceholderScreen(destination, appInfo)
+            }
+        }
     }
     if (isSwitcherOpen) {
         ProfileSwitcherSheet(
