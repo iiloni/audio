@@ -30,6 +30,7 @@ paths:
 - Math (bins, filler bands, headroom, interpolation) is plain Kotlin with unit tests, and needs no device.
 - Say in the name or the type what a number is: `Db`, `Hz`, `Ms`.
 - What a `dumpsys` output looks like differs by device and Android version. A parser returns nothing for what it does not know.
+- **Never run `dumpsys media.audio_flinger` without `android.permission.DUMP`.** The audio server remembers a refusal until it restarts, so granting the permission afterwards would not help.
 - The visualizer runs only while its screen is visible, and only with the microphone permission.
 
 ## Clean room

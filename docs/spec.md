@@ -130,9 +130,19 @@ its band to the neutral values; `enabled` does nothing.
      effect has to follow.
    - Any app can send these broadcasts, so the package in them is only a label, session 0 is refused, and at most 16 sessions are kept.
    - Open sessions are saved until the device restarts, because a player announces each only once and the app's process can end while it plays.
-2. **Enhanced, with Shizuku or one ADB command:** a `NotificationListenerService` and `android.permission.DUMP` to read the active sessions from `dumpsys
-   media.audio_flinger`. The parser is a module of its own and returns nothing for what it does not recognize, as the format changes between
-   versions.
+2. **Enhanced, with Shizuku or one ADB command:** `android.permission.DUMP` to read the active sessions from `dumpsys media.audio_flinger`, and a
+   `NotificationListenerService` to know when to look **(probe)**. It is optional, and the app never asks for it on its own.
+   - The permission is granted once, and stays when the device restarts. So Shizuku only runs the command that grants it, which the app also shows for ADB, and need not
+     keep running.
+   - **Notifications are never received.** The access is only for the media sessions that Android ties to it: which app starts or stops playing. The manifest turns every
+     type of notification off, and what plays is not read either.
+   - The app looks when a player starts or stops and when a session is announced or closed, not all the time. If a player says it plays but has no sound yet, it
+     looks twice more.
+   - Only sessions of installed apps with media playback count: no calls, alarms, notifications or games, and nothing of the system.
+   - The parser is a module of its own and returns nothing for what it does not recognize, as the format changes between versions.
+   - Found and announced sessions are one list, each session once, and 16 at most. What was found comes first when there are too many.
+   - Without the permission or the access, or when either is taken away, the announced sessions remain, and a state says what is missing for Settings and Diagnostics.
+     Android tells no app that a permission was granted or revoked over ADB, so that shows at the next look or when a screen asks.
 
 ### 3.6 The visualizer
 
