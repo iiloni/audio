@@ -1,0 +1,84 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The temporary hardware test tool (AUD-7). It is only in devDebug: delete src/devDebug and src/testDevDebug to remove it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
+
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
+    <!-- Whether Samsung's sound apps are installed, which is all that is read about them. -->
+    <queries>
+        <package android:name="com.sec.android.app.soundalive" />
+        <package android:name="com.samsung.android.soundassistant" />
+        <package android:name="com.sec.hearingadjust" />
+    </queries>
+
+    <application>
+        <!-- Anyone may open it, so it reads nothing from its intent. -->
+        <activity
+            android:name=".probe.ProbeActivity"
+            android:exported="true"
+            android:label="Audio probes"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity="org.iloni.audio.probe"
+            android:turnScreenOn="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!--
+            Commands from adb. The shell holds DUMP, and no installed app can without the owner's adb. In a task of its
+            own: in the screen's, a second command would only bring that to the front.
+        -->
+        <activity
+            android:name=".probe.ProbeCommandActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.NoDisplay" />
+        <receiver
+            android:name=".probe.ProbeCommandReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
+        <!-- Players send these themselves, so no permission can be asked of them. It only records what they say. -->
+        <receiver
+            android:name=".probe.SessionReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />
+                <action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />
+            </intent-filter>
+        </receiver>
+
+        <service
+            android:name=".probe.SoakService"
+            android:exported="false"
+            android:foregroundServiceType="mediaPlayback|specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Applies sound effects to other apps' playback while they are in front" />
+        </service>
+        <service
+            android:name=".probe.RecorderService"
+            android:exported="false"
+            android:foregroundServiceType="specialUse">
+            <property
+                android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
+                android:value="Records which audio outputs and cars connect, for a hardware test" />
+        </service>
+    </application>
+
+</manifest>

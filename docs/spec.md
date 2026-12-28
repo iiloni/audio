@@ -3,8 +3,8 @@
 What Audio is, what v1 contains, and how it processes sound. It is the authority on scope: change it in the same pull request as a decision
 that departs from it. Why the foundations are what they are is in [ADR 0001](decisions/0001-architecture.md).
 
-Statements marked **(probe)** are assumptions until Milestone 0 has tested them on both devices. The results go in `docs/hardware-probes.md`, and
-this page is then corrected.
+Statements marked **(probe)** are assumptions that have not been tested on the devices yet. The results so far, and what is still open, are in
+[hardware-probes.md](hardware-probes.md); what AOSP's source says is in [dsp-reference.md](dsp-reference.md).
 
 ## 1. Overview
 
@@ -28,9 +28,10 @@ Audio is a native Android app, without root, that replaces Wavelet for its owner
 
 - **Phone:** Galaxy Z Fold 7, Android 17 (API 37). A narrow cover screen and a large inner one, 600 dp and wider.
 - **Tablet:** Galaxy Tab S8+, Android 16 (API 36), its last major version.
-- The two are likely to have different audio effect HALs, the newer AIDL and the older HIDL **(probe)**, so everything is tested on both.
-- **Headphones:** Sony WF-1000XM4 and Sennheiser Momentum 4 Wireless, with Bluetooth absolute volume on. Sound then reaches the effects at full
-  scale, so a limiter's threshold means the same at every volume.
+- The two have different audio effect HALs: the phone the newer AIDL, the tablet the older HIDL. So everything is tested on both.
+- **Headphones:** Sony WF-1000XM4 and Sennheiser Momentum 4 Wireless, with Bluetooth absolute volume on.
+- **Volume:** by AOSP's source, an effect on a player's session applies the volume itself, after the limiter. So a threshold means the same at every volume, on any output.
+  This does not hold for an effect on session 0, whose sound already has the volume in it.
 - **Car:** wired Android Auto mostly, at times a wireless adapter or plain Bluetooth. The car's own equalizer is flat.
 - **Sources:** Spotify, YouTube and YouTube Music.
 - Samsung's Dolby Atmos may be on. How it interacts is to be probed, and the app points out the conflict.
@@ -83,12 +84,15 @@ Bass Tuner belongs in the post-EQ so that it never competes with Band Dynamics f
 - `safetyMargin` is 1.0 dB by default.
 - `balance` is that channel's attenuation, from 0 to -12 dB.
 
+The input gain only reaches frequencies that a pre-EQ band covers, and a disabled pre-EQ band applies it twice. So the pre-EQ's bands are always enabled, at 0 dB
+where there is no curve, and the last one ends at half the sample rate.
+
 MBC and the limiter measure the RMS of a block, not true peaks, so neither can be relied on against clipping. Automatic headroom is on by default,
 and the manual override says so when it leaves less than the curves need.
 
 ### 3.3 AutoEq curves
 
-- A curve has 127 points. A device that takes fewer pre-EQ bands (32 under some AIDL HALs **(probe)**) gets it interpolated at logarithmically spaced
+- A curve has 127 points, and both target devices process that many pre-EQ bands. AOSP's AIDL effect takes at most 128. A device that takes fewer gets it interpolated at logarithmically spaced
   frequencies, and the app says so with a small badge, such as "32-band mode", in AutoEq and in Diagnostics.
 - The catalog is a snapshot made at build time by `tools/autoeq-sync/` from `jaakkopasanen/AutoEq`. It contains **all** measurement rigs and sources. A
   result names its source, and search puts recommended measurements first, so that many entries for one headphone stay readable.
@@ -96,19 +100,25 @@ and the manual override says so when it leaves less than the curves need.
 
 ### 3.4 Band Dynamics
 
-**The user chooses ranges; the app covers the spectrum.** A disabled `MbcBand` mutes its range instead of passing it on. So for a range of 60 to 150 Hz the
-app creates 0–60, 60–150 and 150 Hz upwards, all enabled, and makes the fillers neutral: threshold 0 dB, ratio 1, pre- and post-gain 0 dB, noise gate at
--200 dB **(probe)**.
+**The user chooses ranges; the app covers the spectrum.** For a range of 60 to 150 Hz the app creates 0–60, 60–150 and 150 Hz up to half the sample
+rate, all enabled, and makes the fillers neutral: ratio 1, expander ratio 1, knee 0 dB, pre- and post-gain 0 dB, threshold 0 dB, noise gate at -200 dB.
+
+**A disabled `MbcBand` is not muted and not bypassed.** It passes its range on and still applies its post-gain, and by the source it goes on compressing too. To turn a range off, set
+its band to the neutral values; `enabled` does nothing.
 
 - **Number of ranges:** any in the data model. The device's probed maximum of MBC bands, less the fillers needed, is the limit. The screen is designed for one to
   three and scrolls for more.
 - **Ranges never overlap.** The controls enforce it.
-- **Edges are FFT bins.** The effect works on discrete bins, about 21 to 24 Hz wide for a block of 2048 samples, depending on sample rate and
-  `preferredFrameDuration` **(probe)**. Every edge snaps to one, and a range is at least one bin wide: narrower ones would be silent.
+- **Edges are FFT bins.** The effect works on discrete bins, 23.4 Hz wide at 48 kHz and 21.5 Hz at 44.1 kHz for a block of 2048 samples. That
+  block needs a `preferredFrameDuration` of **40 ms**: Android's default of 10 ms gives 512 samples and bins of about 90 Hz. Every edge snaps to a bin, and a range is at least one bin
+  wide: narrower ones would do nothing.
 - **Live changes:** cutoffs, thresholds, ratios and gains change on the running effect. Adding or removing a range changes the number of bands, which
   needs the effect released and created again.
-- **Controls:** low and high frequency, threshold and presets. An Advanced section has ratio, attack, release, knee, pre-gain and post-gain.
-- **Where MBC does not work,** as reported for some AIDL devices **(probe)**, the module is unavailable, says why, and Diagnostics shows what was found. It never fails
+- **A new sample rate needs a new effect too.** By the source, a running effect keeps the bins of the rate it was created with, so going from 48 to 44.1 kHz moves every edge down by 8 %
+  **(probe)**. On the phone, the speaker runs at 48 kHz and the Momentum 4 at 44.1 kHz. `PROPERTY_OUTPUT_SAMPLE_RATE` does not tell the current output's rate.
+- **Controls:** low and high frequency, threshold and presets. An Advanced section has ratio, attack, release, knee, pre-gain and post-gain. Pre-gain only
+  raises the level that is compared with the threshold and never changes the sound itself, so its label must not promise loudness.
+- **MBC works on both target devices.** Where it does not, as reported for some other AIDL devices, the module is unavailable, says why, and Diagnostics shows what was found. It never fails
   silently.
 
 ### 3.5 Finding sessions
@@ -116,6 +126,8 @@ app creates 0–60, 60–150 and 150 Hz upwards, all enabled, and makes the fill
 1. **Without ADB, for everyone:** the broadcasts `ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION` and `ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION`. For apps that send
    none, an optional legacy mode attaches to the global mix (session 0) **(probe)**. It is off by default and replaces the players' own sessions rather
    than joining them, as their sound would otherwise be processed twice.
+   - Spotify announces its session on both devices, to a receiver in the manifest too. It can close it and open another while the app runs, so the
+     effect has to follow.
    - Any app can send these broadcasts, so the package in them is only a label, session 0 is refused, and at most 16 sessions are kept.
    - Open sessions are saved until the device restarts, because a player announces each only once and the app's process can end while it plays.
 2. **Enhanced, with Shizuku or one ADB command:** a `NotificationListenerService` and `android.permission.DUMP` to read the active sessions from `dumpsys
@@ -130,8 +142,10 @@ app creates 0–60, 60–150 and 150 Hz upwards, all enabled, and makes the fill
 - It is drawn on a Compose `Canvas` behind the EQ and Band Dynamics graphs, with each active range's threshold as a line across it.
 - The horizontal axis is logarithmic, 20 Hz to 20 kHz, and the vertical one in dBFS. The curve is smoothed over time and interpolated over the coarse bins at the low end, and
   peaks are held and fall slowly.
-- `SCALING_MODE_AS_PLAYED` is the default, as it shows the real level against the thresholds. A setting switches to `SCALING_MODE_NORMALIZED`.
-- Whether it taps the sound before or after `DynamicsProcessing` is to be found **(probe)**, and Diagnostics says which.
+- **Where it taps depends on its session.** On the session of the player it sees the sound before `DynamicsProcessing`, at full scale at every volume. On session 0 it sees
+  what is played: after the effect, and lowered by the volume. Milestone 4 chooses, and Diagnostics says which it is.
+- `SCALING_MODE_AS_PLAYED` is the default, as it shows the real level. On session 0 that can be compared with the thresholds only at full volume or with absolute volume, and quiet
+  sound is lost in its 8 bits. A setting switches to `SCALING_MODE_NORMALIZED`.
 
 ## 4. Profiles and routing
 
@@ -223,13 +237,13 @@ Versions are in `gradle/libs.versions.toml`.
 ## 7. Milestones
 
 0. **Foundations and probes.** The project itself, then a small probe app and an audit of AOSP's `DPFrequency.cpp`, run on both devices over speaker, headphones and Android Auto. Findings go in
-   `docs/hardware-probes.md`. The rest waits for them.
+   `docs/hardware-probes.md`. The owner let the rest go ahead on 2026-12-28 with some probes still open.
 1. **Service and sessions.** Foreground service, notification, tile, and both ways of finding sessions.
 2. **DSP core and AutoEq.** The immutable model, its math and controller with unit tests, `tools/autoeq-sync/`, search and import.
 3. **Profiles and routing.** Storage, bindings, car recognition, automatic switching, backup.
 4. **Interface.** The adaptive screens, the visualizer, Diagnostics and banners.
 
-Milestone 0 has to answer:
+Milestone 0 has to answer the following. `docs/hardware-probes.md` has the answers so far; 4 and 8 and parts of 2, 5, 6 and 7 are open.
 
 1. How many pre-EQ and MBC bands each device really processes, tested by ear: a HAL can accept more than it applies.
 2. Whether MBC compresses at all on the phone, and whether neutral bands pass sound unchanged.
@@ -240,4 +254,4 @@ Milestone 0 has to answer:
 7. The visualizer's capture size and rate, and where it taps the sound.
 8. What identifies the car in each way of connecting, and how late it appears.
 
-If MBC turns out not to work on the phone, the owner decides between leaving Band Dynamics out there, a workaround, and another architecture.
+MBC does work on the phone, so Band Dynamics needs no workaround there. Its exact levels are still to be confirmed with Dolby Atmos off.

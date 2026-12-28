@@ -1,0 +1,157 @@
+# How AOSP's DynamicsProcessing works
+
+What the platform's effect does, read from its source, for whoever writes the `dsp` package. It is about AOSP: a device's vendor can change
+all of it, and what the two target devices really do goes in `docs/hardware-probes.md`.
+
+- **Read** says that the code does it. **Inferred** marks a conclusion that nobody has measured yet.
+- Only AOSP was read (Apache-2.0), and nothing was copied from it. No GPL source was opened.
+
+## Sources
+
+| Short name | File | Revision |
+| --- | --- | --- |
+| `DPFrequency` | `frameworks/av`, `media/libeffects/dynamicsproc/dsp/DPFrequency.cpp` | `android-17.0.0_r2`, `android-16.0.0_r4` |
+| `DPBase` | the same directory, `DPBase.cpp` and `DPBase.h` | the same, and equal in both |
+| `RDsp` | the same directory, `RDsp.h` | the same, and equal in both |
+| Legacy effect | `frameworks/av`, `media/libeffects/dynamicsproc/EffectDynamicsProcessing.cpp` | the same |
+| AIDL effect | Android 17: `hardware/interfaces`, `audio/aidl/default/dynamicProcessing/`. Android 16: `frameworks/av`, `media/libeffects/dynamicsproc/aidl/` | the same |
+| AIDL conversion | `frameworks/av`, `media/libaudiohal/impl/effectsAidlConversion/AidlConversionDynamicsProcessing.cpp` | the same |
+| Java API | `frameworks/base`, `media/java/android/media/audiofx/DynamicsProcessing.java` | the same |
+| Effect chains | `frameworks/av`, `services/audioflinger/Effects.cpp` | `android-17.0.0_r2` |
+| Visualizer | `frameworks/av`, `media/libeffects/visualizer/EffectVisualizer.cpp`, and `VisualizerContext.cpp` of the AIDL one | both |
+
+The tag `android-17.0.0_r2` is commit `358ba8a2ab5c` of `frameworks/av`, and `android-16.0.0_r4` is `22fd1c5d895e`.
+
+**Two implementations, one engine.** The legacy effect (`libdynproc.so`) and the AIDL one share the DSP code of `DPFrequency`, apart from formatting, and the
+same implementation UUID. They differ in how parameters reach it. Differences between Android 16 and 17 are named below; all else is the same in both.
+
+## Blocks and bins
+
+- **Block size** (legacy `DP_configureVariant`, AIDL `dpSetFreqDomainVariant_l`): `preferredFrameDuration * sampleRate / 1000`, cut to an integer and, unless it is a power of
+  two, raised to the next. The least is 8 and the most 16384 (`DPFrequency::configure`).
+- **Overlap** is always half a block. There is one variant: `VARIANT_FAVOR_TIME_RESOLUTION` configures no engine of its own.
+- **Window:** a Hann window, of which the square root is applied before the FFT and again after the inverse one (`DPFrequency::configure`, `RDsp`).
+- **Bin width** is `sampleRate / blockSize`, and gains and envelopes are updated once every half block.
+
+| `preferredFrameDuration` | Rate | Block | Bin width | Update every |
+| --- | --- | --- | --- | --- |
+| 10 ms, the Java default | 48 kHz | 512 | 93.8 Hz | 5.3 ms |
+| 10 ms | 44.1 kHz | 512 | 86.1 Hz | 5.8 ms |
+| 40 ms | 48 kHz | 2048 | 23.4 Hz | 21.3 ms |
+| 40 ms | 44.1 kHz | 2048 | 21.5 Hz | 23.2 ms |
+| 80 ms | 48 kHz | 4096 | 11.7 Hz | 42.7 ms |
+
+The spec's 2048 samples therefore need a duration over 21.3 ms at 48 kHz and over 23.2 ms at 44.1 kHz, and at most 42.6 ms. The default of 10 ms is far too coarse for bass.
+Longer blocks also delay the sound by about one block (inferred) and smear transients.
+
+- **A cutoff becomes a bin** by `binStop = floor(0.5 + cutoffHz * blockSize / sampleRate)`, the nearest one (`computeBinStartStop`). A band has all bins from the one after the previous
+  band's `binStop` through its own, so **the bin of an edge belongs to the lower band**. The first band starts at bin 0.
+- **A band narrower than a bin is not silent: it does nothing.** Its start is then after its stop, so its loop has no bins and the neighbor has the sound. The same goes for bands whose
+  cutoffs do not rise.
+- **Above the last cutoff** nothing is applied: neither a band's gain nor, with the pre-EQ enabled, the input gain, since both are only written into the bins that bands cover. So the last
+  band has to reach half the sample rate.
+- Android 17 limits `binStop` to the Nyquist bin. It also refuses a cutoff above 24 kHz, or above half the sample rate where that is more. Android 16 has neither check, and a cutoff beyond
+  Nyquist makes the MBC loop run past the half spectrum. **Use half the sample rate, and never more, as the last cutoff.**
+
+### A new sample rate does not move the bins
+
+Bins are computed when the engine is configured and when a band changes. When AudioFlinger moves a session to an output with another rate, it sends the new configuration. The legacy
+effect stores it and calls `DPFrequency::reset`, which is empty; the AIDL one stores it in `setCommon`. **Neither configures the engine again** (read), so it goes on with the block size and
+rate it was created with, also for bands that are changed later.
+
+Inferred: an edge at 4000 Hz set up at 48 kHz lies at 3682 Hz once the output runs at 44.1 kHz, and attack and release are off by the same 9 %. An app has to create the effect
+again whenever the rate of its output changes. The hardware test app's probe `rate` tests this.
+
+## Input gain, pre-EQ and post-EQ
+
+- Input gain and pre-EQ gain are multiplied into one factor for each bin, always applied (`updateParameters`, `processFirstStages`).
+- `setInputGainbyChannel(channel, dB)` sets one channel, and `setInputGainAllChannelsTo(dB)` calls it for each (Java API). Nothing links the channels, so it serves for balance.
+- **A disabled band** in the pre-EQ applies the input gain **twice**; in the post-EQ it is neutral. To make a band neutral, leave it enabled at 0 dB.
+- Gains are steps from bin to bin, without smoothing, and take effect with the next block without a ramp. The overlapping windows blend them over half a block.
+
+## MBC
+
+For each band and half block (`processFirstStages`):
+
+1. **Detector:** the root of the summed power of the band's bins, times two for the mirrored half and divided by block size and the window's RMS. This is the **RMS** of the band's sound in dB
+   below full scale. A sine at a peak of -24 dBFS reads -27. Pre-gain is included.
+2. **Envelope:** one pole, `theta = exp(-1 / (seconds * blocksPerSecond))`, with the attack time while the level rises and the release time while it falls. It moves once per half
+   block, so an attack of a quarter of that time or less is as good as instant. It has a floor of -120 dB.
+3. **Gain,** from the envelope:
+   - above `threshold + knee / 2`: `(1 / ratio - 1) * (level - threshold)`
+   - within the knee: a quadratic passage between the two
+   - below the noise gate, and not in either range above: `-(expanderRatio - 1) * (gate - level)`
+   - otherwise none
+4. **Post-gain** is added, and the result multiplies the band's bins.
+
+**Pre-gain only moves the detector** (read, and measured on an Android 16 emulator). It counts in the measured level but is never applied to the sound, unlike what its name and the documentation suggest. Makeup gain is post-gain's job.
+
+### Neutral values
+
+Threshold, knee and noise gate do nothing at **ratio 1 and expander ratio 1**, whatever they are. A neutral band is: enabled, ratio 1, expander ratio 1, knee 0, post-gain 0 dB. The spec's threshold of 0 dB
+and gate of -200 dB are safe on top of that, and a pre-gain of 0 keeps the detector honest.
+
+### A disabled band is not silent
+
+**The DSP never reads an MBC band's `enabled` flag** (read, and measured on an Android 16 emulator; it is copied in `updateParameters` and not used). A disabled band goes on compressing with its own values, post-gain included. Both the rule "a
+disabled `MbcBand` mutes its range" and the idea of switching a band off with it are wrong for AOSP: set it to neutral values instead. The flag of the whole **stage** works: a disabled MBC stage is skipped.
+
+The bins above the last band's cutoff are not muted either. They pass unchanged, like those a stage without bands would leave alone. Covering the whole spectrum with bands is still sound, as it makes edges explicit.
+
+## Limiter
+
+- It has the same detector and envelope, over the whole spectrum and after the post-EQ. Above the threshold the gain is `(1 / ratio - 1) * (level - threshold)`, and post-gain is always added.
+- **It measures RMS, a block at a time,** so it lets peaks through: a sine exactly at its threshold peaks 3 dB above it, and music by far more.
+- Channels with the same `linkGroup` share the strongest reduction of the group.
+- Its `enabled` flag works. When it is disabled, its post-gain is not applied either.
+
+## Volume
+
+The effect declares that it controls the volume (`EFFECT_FLAG_VOLUME_CTRL`). While it is enabled, AudioFlinger applies no stream volume before the session's chain and hands it to the effect, which applies it as the
+**output gain, after the limiter** (`processLastStages`).
+
+So thresholds see the sound at full scale at **every** volume, on the speaker too and not only with Bluetooth's absolute volume. This holds for an effect on a session (read), not for one on session 0, whose mix has the volume in it already. It also means that sound measured after the effect is
+quieter by the volume, and is zero at volume 0.
+
+## Band limits and checks
+
+| | Legacy | AIDL |
+| --- | --- | --- |
+| Most bands per stage | No check | 128, for pre-EQ, MBC and post-EQ alike |
+| Values out of range | Taken as they are | Clamped to the range by the AIDL conversion, without an error |
+| Gains and thresholds | Any | -200 to 200 dB |
+| Ratios | Any | 1 to 50 |
+| Attack and release | Any | 0 to 60,000 ms |
+| Knee | Any | 0 to 100 dB |
+| `preferredFrameDuration` | Any | 1 to 1000 ms |
+| Cutoff, Android 17 | Refused above 24 kHz or half the rate | The same |
+
+- 127 points for an AutoEq curve fit both. The 32 bands reported for "some AIDL HALs" are not in AOSP; only a vendor's effect could have such a limit.
+- **Compare what was asked for with what is read back.** On AIDL a value can be changed without an error.
+- In AOSP's `main` of March 2025, the AIDL conversion for `setPreEq…`, `setMbc…` and `setPostEq…` reads the stage's `inUse` as its `enabled` flag, so a stage that is in use cannot be disabled that way. Both revisions above
+  have it fixed, but a device may ship older code.
+- The number of bands, the stages in use and the frame duration belong to the engine's architecture. The Java API sets it only in the constructor, so a change needs a new effect.
+- Java's own defaults are not neutral: an `Mbc` made without bands has thresholds of -45 dB (at ratio 1) and a `Limiter` a threshold of -2 dB at ratio 10. Set every value.
+
+## Where a Visualizer taps
+
+- In a session's chain, an effect that asks for the last place goes behind those that ask for the first (`getInsertIndex_l`). The Visualizer asks for the **first** and DynamicsProcessing for the **last**, so **a Visualizer on the same session always sees the
+  sound before the effect**, whichever was created first (read, and measured on an Android 16 emulator).
+- One on **session 0** sees the mix of the output, after all effects on sessions and after the volume. With an effect on session 0 itself, it is before that one.
+- `getMeasurementPeakRms` averages the last 25 buffers, about half a second at 960 frames. It is computed in floating point and reads far below -96 dB; exactly -96.00 stands for silence.
+- `getFft` and `getWaveForm` have 8 bits. On session 0 they lose quiet sound at a low volume, unless the scaling is `NORMALIZED`, which hides the level.
+
+## What this changed in the spec
+
+| The spec said | Finding |
+| --- | --- |
+| 3.4: a disabled `MbcBand` mutes its range | It does not. It keeps processing. Neutral means ratio 1 and post-gain 0. |
+| 3.4: a range narrower than one bin would be silent | It would do nothing. Snapping to bins stays right. |
+| 3.4: about 21 to 24 Hz wide bins for 2048 samples | Right, but only with a `preferredFrameDuration` of about 25 to 42 ms. The default gives 86 to 94 Hz. |
+| 3.4: live changes of everything but the number of bands | Right, and a new output rate needs a new effect as well. |
+| 1: thresholds mean the same at every volume thanks to absolute volume | They do on any output, since the effect applies the volume last. |
+| 3.6: where the Visualizer taps | Before the effect on its session, after it on session 0. |
+| 3.3: 32 pre-EQ bands under some AIDL HALs | Not in AOSP, which takes 128. |
+
+The spec and `docs/rules/dsp.md` have been corrected accordingly. What the devices have confirmed so far is in [hardware-probes.md](hardware-probes.md); the new output rate is not among
+it yet.
