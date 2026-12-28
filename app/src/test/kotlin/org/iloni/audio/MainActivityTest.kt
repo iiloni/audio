@@ -13,10 +13,13 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
@@ -130,6 +133,25 @@ class MainActivityTest {
 
         awaitButton("Active profile: Bypass / Off. Output: No output.")
         assertEquals(ProfileId.BYPASS, runBlocking { container.profiles.library.first() }.activeId)
+    }
+
+    @Test
+    fun `the power button leads to Bypass and back, and turns the processing on first`() {
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val power = compose.onNode(hasContentDescription("Sound processing") and isToggleable())
+        power.assertIsOff().performClick()
+        power.assertIsOn()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            runBlocking { container.settings.settings.first() }.isProcessingOn
+        }
+
+        power.performClick()
+        awaitButton("Active profile: Bypass / Off. Output: No output.")
+        compose.onNodeWithText("Bypass is on").assertIsDisplayed()
+        power.assertIsOff().performClick()
+
+        awaitButton("Active profile: My profile. Output: No output.")
+        power.assertIsOn()
     }
 
     private fun awaitButton(description: String) =

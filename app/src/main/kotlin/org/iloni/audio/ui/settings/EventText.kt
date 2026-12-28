@@ -155,6 +155,10 @@ internal class EventText(
                 }
             }
 
+            is SessionState.HeldByOther -> {
+                text(R.string.diag_effect_held, state.reason)
+            }
+
             is SessionState.Failed -> {
                 text(R.string.diag_failed, state.reason)
             }

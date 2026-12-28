@@ -30,9 +30,18 @@
     <!-- To offer unrestricted battery use in one tap. Without it, Android can refuse to start the service again. -->
     <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
-    <!-- Only to see whether it is installed, as it can change the same sound. -->
+    <!--
+        Sound Assistant only to see whether it is installed, as it can change the same sound. The others are how players offer
+        their music to Android, so that Tune can call one by its name. The app never lists them.
+    -->
     <queries>
         <package android:name="com.samsung.android.soundassistant" />
+        <intent>
+            <action android:name="android.media.browse.MediaBrowserService" />
+        </intent>
+        <intent>
+            <action android:name="androidx.media3.session.MediaSessionService" />
+        </intent>
     </queries>
 
     <!-- Not backed up: device bindings hold Bluetooth addresses. Profiles move between devices as JSON (docs/spec.md). -->

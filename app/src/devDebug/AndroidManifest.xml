@@ -79,6 +79,11 @@
             </intent-filter>
         </receiver>
 
+        <!-- Plays another equalizer, so it needs a process of its own. -->
+        <service
+            android:name=".probe.OtherAppService"
+            android:exported="false"
+            android:process=":other" />
         <service
             android:name=".probe.SoakService"
             android:exported="false"

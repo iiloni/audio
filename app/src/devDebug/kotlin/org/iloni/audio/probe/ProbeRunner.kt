@@ -80,6 +80,7 @@ object ProbeRunner {
                 "path" -> run.path()
                 "rate" -> run.rateChange()
                 "listen" -> run.listen()
+                "other" -> run.otherApp()
                 "report" -> store.report()
                 "clear" -> store.clear()
                 else -> throw IllegalArgumentException("Unknown probe: $probe")
@@ -118,7 +119,8 @@ object ProbeRunner {
         probe: String,
         args: Args,
     ): Boolean =
-        probe in listOf("a", "b", "f", "path", "rate", "listen") || (probe == "d" && args.text("action") == "measure")
+        probe in listOf("a", "b", "f", "path", "rate", "listen", "other") ||
+            (probe == "d" && args.text("action") == "measure")
 
     private suspend fun awaitForeground(): Boolean {
         val state = ActivityManager.RunningAppProcessInfo()

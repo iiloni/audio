@@ -25,6 +25,7 @@ import org.iloni.audio.routing.isRefusedUnasked
 import org.iloni.audio.routing.label
 import org.iloni.audio.ui.AudioApp
 import org.iloni.audio.ui.banners.TuneNotice
+import org.iloni.audio.ui.power.rememberPower
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
 import org.iloni.audio.ui.profiles.ProfilesDestination
 import org.iloni.audio.ui.profiles.newProfileName
@@ -63,7 +64,7 @@ class MainActivity : ComponentActivity() {
             // Routing works as long as this is collected, so also without the service while the app is on the screen.
             val output by container.router.output.collectAsStateWithLifecycle()
             val canReadBluetooth by container.bluetoothAccess.isGranted.collectAsStateWithLifecycle()
-            // Draws nothing until both are read, rather than flash in another theme or without the profile.
+            // Draws nothing until all of it is read, rather than flash in another theme or without the profile.
             settings?.let { settings ->
                 library?.let { library ->
                     val switcher =
@@ -74,8 +75,11 @@ class MainActivity : ComponentActivity() {
                             isAutoSwitchOn = settings.isAutoSwitchOn,
                             canReadBluetooth = canReadBluetooth,
                         )
+                    val power = rememberPower(container.powerSources) ?: return@let
                     AudioAppTheme(settings.appearance) {
                         AudioApp(
+                            power = power.state,
+                            onPowerChange = power.onChange,
                             switcher = switcher,
                             switcherActions = actions,
                             profiles = {

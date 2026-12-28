@@ -95,7 +95,7 @@ class ProcessingService : Service() {
             scope.launch {
                 processing.state
                     // It does not show them, and an update brings back a notification that the user has swiped away.
-                    .map { it.copy(sessions = emptyList()) }
+                    .map { it.copy(sessions = emptyList(), isPlaying = false) }
                     .distinctUntilChanged()
                     .collect(container.notifications::updateRunning)
             }

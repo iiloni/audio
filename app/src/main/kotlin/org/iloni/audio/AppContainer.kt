@@ -37,6 +37,7 @@ import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.data.RoomProfileRepository
 import org.iloni.audio.data.SettingsRepository
+import org.iloni.audio.data.SpectrumDelays
 import org.iloni.audio.data.UserDatabase
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.diagnostics.EventLog
@@ -74,6 +75,7 @@ import org.iloni.audio.service.logTo
 import org.iloni.audio.service.toSpectrumTargets
 import org.iloni.audio.ui.backup.BackupSources
 import org.iloni.audio.ui.banners.NoticeSources
+import org.iloni.audio.ui.power.PowerSources
 import org.iloni.audio.ui.settings.SettingsSources
 import org.iloni.audio.ui.tune.TuneSources
 import org.iloni.audio.updates.AndroidPackageInspector
@@ -122,13 +124,16 @@ class AppContainer(
             settings.settings.map {
                 if (it.isSpectrumNormalized) SpectrumScaling.Normalized else SpectrumScaling.AsPlayed
             }
+        val aboutThisDevice = preferences("tune")
         TuneSources(
             editor = profileEditor,
             catalog = autoEqCatalog,
             importCurve = graphicEqImporter::import,
             spectrum = VisualizerSpectrum(VisualizerCaptures, targets, scaling),
             effects = effectController.state,
-            graphWidth = GraphWidth(preferences("tune"), scope),
+            graphWidth = GraphWidth(aboutThisDevice, scope),
+            output = router.output,
+            spectrumDelays = SpectrumDelays(aboutThisDevice, scope),
         )
     }
 
@@ -204,6 +209,8 @@ class AppContainer(
             scope = scope,
         )
     }
+
+    val powerSources: PowerSources by lazy { PowerSources(settings, activeProfile, processing) }
 
     val settingsSources: SettingsSources by lazy {
         SettingsSources(

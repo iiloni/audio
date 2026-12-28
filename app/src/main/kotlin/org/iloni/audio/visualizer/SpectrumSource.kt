@@ -29,6 +29,8 @@ class SpectrumFrame(
     val scaling: SpectrumScaling,
     /** Another number is another picture, which started over and does not go on from the one before. */
     private val picture: Int = 0,
+    /** By the clock of [monotonicMs]. */
+    val capturedAtMs: Long = 0,
 ) {
     fun isSamePicture(other: SpectrumFrame) = picture == other.picture && tap == other.tap && scaling == other.scaling
 
@@ -96,7 +98,7 @@ class VisualizerSpectrum(
     scaling: Flow<SpectrumScaling> = flowOf(SpectrumScaling.AsPlayed),
     /** Everything here blocks for a moment, so this is never the main thread. */
     worker: CoroutineDispatcher = Dispatchers.Default,
-    private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
+    private val nowMs: () -> Long = ::monotonicMs,
 ) : SpectrumSource {
     @OptIn(ExperimentalCoroutinesApi::class)
     override val frames: Flow<SpectrumFrame?> =
@@ -194,7 +196,7 @@ class VisualizerSpectrum(
             val wasAtRest = isAtRest
             val spectrum = smoother.add(powers, (now - (lastMs ?: now)).coerceAtLeast(1).toDouble())
             lastMs = now
-            return if (isAtRest && wasAtRest) null else SpectrumFrame(spectrum, tap, scaling, number)
+            return if (isAtRest && wasAtRest) null else SpectrumFrame(spectrum, tap, scaling, number, now)
         }
 
         /** Whether there was something to see. */

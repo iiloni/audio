@@ -1,6 +1,7 @@
 package org.iloni.audio.ui.profiles
 
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.FloatingActionButton
@@ -45,6 +46,8 @@ fun ProfileButton(
                 // Only names the click that the button handles.
                 onClick(label = action, action = null)
             },
+        // As round as the power button and the toolbar's ends beside it.
+        shape = CircleShape,
         containerColor = MaterialTheme.colorScheme.primaryContainer,
         contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
     ) {

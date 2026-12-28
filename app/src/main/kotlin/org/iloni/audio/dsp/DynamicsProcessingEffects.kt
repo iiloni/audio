@@ -4,16 +4,24 @@ import android.media.AudioManager
 import android.media.AudioTrack
 import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
+import java.util.UUID
 
 /** The real effects, Android's `DynamicsProcessing`. Only [EffectController] uses it. */
 class DynamicsProcessingEffects(
     private val audioManager: AudioManager,
 ) : SessionEffects {
+    /** How often to look for a refused constructor's effect that can still be somewhere. */
+    @Volatile
+    private var collectionsLeft = 0
+
+    override val canLook get() = bareEffect != null
+
     override fun create(
         sessionId: Int,
         spec: EffectSpec,
+        onControlLost: () -> Unit,
     ): SessionEffect {
-        val created = DynamicsProcessingEffect(createNew(sessionId, spec.toConfig()))
+        val created = DynamicsProcessingEffect(createNew(sessionId, spec.toConfig(), onControlLost), onControlLost)
         val effect = created.effect
         try {
             // Channels beyond the two in the config are copies of the right one, with its balance.
@@ -26,27 +34,137 @@ class DynamicsProcessingEffects(
     }
 
     /**
-     * When Android ends this app, its effect stays on the player's session, and the first one created there afterwards is that
-     * same one again, still on. Setting it up anew makes it forget the volume, which it applies itself, and nobody tells it
-     * again until the volume changes: the player is at full volume until then (measured on Android 16's emulator). Releasing
-     * it takes it off the session, so that the next one is really new.
+     * **Only ever sets up an engine that is off.** All effects of this kind on a session share one, and setting it up anew makes
+     * it forget the volume, which it applies itself. Nobody tells it again until the volume changes, so a player that sounds
+     * would be at full volume until then (docs/dsp-reference.md).
+     *
+     * So this looks first. That also takes off what an app left behind that Android has ended, this one included: such an
+     * effect stays on the player's session, still on.
+     *
+     * Another app can still come in between the look and the setup. Then [onTouched] is called.
      */
     private fun createNew(
         sessionId: Int,
         config: DynamicsProcessing.Config,
+        onTouched: () -> Unit,
     ): DynamicsProcessing {
-        // If this throws, the native effect is released only by the garbage collector: there is no object to call.
-        val first = refusable("create") { DynamicsProcessing(PRIORITY, sessionId, config) }
-        // A new one is off until it is enabled.
-        val isLeftOver =
+        if (isHeldByOther(sessionId, onTouched) ==
+            true
+        ) {
+            throw NoControlException("Another app's DynamicsProcessing has control")
+        }
+        val first = construct(sessionId, config)
+        // A new one is off. This is another app's that came in between, or one left behind on a device that lets nobody look.
+        val wasRunning =
             try {
                 first.enabled
             } catch (_: IllegalStateException) {
                 false
             }
-        if (!isLeftOver) return first
+        if (!wasRunning) return first
+        onTouched()
         first.release()
-        return refusable("create again") { DynamicsProcessing(PRIORITY, sessionId, config) }
+        if (isHeldByOther(sessionId, onTouched) ==
+            true
+        ) {
+            throw NoControlException("Another app's DynamicsProcessing was on")
+        }
+        return construct(sessionId, config)
+    }
+
+    private fun construct(
+        sessionId: Int,
+        config: DynamicsProcessing.Config,
+    ): DynamicsProcessing =
+        try {
+            attach(sessionId, config)
+        } catch (e: EffectException) {
+            collectionsLeft = COLLECTIONS
+            releaseRefused()
+            // Android has the same answer for other reasons, such as an effect that it cannot load.
+            val isOther = e is NoControlException && isHeldByOther(sessionId) == false
+            throw if (isOther) EffectException(e.message.orEmpty(), e) else e
+        }
+
+    /** A function of its own: as long as it runs, what it has attached is in use and not collected. */
+    private fun attach(
+        sessionId: Int,
+        config: DynamicsProcessing.Config,
+    ) = refusable("create") { DynamicsProcessing(PRIORITY, sessionId, config) }
+
+    /**
+     * A constructor that throws has attached its effect already, and there is no object to release it with. As long as it
+     * stays, it keeps the engine of another app running after that app has gone, and only the garbage collector takes it off.
+     */
+    private fun releaseRefused() {
+        Runtime.getRuntime().gc()
+        System.runFinalization()
+    }
+
+    override fun isHeldByOther(
+        sessionId: Int,
+        onReplaced: () -> Unit,
+    ): Boolean? {
+        if (bareEffect == null) return null
+        // It may have been in use still, and would look like another app's here.
+        if (collectionsLeft > 0) {
+            collectionsLeft--
+            releaseRefused()
+        }
+        val handle = bareEffect(AudioEffect.EFFECT_TYPE_DYNAMICS_PROCESSING, sessionId)
+        // Nobody tells a handle that it had control from the start (AOSP: `EffectBase::addHandle`), only that it has got it.
+        handle.setControlStatusListener { _, isGranted -> if (isGranted) onReplaced() }
+        // The lowest priority has control only if nobody else is there.
+        return try {
+            !handle.hasControl()
+        } finally {
+            handle.release()
+        }
+    }
+
+    /**
+     * The audio server tells a session's volume again when any effect on it starts (AOSP: `EffectChain::process_l`). So this
+     * starts one for a moment that leaves the sound as it is: `LoudnessEnhancer` has a gain of 0 until it is told another. Where
+     * another app uses that one too, it is left alone.
+     */
+    override fun restoreVolume(sessionIds: Set<Int>) {
+        if (bareEffect == null) return
+        val started =
+            sessionIds.filter { it != GLOBAL_MIX }.mapNotNull { id ->
+                try {
+                    bareEffect(
+                        AudioEffect.EFFECT_TYPE_LOUDNESS_ENHANCER,
+                        id,
+                    ).also { if (it.hasControl()) it.setEnabled(true) }
+                } catch (_: EffectException) {
+                    null
+                }
+            }
+        if (started.isEmpty()) return
+        // It starts with the next buffer of the mix, of which a slow output has about ten in a second.
+        Thread.sleep(START_MS)
+        started.forEach { it.release() }
+    }
+
+    /**
+     * Attached at the lowest priority, with nothing set up. An engine that a dead app has left on refuses the first one and
+     * takes the second: the audio server's two notes on whether it is on differ until then (`EffectBase::updatePolicyState`).
+     */
+    private fun bareEffect(
+        type: UUID,
+        sessionId: Int,
+    ): AudioEffect {
+        val constructor = checkNotNull(bareEffect)
+        return try {
+            constructor.newInstance(type, ANY_ENGINE, LAST, sessionId)
+        } catch (_: ReflectiveOperationException) {
+            try {
+                constructor.newInstance(type, ANY_ENGINE, LAST, sessionId)
+            } catch (e: ReflectiveOperationException) {
+                val cause = e.cause ?: e
+                throw EffectException("Could not look at the session: ${cause.message ?: cause}", e)
+            }
+        }
     }
 
     override fun newSilentSession(): Int = audioManager.generateAudioSessionId()
@@ -62,17 +180,48 @@ class DynamicsProcessingEffects(
     private companion object {
         /** The normal one. The newest effect of equal priority has control. */
         const val PRIORITY = 0
+
+        const val LAST = Int.MIN_VALUE
+
+        /** Its sound has the volume already. */
+        const val GLOBAL_MIX = 0
+        const val START_MS = 100L
+
+        /** Right after the refusal, and at the next looks, as it can still have been in use then. */
+        const val COLLECTIONS = 3
+
+        /** `AudioEffect.EFFECT_TYPE_NULL`, which is hidden. */
+        val ANY_ENGINE: UUID = UUID.fromString("ec7178ec-e5e1-4432-a3f4-4657e6795210")
+
+        /**
+         * The constructor that `DynamicsProcessing` itself calls first. It attaches and sets nothing up, which no public one
+         * can. It is hidden, but marked `@UnsupportedAppUsage` without a limit, so Android lets apps call it (read in
+         * `android-16.0.0_r4` and `android-17.0.0_r2`: `AudioEffect.java`). Null where that has ended.
+         */
+        val bareEffect =
+            try {
+                val int = Int::class.javaPrimitiveType
+                AudioEffect::class.java.getConstructor(UUID::class.java, UUID::class.java, int, int)
+            } catch (_: NoSuchMethodException) {
+                null
+            }
     }
 }
 
 internal class DynamicsProcessingEffect(
     val effect: DynamicsProcessing,
+    onControlLost: () -> Unit = {},
 ) : SessionEffect {
     @Volatile
     private var wasTaken = false
 
     init {
-        effect.setControlStatusListener { _, isGranted -> if (!isGranted) wasTaken = true }
+        effect.setControlStatusListener { _, isGranted ->
+            if (!isGranted) {
+                wasTaken = true
+                onControlLost()
+            }
+        }
     }
 
     override val hasControl: Boolean
@@ -85,7 +234,11 @@ internal class DynamicsProcessingEffect(
 
     override fun enable() {
         val status = refusable("enable") { effect.setEnabled(true) }
-        if (status != AudioEffect.SUCCESS) throw EffectException("Could not enable the effect: status $status")
+        when (status) {
+            AudioEffect.SUCCESS -> Unit
+            AudioEffect.ERROR_INVALID_OPERATION -> throw NoControlException("Could not enable the effect: no control")
+            else -> throw EffectException("Could not enable the effect: status $status")
+        }
     }
 
     override fun write(parameter: EffectParameter) =
@@ -148,13 +301,18 @@ internal class DynamicsProcessingEffect(
 
 private const val CHANNELS = 2
 
-/** The platform reports what a device refuses with several unrelated runtime exceptions. */
+/**
+ * The platform reports what a device refuses with several unrelated runtime exceptions. An [UnsupportedOperationException] is
+ * its word for `ERROR_INVALID_OPERATION`, which the audio server answers to whoever sets something without control.
+ */
 private inline fun <T> refusable(
     action: String,
     block: () -> T,
 ): T =
     try {
         block()
+    } catch (e: UnsupportedOperationException) {
+        throw NoControlException("Could not $action: ${e.message ?: e.javaClass.simpleName}", e)
     } catch (e: RuntimeException) {
         throw EffectException("Could not $action: ${e.message ?: e.javaClass.simpleName}", e)
     }

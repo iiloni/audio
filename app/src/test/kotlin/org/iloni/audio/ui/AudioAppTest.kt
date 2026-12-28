@@ -17,6 +17,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -26,6 +28,8 @@ import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
@@ -51,6 +55,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.iloni.audio.ui.power.PowerState
+import org.iloni.audio.ui.power.PowerStatus
 import org.iloni.audio.ui.profiles.OutputItem
 import org.iloni.audio.ui.profiles.OutputKind
 import org.iloni.audio.ui.profiles.ProfileItem
@@ -82,11 +88,16 @@ class AudioAppTest {
     private var state by mutableStateOf(
         ProfileSwitcherState(listOf(ProfileItem("1", "Commute"), ProfileItem("2", "Car")), "1", headphones),
     )
+    private var power by mutableStateOf(PowerState(PowerStatus.On))
+    private val powered = mutableListOf<Boolean>()
     private val selected = mutableListOf<String>()
     private var mayInterrupt = false
+    private var isInFront by mutableStateOf(true)
     private var viewUpdate = {}
 
     private val button get() = compose.onNodeWithContentDescription("Active profile", substring = true)
+
+    private val powerButton get() = compose.onNodeWithContentDescription("Sound processing")
 
     /** With large text the toolbar has only icons. */
     private fun item(label: String): SemanticsNodeInteraction =
@@ -94,9 +105,18 @@ class AudioAppTest {
 
     private fun show(fontScale: Float = 1f) =
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            val window = LocalWindowInfo.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalWindowInfo provides
+                    object : WindowInfo by window {
+                        override val isWindowFocused get() = isInFront && window.isWindowFocused
+                    },
+            ) {
                 AudioTheme {
                     AudioApp(
+                        power = power,
+                        onPowerChange = { powered += it },
                         switcher = state,
                         switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
                         profiles = {
@@ -129,16 +149,19 @@ class AudioAppTest {
     @Test
     @Config(qualifiers = COVER)
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `a compact window has a floating toolbar with the profile button beside it`() {
+    fun `a compact window has a labelled toolbar that ends in the power button, with the profile button beside it`() {
         show()
 
         val window = compose.onRoot().getBoundsInRoot()
         val first = item("Tune").assertIsDisplayed().getBoundsInRoot()
         val last = item("Settings").assertIsDisplayed().getBoundsInRoot()
+        val power = powerButton.assertIsDisplayed().getBoundsInRoot()
         val bounds = button.assertIsDisplayed().getBoundsInRoot()
         assertEquals(first.top, last.top)
-        assertTrue("$last, $bounds", bounds.left > last.right && bounds.left - last.right < 24.dp)
+        assertTrue("$last, $power", power.left > last.right && power.left - last.right < 24.dp)
+        assertTrue("$power, $bounds", bounds.left > power.right && bounds.left - power.right < 24.dp)
         assertTrue("$first", first.left >= 16.dp && window.right - bounds.right >= 16.dp)
+        Destination.entries.forEach { compose.onNodeWithText(it.name).assertIsDisplayed() }
         assertTrue("$first", window.bottom - first.bottom < 32.dp && window.height - first.top < 96.dp)
     }
 
@@ -184,9 +207,13 @@ class AudioAppTest {
         val window = compose.onRoot().getBoundsInRoot()
         val bounds = button.assertIsDisplayed().getBoundsInRoot()
         val last = item("Settings").assertIsDisplayed().getBoundsInRoot()
-        assertTrue("$last above $bounds", last.bottom <= bounds.top)
-        assertTrue("$bounds", bounds.right <= 96.dp && window.bottom - bounds.bottom < 24.dp)
-        assertEquals(item("Tune").getBoundsInRoot().left, last.left)
+        val power = powerButton.assertIsDisplayed().getBoundsInRoot()
+        assertTrue("$last above $power, $bounds", last.bottom <= power.top && last.bottom <= bounds.top)
+        assertTrue("$power, $bounds", power.bottom <= bounds.top || power.right <= bounds.left)
+        assertTrue("$bounds", bounds.right <= 124.dp && window.bottom - bounds.bottom < 24.dp)
+        val first = item("Tune").getBoundsInRoot()
+        assertEquals(first.left, last.left)
+        assertEquals("In the middle", window.height.value / 2, (first.top + last.bottom).value / 2, 1f)
     }
 
     @Test
@@ -200,7 +227,7 @@ class AudioAppTest {
     private fun assertTouchTargets() {
         show()
 
-        (Destination.entries.map { item(it.name) } + button).forEach {
+        (Destination.entries.map { item(it.name) } + powerButton + button).forEach {
             it.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         }
     }
@@ -217,6 +244,7 @@ class AudioAppTest {
         show(fontScale = 2f)
 
         Destination.entries.forEach { item(it.name).assertIsDisplayed() }
+        powerButton.assertIsDisplayed()
         button.assertIsDisplayed()
     }
 
@@ -227,7 +255,30 @@ class AudioAppTest {
 
         val bounds = button.assertIsDisplayed().getBoundsInRoot()
         assertTrue("$bounds", bounds.bottom <= compose.onRoot().getBoundsInRoot().bottom && bounds.height > 48.dp)
+        powerButton.assertIsDisplayed()
         item("Tune").assertIsDisplayed()
+    }
+
+    @Test
+    fun `the power button is a switch that says its state`() {
+        show()
+        powerButton.assertIsOn().assert(expectValue(SemanticsProperties.Role, Role.Switch)).performClick()
+
+        power = PowerState(PowerStatus.Bypassed)
+        powerButton.assertIsOff().assert(expectValue(SemanticsProperties.StateDescription, "Bypassed")).performClick()
+
+        assertEquals(listOf(false, true), powered)
+        switcher.assertDoesNotExist()
+    }
+
+    @Test
+    fun `the power button opens the switcher if there is nothing to resume`() {
+        power = PowerState(PowerStatus.Bypassed, hasProfile = false)
+        show()
+
+        powerButton.performClick()
+
+        switcher.assertIsDisplayed()
     }
 
     @Test
@@ -391,6 +442,23 @@ class AudioAppTest {
         item("Settings").performClick()
         waitFor(3.seconds)
         assertFalse("in Settings", mayInterrupt)
+    }
+
+    @Test
+    fun `an announcement waits while a dialog, sheet or window over the app has the focus`() {
+        show()
+        waitFor(3.seconds)
+        assertTrue(mayInterrupt)
+
+        isInFront = false
+        waitFor(3.seconds)
+        assertFalse("while it is open", mayInterrupt)
+
+        isInFront = true
+        waitFor(1.seconds)
+        assertFalse("right after", mayInterrupt)
+        waitFor(2.seconds)
+        assertTrue(mayInterrupt)
     }
 
     @Test

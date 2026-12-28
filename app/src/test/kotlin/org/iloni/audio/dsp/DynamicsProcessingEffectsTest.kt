@@ -6,6 +6,7 @@ import android.media.audiofx.AudioEffect
 import android.media.audiofx.DynamicsProcessing
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -17,13 +18,13 @@ import org.robolectric.annotation.Implementation
 import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowAudioEffect
-import org.robolectric.shadows.ShadowDynamicsProcessing
 
 /**
  * Robolectric's effect only stores what it is given and processes nothing. That is enough to see that every value lands in
  * its own place, where two swapped floats would otherwise go unnoticed.
  */
 @RunWith(AndroidJUnit4::class)
+@Config(shadows = [ShadowEffectControl::class, ShadowDynamicsControl::class])
 class DynamicsProcessingEffectsTest {
     private val context = ApplicationProvider.getApplicationContext<Application>()
     private val effects = DynamicsProcessingEffects(context.getSystemService(AudioManager::class.java))
@@ -172,6 +173,38 @@ class DynamicsProcessingEffectsTest {
         assertTrue(effect.platform.enabled)
     }
 
+    @After
+    fun letGo() {
+        ShadowEffectControl.isHeldByOther = false
+    }
+
+    @Test
+    fun `a session that another app holds is seen before anything is set up there`() {
+        ShadowEffectControl.isHeldByOther = true
+        assertEquals(true, effects.isHeldByOther(7))
+        assertThrows(NoControlException::class.java) { effects.create(sessionId = 7, spec) }
+
+        ShadowEffectControl.isHeldByOther = false
+        assertEquals(false, effects.isHeldByOther(7))
+        effects.create(sessionId = 7, spec).enable()
+    }
+
+    @Test
+    fun `an answer that means no control is told from other refusals`() {
+        val effect = effects.create(sessionId = 7, spec)
+
+        ShadowEffectControl.isHeldByOther = true
+        assertThrows(NoControlException::class.java) { effect.write(spec.inputGain) }
+        assertThrows(NoControlException::class.java) { effect.enable() }
+
+        ShadowEffectControl.isHeldByOther = false
+        Shadow.extract<ShadowAudioEffect>(effect.platform).setErrorCode(AudioEffect.ERROR_BAD_VALUE)
+        assertEquals(
+            EffectException::class.java,
+            assertThrows(EffectException::class.java) { effect.write(spec.inputGain) }.javaClass,
+        )
+    }
+
     @Test
     fun `silent sessions are new ones`() {
         assertTrue(effects.newSilentSession() != effects.newSilentSession())
@@ -180,7 +213,7 @@ class DynamicsProcessingEffectsTest {
 
 /** On a session that still has the effect of an ended process, which is on and shared until someone releases it. */
 @Implements(DynamicsProcessing::class)
-class ShadowLeftOverEffect : ShadowDynamicsProcessing() {
+class ShadowLeftOverEffect : ShadowDynamicsControl() {
     @Implementation
     override fun native_getEnabled(): Boolean = isLeft || super.native_getEnabled()
 
