@@ -95,9 +95,12 @@ and the manual override says so when it leaves less than the curves need.
 
 - A curve has 127 points, and both target devices process that many pre-EQ bands. AOSP's AIDL effect takes at most 128. A device that takes fewer gets it interpolated at logarithmically spaced
   frequencies, and the app says so with a small badge, such as "32-band mode", in AutoEq and in Diagnostics.
-- The catalog is a snapshot made at build time by `tools/autoeq-sync/` from `jaakkopasanen/AutoEq`. It contains **all** measurement rigs and sources. A
-  result names its source, and search puts recommended measurements first, so that many entries for one headphone stay readable.
-- It ships as a prepopulated Room database with full-text search, together with AutoEq's license and attribution.
+- An imported curve is stored with the points its file has, of any number from two up. One with more than the effect takes is interpolated in the same way.
+- The catalog is a snapshot that `tools/autoeq-sync/` makes from a pinned commit of `jaakkopasanen/AutoEq`. It is committed, so no build downloads it. It
+  contains **all** measurement rigs and sources. A result names its source, and search puts recommended measurements first, so that many entries for one
+  headphone stay readable.
+- It ships as a prepopulated Room database with full-text search, together with AutoEq's license and attribution. That database is apart from the user's
+  and replaced as a whole when an update of the app brings a new catalog. So a profile keeps a copy of its curve, not the number of a catalog entry.
 
 ### 3.4 Band Dynamics
 
@@ -239,7 +242,7 @@ Versions are in `gradle/libs.versions.toml`.
 
 - **UI:** Kotlin, Jetpack Compose, Material 3 Expressive, `NavigationSuiteScaffold` and the adaptive pane scaffolds
 - **Dependencies:** wired by hand in `AppContainer`, with constructor injection (ADR 0001)
-- **Storage:** Room for profiles, bindings and the AutoEq catalog; Preferences DataStore for settings and dismissed banners, and in a file of its own the open sessions
+- **Storage:** Room for profiles and bindings, and in a database of its own for the AutoEq catalog; Preferences DataStore for settings and dismissed banners, and in a file of its own the open sessions
 - **JSON:** `kotlinx.serialization`
 - **State:** coroutines, `StateFlow` and `SharedFlow`
 - **Car:** `androidx.car.app.connection`
