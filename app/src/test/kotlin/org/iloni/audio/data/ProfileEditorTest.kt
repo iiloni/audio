@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 class ProfileEditorTest {
     private val home = Profile(ProfileId(1), "Home", ProcessingSettings())
     private val car = Profile(ProfileId(2), "Car", ProcessingSettings(balance = ChannelBalance(leftDb = -3f)))
-    private val profiles = EditedProfiles(home, car)
+    private val profiles = FakeProfiles(home, car)
 
     private fun TestScope.editor() = ProfileEditor(profiles, backgroundScope).also { runCurrent() }
 

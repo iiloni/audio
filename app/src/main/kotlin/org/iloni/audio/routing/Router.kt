@@ -5,6 +5,7 @@ import android.util.Log
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -46,21 +47,34 @@ class Router(
     val output: StateFlow<DetectedOutput?> =
         follow()
             .retryWhen { cause, _ ->
-                if (cause !is SQLiteException) return@retryWhen false
-                Log.w(TAG, "The profiles could not be read", cause)
+                // Whatever it is, the app should go on, and the sound with the profile it has.
+                if (cause !is Exception) return@retryWhen false
+                Log.w(TAG, "The output could not be followed", cause)
+                emit(null)
                 delay(RETRY_AFTER)
                 true
-            }.stateIn(scope, SharingStarted.WhileSubscribed(KEEPS_ON_FOR.inWholeMilliseconds), null)
+            }.stateIn(
+                scope,
+                // Unknown again afterwards: an old output must not count as the present one.
+                SharingStarted.WhileSubscribed(KEEPS_ON_FOR.inWholeMilliseconds, replayExpirationMillis = 0),
+                null,
+            )
 
     private fun follow(): Flow<DetectedOutput?> =
         flow {
             val steps = Steps()
             // Settings that cannot be read say nothing about what the user wants, so nothing is switched meanwhile.
             val isOn = settings.settings.map { if (it.isRead) it.isAutoSwitchOn else null }.distinctUntilChanged()
-            combine(detections, profiles.library, isOn, ::Triple).collect { (detection, _, isOn) ->
+            val refusals = MutableStateFlow(0)
+            // Nothing tells that storage has room again.
+            val tryAgain = refusals.map { if (it > 0) delay(RETRY_AFTER) }
+            combine(detections, profiles.library, isOn, tryAgain) { detection, _, isOn, _ ->
+                detection to isOn
+            }.collect { (detection, isOn) ->
                 emit(detection.output)
                 // As it is now: what came with this is from before the last selection, if that was only just made.
                 steps.next(detection, profiles.library.first(), isOn)
+                if (steps.isOwed) refusals.value++
             }
         }.distinctUntilChanged()
 
@@ -80,8 +94,14 @@ class Router(
         private var last: Route? = null
         private var wasOn: Boolean? = null
 
-        /** What was active when another output was first seen. */
+        /** What was active when another output was first seen, or what this has selected since. */
         private var activeBefore: ProfileId? = null
+
+        private var remembered: String? = null
+
+        /** Storage has refused the last selection. It is still to be made, unless the user picks something else. */
+        var isOwed = false
+            private set
 
         suspend fun next(
             detection: Detection,
@@ -95,9 +115,19 @@ class Router(
             val target = library.targetFor(output)
             val switches = decide(output, target, library, isOn)
             val isSelected = switches && select(target, library)
-            if (output.key != last?.output?.key) remember(output)
+            val isRefused = switches && !isSelected
+            if (isRefused && !isOwed) log.add(LogEvent.ProfileNotStored)
+            isOwed = isRefused
+            // Not while it is owed, so that the app makes up for it if it has to start again.
+            if (!isOwed && output.key != remembered) {
+                remember(output)
+                remembered = output.key
+            }
             last = Route(output, target, if (isSelected) target.id else library.activeId)
-            if (!detection.isChanging) activeBefore = null
+            when {
+                !detection.isChanging -> activeBefore = null
+                isSelected -> activeBefore = target.id
+            }
             wasOn = isOn
         }
 
@@ -114,6 +144,10 @@ class Router(
                 !isOn -> {
                     if (isNew) keep(Reason.AUTO_SWITCH_OFF)
                     false
+                }
+
+                isOwed && library.activeId == last?.activeId -> {
+                    true
                 }
 
                 // Turning it on is asking for it.
@@ -135,7 +169,7 @@ class Router(
 
                 // The picked profile was deleted, and the default has taken its place.
                 library.activeId != last.activeId && library.activeId == library.defaultId &&
-                    !library.has(last.activeId) -> {
+                    !library.isThere(last.activeId) -> {
                     true
                 }
 
@@ -165,9 +199,7 @@ class Router(
         return Target(bound ?: defaultId, isBound = bound != null)
     }
 
-    private fun ProfileLibrary.has(id: ProfileId) = id == ProfileId.BYPASS || profile(id) != null
-
-    /** False if storage refused it. The next change tries again. */
+    /** False if storage refused it. */
     private suspend fun select(
         target: Target,
         library: ProfileLibrary,
@@ -178,7 +210,6 @@ class Router(
             true
         } catch (e: SQLiteException) {
             Log.w(TAG, "The profile was not selected", e)
-            log.add(LogEvent.ProfileNotStored)
             false
         }
 

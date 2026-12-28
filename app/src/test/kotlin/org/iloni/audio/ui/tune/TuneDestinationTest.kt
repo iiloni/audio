@@ -34,7 +34,7 @@ import org.iloni.audio.autoeq.AutoEqSource
 import org.iloni.audio.autoeq.GraphicEqError
 import org.iloni.audio.autoeq.GraphicEqImport
 import org.iloni.audio.autoeq.GraphicEqResult
-import org.iloni.audio.data.EditedProfiles
+import org.iloni.audio.data.FakeProfiles
 import org.iloni.audio.data.Profile
 import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileId
@@ -67,7 +67,7 @@ class TuneDestinationTest {
 
     private val home = Profile(ProfileId(1), "Home", ProcessingSettings())
     private val car = Profile(ProfileId(2), "Car", ProcessingSettings())
-    private val profiles = EditedProfiles(home, car)
+    private val profiles = FakeProfiles(home, car)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val listeners = MutableStateFlow(0)
     private var file: GraphicEqResult = GraphicEqResult.Failure(GraphicEqError.NoGraphicEq)

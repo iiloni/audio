@@ -4,6 +4,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
@@ -11,7 +12,7 @@ import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.iloni.audio.data.AudioSession
-import org.iloni.audio.data.EditedProfiles
+import org.iloni.audio.data.FakeProfiles
 import org.iloni.audio.data.Profile
 import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileId
@@ -38,7 +39,7 @@ import org.junit.runner.RunWith
 class TuningToEffectTest {
     private val ranges = dynamicsOf(range(60, 150), range(300, 600))
     private val home = Profile(ProfileId(1), "Home", ProcessingSettings(bandDynamics = ranges))
-    private val profiles = EditedProfiles(home)
+    private val profiles = FakeProfiles(home)
     private val effects = FakeEffects()
 
     private fun TestScope.start(): ProfileEditor {
@@ -49,7 +50,7 @@ class TuningToEffectTest {
                 MutableStateFlow(EffectTargets.Players(listOf(AudioSession(7)))),
                 SelectedProfile(profiles, FakeSettings(), editor.library),
                 MutableStateFlow(Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0, 0)),
-                MutableStateFlow(null),
+                flowOf(null),
                 StandardTestDispatcher(testScheduler),
             )
         backgroundScope.launch { processor.run() }

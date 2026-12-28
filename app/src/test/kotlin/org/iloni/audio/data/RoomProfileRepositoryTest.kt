@@ -1,6 +1,7 @@
 package org.iloni.audio.data
 
 import android.app.Application
+import android.database.sqlite.SQLiteException
 import androidx.datastore.core.IOException
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -241,6 +242,21 @@ class RoomProfileRepositoryTest {
         }
 
     @Test
+    fun `a profile can be made for a connection, and is not made if that fails`() =
+        runBlocking {
+            val car = profiles.create("Car", connection = carScreen)
+            assertEquals(car, library().boundTo(carScreen))
+
+            db.openHelper.writableDatabase.execSQL(
+                "CREATE TRIGGER full BEFORE INSERT ON bindings BEGIN SELECT RAISE(ABORT, 'full'); END",
+            )
+            assertThrows(SQLiteException::class.java) {
+                runBlocking { profiles.create("Buds", connection = Connection.Wired) }
+            }
+            assertEquals(listOf("Car", "My profile"), names())
+        }
+
+    @Test
     fun `a connection has one profile, and can lose it`() =
         runBlocking {
             val car = profiles.create("Car")
@@ -260,6 +276,8 @@ class RoomProfileRepositoryTest {
             corrupt(car)
 
             assertEquals(listOf("Car"), library().unreadable)
+            assertEquals(setOf(car), library().unreadableIds)
+            assertTrue(library().isThere(car))
             assertEquals(listOf("My profile"), names())
             assertNull(library().activeSettings)
             profiles.create("Car")

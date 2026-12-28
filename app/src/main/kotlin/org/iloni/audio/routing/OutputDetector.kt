@@ -105,7 +105,7 @@ internal fun lastsAfter(
         // Always there, so this is what losing the other one looks like.
         to.connection == Connection.Speaker -> MAY_BE_BRIEF
 
-        // Android Auto can take the sound before `CarConnection` says that it is there.
+        // Android Auto too, for a moment (CarRecognition.kt, 8).
         to == DetectedOutput.Other -> MAY_BE_BRIEF
 
         else -> APPEARED
@@ -116,6 +116,3 @@ private val APPEARED = 1.seconds
 
 /** Headphones that lost their connection are often back within this time. */
 private val MAY_BE_BRIEF = 3.seconds
-
-/** Android Auto takes longer to come back, and hardly anyone listens on the phone right after it has ended. */
-private val CAR_LOST = 5.seconds

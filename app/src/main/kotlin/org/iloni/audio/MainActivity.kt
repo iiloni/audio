@@ -17,12 +17,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import kotlinx.coroutines.Job
-import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
-import org.iloni.audio.data.ProfileId
+import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.routing.BluetoothAccess
 import org.iloni.audio.routing.Connection
+import org.iloni.audio.routing.isRefusedUnasked
 import org.iloni.audio.routing.label
 import org.iloni.audio.ui.AudioApp
 import org.iloni.audio.ui.banners.TuneNotice
@@ -35,6 +34,7 @@ import org.iloni.audio.ui.settings.SettingsDestination
 import org.iloni.audio.ui.theme.AudioAppTheme
 import org.iloni.audio.ui.tune.TuneDestination
 import java.io.IOException
+import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as AudioApplication).container }
@@ -42,13 +42,15 @@ class MainActivity : ComponentActivity() {
     private var creating: Job? = null
 
     private var askedForBluetoothAt = 0L
+    private var couldExplainBluetooth = false
     private val bluetoothRequest =
         registerForActivityResult(RequestPermission()) { isGranted ->
             container.bluetoothAccess.refresh()
-            // After two refusals Android does not ask any more, and answers sooner than a person could.
-            val isBlocked = SystemClock.elapsedRealtime() - askedForBluetoothAt < NOBODY_ANSWERS_WITHIN_MS
-            if (!isGranted && isBlocked) openAppSettings()
+            val waited = (SystemClock.elapsedRealtime() - askedForBluetoothAt).milliseconds
+            if (!isGranted && isRefusedUnasked(couldExplainBluetooth, canExplainBluetooth(), waited)) openAppSettings()
         }
+
+    private fun canExplainBluetooth() = shouldShowRequestPermissionRationale(BluetoothAccess.PERMISSION)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
@@ -96,7 +98,13 @@ class MainActivity : ComponentActivity() {
                                 sources = container.tuneSources,
                                 isDev = container.appInfo.isDev,
                                 onChooseProfile = onOpenSwitcher,
-                                onCreateProfile = ::createProfile,
+                                onCreateProfile = {
+                                    createProfile {
+                                        select(
+                                            create(getString(R.string.first_profile)),
+                                        )
+                                    }
+                                },
                                 notice = { TuneNotice(container.noticeSources) },
                             )
                         }
@@ -117,40 +125,37 @@ class MainActivity : ComponentActivity() {
         container.bluetoothAccess.refresh()
     }
 
-    /** A second tap before the first has shown an effect would make another one. */
-    private fun createProfile() {
-        if (creating?.isActive == true) return
-        creating =
-            store(R.string.select_failed) {
-                container.profiles.select(container.profiles.create(getString(R.string.first_profile)))
-            }
-    }
-
     private fun switcherActions() =
         ProfileSwitcherActions(
             onSelectProfile = { id ->
                 store(R.string.select_failed) { container.profiles.select(profileIdOf(id)) }
             },
             onAutoSwitchChange = { isOn -> store { container.settings.setAutoSwitchOn(isOn) } },
-            onBindOutput = { outputId, profileId -> store { bind(outputId) { profileIdOf(profileId) } } },
+            onBindOutput = { outputId, profileId ->
+                store { connected(outputId)?.let { container.profiles.bind(it, profileIdOf(profileId)) } }
+            },
             onCreateProfile = { outputId ->
-                store { bind(outputId) { container.profiles.create(it.newProfileName(this)) } }
+                connected(
+                    outputId,
+                )?.let { createProfile { create(it.newProfileName(this@MainActivity), connection = it) } }
             },
             onAllowBluetooth = {
                 askedForBluetoothAt = SystemClock.elapsedRealtime()
+                couldExplainBluetooth = canExplainBluetooth()
                 bluetoothRequest.launch(BluetoothAccess.PERMISSION)
             },
         )
 
-    /** Only if it is still the output that was shown. The router then selects the profile. */
-    private suspend fun bind(
-        outputId: String,
-        profile: suspend (Connection) -> ProfileId,
-    ) {
-        val output = container.router.output.value
-        val connection = output?.takeIf { it.key == outputId }?.connection ?: return
-        // A new profile without its output would be of no use.
-        withContext(NonCancellable) { container.profiles.bind(connection, profile(connection)) }
+    /** Null if that is no longer the output. Once a profile is bound to it, the router selects that. */
+    private fun connected(outputId: String): Connection? =
+        container.router.output.value
+            ?.takeIf { it.key == outputId }
+            ?.connection
+
+    /** A second tap before the first has shown an effect would make another one. */
+    private fun createProfile(create: suspend ProfileRepository.() -> Unit) {
+        if (creating?.isActive == true) return
+        creating = store { container.profiles.create() }
     }
 
     /** Says so if storage refuses it, as when it is full. The sheet goes on showing what is stored. */
@@ -172,8 +177,4 @@ class MainActivity : ComponentActivity() {
         startActivity(
             Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", packageName, null)),
         )
-
-    private companion object {
-        const val NOBODY_ANSWERS_WITHIN_MS = 400L
-    }
 }
