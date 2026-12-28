@@ -258,7 +258,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   names the active profile and the output, and is there to switch profiles, turn automatic switching on or off, and bind an unknown connection. The window stays by the button when the phone is
   folded or rotated.
 - **The power button switches between Bypass and the last profile,** as the notification does (5.2). It is at the end of the toolbar, or above the profile button at the foot of the rail, and
-  beside it in a low window. It is filled and square while the sound is processed, and an outlined circle while it is not. Screen readers hear a switch that is on, off or bypassed.
+  beside it in a low window. It is a circle, filled while the sound is processed and only outlined while it is not. Screen readers hear a switch that is on, off or bypassed.
   - It shows a tap at once, and after quick taps the last one counts.
   - While processing is off or has failed, it shows off. A tap then turns processing on, asks for the permission for notifications if that is missing, and leaves Bypass if there is a
     profile to resume.

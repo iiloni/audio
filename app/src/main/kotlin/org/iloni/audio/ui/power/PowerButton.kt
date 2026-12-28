@@ -2,6 +2,7 @@ package org.iloni.audio.ui.power
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
@@ -42,7 +43,7 @@ enum class PowerStatus {
     Off,
 }
 
-/** Switches between Bypass and the last profile. Filled and square while the sound is processed, an outlined circle if not. */
+/** Switches between Bypass and the last profile. Filled while the sound is processed, and only an outline if not. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun PowerButton(
@@ -56,7 +57,8 @@ fun PowerButton(
     OutlinedIconToggleButton(
         checked = state.isOn,
         onCheckedChange = onChange,
-        shapes = IconButtonDefaults.toggleableShapes(),
+        // Round in both states, as the toolbar's end is around it.
+        shapes = IconButtonDefaults.toggleableShapes(checkedShape = CircleShape),
         modifier =
             modifier.size(48.dp).semantics {
                 contentDescription = name
@@ -68,8 +70,8 @@ fun PowerButton(
             },
         colors =
             IconButtonDefaults.outlinedIconToggleButtonColors(
-                checkedContainerColor = MaterialTheme.colorScheme.primary,
-                checkedContentColor = MaterialTheme.colorScheme.onPrimary,
+                checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
             ),
         border = if (state.isOn) null else BorderStroke(2.dp, MaterialTheme.colorScheme.outline),
     ) {
