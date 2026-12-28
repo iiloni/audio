@@ -24,14 +24,14 @@ Only requests to GitHub, over HTTPS, without an account or cookies. The `User-Ag
 
 The description has a fixed address that is not limited like the API, which takes 60 requests an hour from one address. So the limit can only cost the release notes.
 
-### The daily look can be turned off
+### The daily check can be turned off
 
 Fetch has no switch for it. Audio promised until now that it needs no network, so whoever wants that back can have it. It is on by default: an update that nobody hears of helps nobody. The switch
 is part of the updater's own file and not of a backup, as it is about one device.
 
 ### A day is counted by the clock, not by the process
 
-The service keeps the process alive for weeks, so "once for each start of the process", as in Fetch, would mean almost never. The app looks whenever it comes to the screen, if a day has passed since
+The service keeps the process alive for weeks, so "once for each start of the process", as in Fetch, would mean almost never. The app checks whenever it comes to the screen, if a day has passed since
 GitHub last answered. Without a connection it tries again after an hour. The service itself never goes online.
 
 What was found is stored with the time, so that a new process still has it, and its announcement, without asking again.

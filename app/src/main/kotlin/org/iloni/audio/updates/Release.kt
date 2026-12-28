@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 
-/** Why looking for, downloading or installing an update stopped. */
+/** Why checking for, downloading or installing an update stopped. */
 enum class UpdateProblem {
     /** No connection, a timeout, or GitHub failing on its side. */
     Network,

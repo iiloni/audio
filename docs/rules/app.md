@@ -17,7 +17,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 | `data` | Room and DataStore behind repository interfaces, and the JSON backup |
 | `autoeq` | The bundled AutoEq catalog, its search, and the import of `GraphicEQ:` files |
 | `visualizer` | Capturing and smoothing the spectrum |
-| `updates` | Finding, downloading and checking new versions of the app. The only package that uses the network |
+| `updates` | Finding, downloading and verifying new versions of the app. The only package that uses the network |
 | `ui` | Screens and components, with the theme in `ui.theme` |
 | `diagnostics` | The event log, what the device was found to support, and the debug bundle |
 

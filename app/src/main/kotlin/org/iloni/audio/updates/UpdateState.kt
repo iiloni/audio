@@ -18,7 +18,7 @@ sealed interface UpdateState {
     /** Audio Dev, which is never published. */
     data object Unsupported : UpdateState
 
-    /** Not looked since the app was started. */
+    /** Not checked since the app was started. */
     data object Idle : UpdateState
 
     data object Checking : UpdateState

@@ -119,7 +119,7 @@ class AppUpdater(
                 UpdateState.Idle, UpdateState.UpToDate, is UpdateState.Available, is UpdateState.Failed -> false
             }
         if (isBusy) return
-        // The daily look takes nothing away that the user may be reading, or about to tap.
+        // The daily check takes nothing away that the user may be reading, or about to tap.
         val meanwhile = if (isAskedByUser || before.update == null) UpdateState.Checking else before
         mutableState.value = meanwhile
         triedAt = clock()

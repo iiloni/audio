@@ -22,7 +22,7 @@ import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The announcement and the Updates page with an invented release, as Audio Dev has none. Each look for updates gives another
+ * The announcement and the Updates page with an invented release, as Audio Dev has none. Each check for updates gives another
  * answer. Nothing is downloaded or installed.
  */
 class UpdatesDemoActivity : ComponentActivity() {

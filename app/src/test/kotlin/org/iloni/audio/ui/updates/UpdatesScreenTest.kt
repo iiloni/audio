@@ -79,14 +79,14 @@ class UpdatesScreenTest {
     fun `each state leads to the next step`() {
         show()
         item("Check for updates").assertIsDisplayed().performClick()
-        assertShown("Last looked: Yesterday")
+        assertShown("Last checked: Yesterday")
 
         page = page.copy(state = UpdateState.Checking)
         item("Check for updates").assertIsNotEnabled()
 
         page = page.copy(state = UpdateState.Available(update))
         assertShown("Version 0.2.0 is available")
-        assertShown("Android asks before it installs.")
+        assertShown("Android asks before installing.")
         item("Update to 0.2.0").performClick()
 
         page = page.copy(state = UpdateState.Downloading(update, 1_000_000))
@@ -96,30 +96,30 @@ class UpdatesScreenTest {
         page = page.copy(state = UpdateState.Ready(update, File("")), canInstall = false)
         item("Allow installing").performClick()
         page = page.copy(canInstall = true)
-        assertShown("it starts again by itself")
+        assertShown("Sound processing restarts automatically")
         item("Install update").performClick()
 
         page = page.copy(state = UpdateState.Failed(UpdateProblem.Damaged, update, isDownload = true))
-        assertShown("so it was deleted")
+        assertShown("and was deleted")
         item("Download again").performClick()
 
         page = page.copy(state = UpdateState.Failed(UpdateProblem.BadRelease, isDownload = true))
-        assertShown("Couldn't download the update")
+        assertShown("Couldn't get the update")
         page = page.copy(state = UpdateState.Failed(UpdateProblem.BadRelease))
-        assertShown("Couldn't look for updates")
+        assertShown("Couldn't check for updates")
 
         page = page.copy(state = UpdateState.Failed(UpdateProblem.NoRelease))
-        assertShown("No version is published yet")
+        assertShown("No version published yet")
         item("Check for updates").performClick()
         assertEquals("check, download, cancel, allow, install, download, check".split(", "), log)
     }
 
     @Test
-    fun `it says what goes online, and the daily look can be turned off`() {
+    fun `it says what goes online, and the daily check can be turned off`() {
         show()
 
-        assertShown("It sends nothing about you or this device.")
-        item("Look for updates once a day").assertIsOn().performClick()
+        assertShown("It sends nothing about you or your device.")
+        item("Check for updates daily").assertIsOn().performClick()
         item("All versions").performScrollTo().performClick()
         assertEquals(listOf("daily false", "https://github.com/iiloni/audio/releases"), log)
     }
@@ -129,10 +129,10 @@ class UpdatesScreenTest {
         page = UpdatesPageState(UpdateState.Unsupported, isDaily = true)
         show()
 
-        assertShown("never goes online")
+        assertShown("It never checks for updates or connects to the internet.")
         item("Check for updates").assertDoesNotExist()
-        item("Look for updates once a day").assertDoesNotExist()
-        compose.onNodeWithText("It asks GitHub", substring = true).assertDoesNotExist()
+        item("Check for updates daily").assertDoesNotExist()
+        compose.onNodeWithText("It checks GitHub", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -143,7 +143,7 @@ class UpdatesScreenTest {
         assertShown("What's new in 0.2.0")
         assertShown("tune: Draw it")
         assertShown("And 2 more changes")
-        item("All of it on GitHub").performScrollTo().performClick()
+        item("View full release notes on GitHub").performScrollTo().performClick()
         assertEquals(listOf("https://github.com/iiloni/audio/releases/tag/v0.2.0"), log)
 
         page = page.copy(state = UpdateState.Available(update.copy(notes = null)))

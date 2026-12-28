@@ -453,7 +453,7 @@ class AppUpdaterTest {
         }
 
     @Test
-    fun `the daily look replaces a download that waits only with a newer version`() =
+    fun `the daily check replaces a download that waits only with a newer version`() =
         runTest {
             gitHub.publish(apk)
             val updater = updater()
@@ -474,7 +474,7 @@ class AppUpdaterTest {
         }
 
     @Test
-    fun `the daily look hides nothing, and leaves a download alone that is started meanwhile`() =
+    fun `the daily check hides nothing, and leaves a download alone that is started meanwhile`() =
         runTest {
             gitHub.publish(apk)
             val updater = updater()

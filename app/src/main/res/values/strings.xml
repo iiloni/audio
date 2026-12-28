@@ -236,64 +236,64 @@
 
     <!-- Updates. %1$s is a version such as 0.2.0, unless it says otherwise. -->
     <string name="updates">Updates</string>
-    <string name="updates_text">New versions of the app, and when it looks for them</string>
+    <string name="updates_text">Check for new versions and set automatic checks</string>
     <string name="update_available">Version %1$s is available</string>
-    <string name="update_announcement">You can see what\'s new and install it in Settings, under Updates.</string>
+    <string name="update_announcement">See what\'s new and install it in Settings under Updates.</string>
     <string name="update_view">View update</string>
     <string name="update_later">Later</string>
     <!-- %1$s in the text: the name of the app. -->
-    <string name="updates_unsupported">This build doesn\'t update itself</string>
-    <string name="updates_unsupported_text">%1$s is for development. It is never published, never looks for updates, and never goes online.</string>
-    <string name="updates_idle">Look for a newer version</string>
-    <string name="updates_checking">Looking for updates…</string>
-    <string name="updates_up_to_date">You have the newest version</string>
+    <string name="updates_unsupported">Updates aren\'t available in this build</string>
+    <string name="updates_unsupported_text">%1$s is a development build. It never checks for updates or connects to the internet.</string>
+    <string name="updates_idle">Check for a newer version</string>
+    <string name="updates_checking">Checking for updates…</string>
+    <string name="updates_up_to_date">You\'re up to date</string>
     <!-- %1$s: a time such as "5 minutes ago". -->
-    <string name="updates_last_checked">Last looked: %1$s</string>
+    <string name="updates_last_checked">Last checked: %1$s</string>
     <!-- In place of the time. -->
     <string name="updates_just_now">just now</string>
     <string name="updates_downloading">Downloading version %1$s…</string>
     <!-- Sizes, such as "2.1 MB of 5.0 MB". -->
     <string name="updates_downloaded">%1$s of %2$s</string>
-    <string name="updates_verifying">Checking version %1$s…</string>
+    <string name="updates_verifying">Verifying version %1$s…</string>
     <string name="updates_ready">Version %1$s is ready to install</string>
-    <string name="updates_ready_text">It is the published file, and signed with the same key as the app you have.</string>
-    <string name="updates_no_installer">Android\'s installer didn\'t open.</string>
+    <string name="updates_ready_text">The download matches the published file and is signed with the same key as your installed app.</string>
+    <string name="updates_no_installer">Couldn\'t open Android\'s installer.</string>
     <string name="updates_check">Check for updates</string>
     <string name="updates_download">Update to %1$s</string>
     <!-- %1$s: a size such as "5 MB". -->
-    <string name="updates_download_text">Downloads %1$s and checks it. Android asks before it installs.</string>
+    <string name="updates_download_text">Downloads %1$s and verifies it. Android asks before installing.</string>
     <string name="updates_cancel">Cancel download</string>
     <string name="updates_install">Install update</string>
-    <string name="updates_install_text">Android closes the app to update it. If sound processing is on, it starts again by itself, and your profiles stay.</string>
+    <string name="updates_install_text">Android closes Audio to update it. Sound processing restarts automatically if it was on, and your profiles are kept.</string>
     <string name="updates_allow">Allow installing</string>
-    <string name="updates_allow_text">Android needs your permission first. Turn on \"Allow from this source\", then come back.</string>
+    <string name="updates_allow_text">Android needs your permission first. Turn on \"Allow from this source\", then return here.</string>
     <string name="updates_download_again">Download again</string>
-    <string name="updates_check_failed">Couldn\'t look for updates</string>
-    <string name="updates_download_failed">Couldn\'t download the update</string>
-    <string name="updates_network">GitHub can\'t be reached. Check your connection.</string>
-    <string name="updates_rate_limited">GitHub doesn\'t take more requests from your network for now. Try again later.</string>
-    <string name="updates_none">No version is published yet</string>
-    <string name="updates_none_text">Once there is one, it shows up here.</string>
-    <string name="updates_bad_release">The app can\'t read this release. You can look at it on GitHub.</string>
-    <string name="updates_damaged">The file wasn\'t the published one, so it was deleted.</string>
-    <string name="updates_wrong_app">The file was another app, so it was deleted.</string>
-    <string name="updates_wrong_version">The file wasn\'t the newer version it should be, so it was deleted.</string>
-    <string name="updates_wrong_key">This app can\'t be updated from here</string>
-    <string name="updates_wrong_key_text">The published version is signed with another key than the app you have, so Android would refuse it.</string>
-    <string name="updates_storage">The file couldn\'t be kept. Check that there is free storage.</string>
+    <string name="updates_check_failed">Couldn\'t check for updates</string>
+    <string name="updates_download_failed">Couldn\'t get the update</string>
+    <string name="updates_network">Couldn\'t reach GitHub. Check your internet connection or try again later.</string>
+    <string name="updates_rate_limited">GitHub isn\'t accepting more requests from your network right now. Try again later.</string>
+    <string name="updates_none">No version published yet</string>
+    <string name="updates_none_text">New versions will appear here.</string>
+    <string name="updates_bad_release">Couldn\'t read the details of this version. You can view it on GitHub under All versions.</string>
+    <string name="updates_damaged">The downloaded file didn\'t match the published one and was deleted.</string>
+    <string name="updates_wrong_app">The downloaded file was for a different app and was deleted.</string>
+    <string name="updates_wrong_version">The downloaded file wasn\'t the expected newer version and was deleted.</string>
+    <string name="updates_wrong_key">Can\'t update this app from here</string>
+    <string name="updates_wrong_key_text">The published version is signed with a different key than your installed app, so Android won\'t install it.</string>
+    <string name="updates_storage">Couldn\'t keep the update on this device. Check your free storage.</string>
     <string name="updates_notes">What\'s new in %1$s</string>
     <string name="updates_notes_none">The release notes are on GitHub.</string>
     <plurals name="updates_notes_more">
         <item quantity="one">And %1$d more change</item>
         <item quantity="other">And %1$d more changes</item>
     </plurals>
-    <string name="updates_notes_all">All of it on GitHub</string>
-    <string name="updates_daily">Look for updates once a day</string>
-    <string name="updates_daily_on">When you open the app</string>
-    <string name="updates_daily_off">Only when you tap the button below</string>
+    <string name="updates_notes_all">View full release notes on GitHub</string>
+    <string name="updates_daily">Check for updates daily</string>
+    <string name="updates_daily_on">When you open Audio, at most once a day</string>
+    <string name="updates_daily_off">Only when you check manually</string>
     <string name="updates_installed">Installed</string>
     <string name="updates_all">All versions</string>
-    <string name="updates_online">Updates are all this app uses the internet for. It asks GitHub for the newest version, and downloads it only when you tap Update. It sends nothing about you or this device. Like any website, GitHub sees your IP address.</string>
+    <string name="updates_online">Audio uses the internet only for updates. It checks GitHub for new versions and downloads one only when you tap Update. It sends nothing about you or your device. Like any website, GitHub sees your IP address.</string>
 
     <!-- Enhanced detection -->
     <string name="detection">Enhanced detection</string>

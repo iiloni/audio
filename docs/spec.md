@@ -300,7 +300,7 @@ Audio updates itself from its [GitHub Releases](https://github.com/iiloni/audio/
 
 - **This is all that Audio uses the internet for.** When the app is opened, at most once a day, it asks GitHub for the newest version, and for its release notes if that is newer. It downloads the
   update only when the user taps Update. Nothing in a request is about the user or the device, but GitHub sees the IP address, as any website does.
-- **The daily look can be turned off.** The app then goes online only when the user asks.
+- **The daily check can be turned off.** The app then goes online only when the user asks.
 - **The Updates page in Settings** shows how far an update has got, its release notes, the installed version and one next step at the foot: check, update, cancel, allow installing, install.
 - **Nothing is installed unchecked.** The file has to be the published one, for this app, newer, and signed with the same key. Otherwise it is deleted. Then Android's installer asks the user.
 - **Each new version is announced once,** by a dialog that waits until the user is not in the middle of something.
