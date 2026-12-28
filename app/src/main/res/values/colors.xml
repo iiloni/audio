@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A neutral placeholder until Audio has a brand. The dev flavor overrides launcher_mark. -->
+    <color name="launcher_background">#FF23272F</color>
+    <color name="launcher_mark">#FFF2F4F8</color>
+
+    <!--
+        The light blue that marks the dev build in all of the owner's apps: its launcher icon (src/dev/res) and
+        the badge (ui/DevBadge.kt). Never the app's own colors, which are Material You's.
+    -->
+    <color name="dev_background_start">#FF9AD6FA</color>
+    <color name="dev_background_mid">#FF69B3F4</color>
+    <color name="dev_background_end">#FF3C86EC</color>
+    <color name="dev_accent_start">#FF69B3F4</color>
+    <color name="dev_accent_mid">#FF4A95EE</color>
+    <color name="dev_accent_end">#FF2B72D6</color>
+    <color name="dev_deep">#FF1B4973</color>
+</resources>
