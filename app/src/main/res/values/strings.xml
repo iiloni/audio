@@ -25,9 +25,9 @@
     <string name="first_profile">My profile</string>
     <string name="no_profile">No profile</string>
     <string name="no_output">No output</string>
-    <string name="profile_pill_description">Active profile: %1$s. Output: %2$s.</string>
-    <string name="profile_pill_description_new_output">Active profile: %1$s. Output: %2$s, no profile assigned.</string>
-    <string name="profile_pill_action">switch profile</string>
+    <string name="profile_button_description">Active profile: %1$s. Output: %2$s.</string>
+    <string name="profile_button_description_new_output">Active profile: %1$s. Output: %2$s, no profile assigned.</string>
+    <string name="profile_button_action">switch profile</string>
 
     <string name="switcher_title">Switch profile</string>
     <string name="switcher_output">Output: %1$s</string>
@@ -226,7 +226,7 @@
     <string name="spectrum_group">Spectrum</string>
     <string name="spectrum_fill">Fill graph height</string>
     <string name="spectrum_fill_off">Shows how loud the sound really is.</string>
-    <string name="spectrum_fill_on">Makes quiet sound easier to see, showing shape only, not how loud it is.</string>
+    <string name="spectrum_fill_on">Makes quiet sound easier to see. Shows shape only, so levels can\'t be compared with thresholds.</string>
     <string name="backup_group">Backup</string>
     <string name="backup_save">Save backup</string>
     <string name="backup_save_text">Saves all profiles, connections, and settings. Includes device names and Bluetooth addresses.</string>
@@ -406,13 +406,7 @@
     <string name="graph_gain_unit">dB</string>
     <string name="graph_band_value">%1$s: %2$s</string>
     <string name="graph_range_value">%1$s to %2$s</string>
-    <string name="graph_drag_equalizer">Drag points up or down to make each band louder or quieter.</string>
-    <string name="graph_drag_dynamics">Drag a range sideways to move, edges to resize, or up and down to set how loud it may get.</string>
-    <string name="graph_equalizer_off">Graphic EQ is off.</string>
-    <string name="graph_dynamics_off">Band Dynamics is off.</string>
-    <string name="graph_no_ranges">No Band Dynamics ranges yet.</string>
     <string name="graph_full_width">Full-width graph</string>
-    <string name="turn_on">Turn on</string>
 
     <string name="spectrum_offer">Show live spectrum</string>
     <string name="spectrum_offer_title">Show live spectrum</string>
@@ -425,6 +419,9 @@
     <string name="spectrum_mix">Spectrum: sound before the equalizer (at current volume).</string>
     <string name="spectrum_output">Spectrum: what you hear, at current volume. Thresholds use the louder level before volume.</string>
     <string name="spectrum_normalized">Spectrum: shape only, not how loud it is.</string>
+    <!-- The same two in the graph itself, where there is little room. -->
+    <string name="spectrum_output_caution">Spectrum follows the volume</string>
+    <string name="spectrum_normalized_caution">Spectrum shows shape only</string>
 
     <string name="module_open">expand</string>
     <string name="module_close">collapse</string>
@@ -440,7 +437,6 @@
     <string name="autoeq_change">Change</string>
     <string name="autoeq_import">Import .txt</string>
     <string name="autoeq_remove">Remove</string>
-    <string name="autoeq_imported">Imported file</string>
     <string name="autoeq_unnamed">Imported curve</string>
     <string name="autoeq_bands">%1$d-band mode</string>
     <string name="autoeq_bands_text">This device supports %1$d of %2$d curve points, so the curve is slightly smoothed.</string>
@@ -457,7 +453,7 @@
     <string name="autoeq_attribution">Curves from AutoEq by Jaakko Pasanen (MIT license)</string>
 
     <string name="graphic_eq_title">Graphic EQ</string>
-    <string name="graphic_eq_summary">Raises or lowers 10 bands from bass to treble</string>
+    <string name="graphic_eq_summary">Raises or lowers 10 bands</string>
     <string name="graphic_eq_bands_show">Show bands</string>
     <string name="graphic_eq_bands_hide">Hide bands</string>
     <string name="preset_custom">Custom</string>

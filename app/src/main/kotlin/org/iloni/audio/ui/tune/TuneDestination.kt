@@ -3,8 +3,6 @@ package org.iloni.audio.ui.tune
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -75,16 +73,7 @@ fun TuneDestination(
     var choosingFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var importingFor by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    DestinationScaffold(
-        destination = Destination.Tune,
-        modifier = modifier,
-        notice = notice,
-        actions = {
-            isGraphWide?.let { isWide ->
-                GraphWidthToggle(isWide, onChange = { storing { sources.graphWidth.setWide(it) } })
-            }
-        },
-    ) { insets ->
+    DestinationScaffold(Destination.Tune, modifier, notice) { insets ->
         val now = tuning ?: return@DestinationScaffold
         // Nothing until it is read, rather than show one layout and then the other.
         val isWide = isGraphWide ?: return@DestinationScaffold
@@ -133,7 +122,8 @@ fun TuneDestination(
             onTurnSpectrumOn = access.request,
             frame = frame,
             isGraphWide = isWide,
-            modifier = Modifier.padding(insets).consumeWindowInsets(insets),
+            onGraphWideChange = { storing { sources.graphWidth.setWide(it) } },
+            insets = insets,
         )
         LaunchedEffect(profile?.id) {
             // For good, or it would open again by itself when that profile is back.

@@ -17,7 +17,6 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -233,16 +232,6 @@ class SettingsScreenTest {
             "Open Sound Assistant",
             "Open sound settings",
         ).forEach { row(it).assertIsDisplayed() }
-    }
-
-    @Test
-    fun `a row above that is brought into view is not covered by the title`() {
-        showSettings()
-        row("Diagnostics")
-
-        val row = row("Legacy Mode").getBoundsInRoot()
-        val title = compose.onNode(hasText("Settings") and isHeading()).getBoundsInRoot()
-        assertTrue("$row, $title", row.top >= title.bottom)
     }
 
     @Test

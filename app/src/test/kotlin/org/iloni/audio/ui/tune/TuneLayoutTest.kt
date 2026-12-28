@@ -1,14 +1,13 @@
 package org.iloni.audio.ui.tune
 
 import androidx.activity.ComponentActivity
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
@@ -23,12 +22,13 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isToggleable
@@ -37,6 +37,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
@@ -95,32 +96,24 @@ class TuneLayoutTest {
                 LocalWindowInfo provides windowInfo,
             ) {
                 AudioTheme {
-                    Box(contentAlignment = Alignment.TopStart) {
-                        // About what the system bars, the title and the rail or the bottom bar take.
-                        val hasRail = window.width >= 600.dp
-                        val bars =
-                            if (hasRail) {
-                                Modifier.padding(start = 96.dp, top = 88.dp, bottom = 24.dp)
+                    // About what the system bars and the toolbar lie over. The rail is beside it.
+                    val hasRail = window.width >= 600.dp
+                    TuneScreen(
+                        state =
+                            if (isBypassed) {
+                                TuneState.Bypass(hasProfiles = true)
                             } else {
-                                Modifier.padding(top = 88.dp, bottom = 160.dp)
-                            }
-                        TuneScreen(
-                            state =
-                                if (isBypassed) {
-                                    TuneState.Bypass(hasProfiles = true)
-                                } else {
-                                    TuneState.Editable(settings, settings.plan(certain48), profileKey = 1)
-                                },
-                            actions = actions,
-                            isSpectrumOn = true,
-                            onTurnSpectrumOn = {},
-                            frame = { null },
-                            isGraphWide = isWide,
-                            modifier = Modifier.requiredSize(window).then(bars),
-                        )
-                        // In the app it is in the title bar.
-                        GraphWidthToggle(isWide, onChange = { isWide = it })
-                    }
+                                TuneState.Editable(settings, settings.plan(certain48), profileKey = 1)
+                            },
+                        actions = actions,
+                        isSpectrumOn = true,
+                        onTurnSpectrumOn = {},
+                        frame = { null },
+                        isGraphWide = isWide,
+                        onGraphWideChange = { isWide = it },
+                        modifier = Modifier.requiredSize(window).padding(start = if (hasRail) 96.dp else 0.dp),
+                        insets = PaddingValues(top = 24.dp, bottom = if (hasRail) 24.dp else 112.dp),
+                    )
                 }
             }
         }
@@ -208,6 +201,28 @@ class TuneLayoutTest {
     }
 
     @Test
+    fun `the toggle is beside the switch of the graph, not above it`() {
+        show()
+
+        val bounds = toggle.getBoundsInRoot()
+        assertTrue("$bounds", bounds.top >= graph.getBoundsInRoot().bottom)
+        assertTrue("$bounds", bounds.left > boundsOf("Dynamics").right)
+    }
+
+    @Test
+    fun `the cards go on to the edge of a compact window, and their end is clear of the toolbar`() {
+        show(COVER)
+        TITLES.forEach { title(it).performScrollTo().performClick() }
+
+        val cards = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertTrue("$cards", cards.any { it.bottom >= with(compose.density) { COVER.height.toPx() } - 1 })
+        title("Balance").performScrollTo().performClick()
+        title("Balance").performScrollTo()
+        compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Balance"))).performTouchInput { swipeUp() }
+        assertTrue(boundsOf("Balance").bottom <= COVER.height - 112.dp)
+    }
+
+    @Test
     fun `the choice holds while the phone is closed and opened again`() {
         show()
         val wide = graph.getBoundsInRoot()
@@ -256,7 +271,7 @@ class TuneLayoutTest {
         fun assertKept() {
             slider("Range 1, Attack").assertExists()
             title("Choose headphones").assertDoesNotExist()
-            title("Dynamics").assertIsSelected()
+            title("Dynamics").assertIsOn()
         }
         toggle.performClick()
         assertKept()
@@ -273,10 +288,9 @@ class TuneLayoutTest {
         isWide = false
         show()
         TITLES.forEach { if (it != "AutoEq" && it != "Graphic EQ") title(it).performScrollTo().performClick() }
-        title("Bass Tuner").performScrollTo()
-        title("Limiter").performScrollTo()
-        val first = TITLES.first { title(it).isDisplayed() }
-        assertTrue(first, first != "AutoEq" && first != "Graphic EQ")
+        title("Balance").performScrollTo()
+        val first = "Band Dynamics"
+        title(first).performScrollTo()
         val before = boundsOf(first)
 
         toggle.performClick()
@@ -336,7 +350,7 @@ class TuneLayoutTest {
         graph.assertIsDisplayed()
         title("Balance").performScrollTo().assertIsDisplayed()
         graph.assertIsNotDisplayed()
-        toggle.performClick()
+        toggle.performScrollTo().performClick()
         graph.assertIsDisplayed()
     }
 

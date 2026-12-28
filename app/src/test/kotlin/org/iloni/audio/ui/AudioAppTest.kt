@@ -1,6 +1,12 @@
 package org.iloni.audio.ui
 
+import android.view.KeyEvent
+import android.view.View
+import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -14,6 +20,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
@@ -21,14 +28,24 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.hasAnyDescendant
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
+import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
@@ -45,6 +62,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 
 private const val COVER = "w360dp-h840dp"
 private const val COVER_ON_ITS_SIDE = "w840dp-h360dp-land"
@@ -62,9 +80,11 @@ class AudioAppTest {
     )
     private val selected = mutableListOf<String>()
 
-    private val pill get() = compose.onNodeWithContentDescription("Active profile", substring = true)
+    private val button get() = compose.onNodeWithContentDescription("Active profile", substring = true)
 
-    private fun item(label: String): SemanticsNodeInteraction = compose.onNode(hasText(label) and hasClickAction())
+    /** With large text the toolbar has only icons. */
+    private fun item(label: String): SemanticsNodeInteraction =
+        compose.onNode((hasText(label) or hasContentDescription(label)) and hasClickAction())
 
     private fun show(fontScale: Float = 1f) =
         compose.setContent {
@@ -73,7 +93,13 @@ class AudioAppTest {
                     AudioApp(
                         switcher = state,
                         switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
-                        profiles = { DestinationScaffold(Destination.Profiles) { Text("All profiles") } },
+                        profiles = {
+                            DestinationScaffold(Destination.Profiles) { insets ->
+                                ScrollingColumn(insets, Modifier.fillMaxSize()) {
+                                    repeat(40) { Text("Row ${it + 1}", Modifier.heightIn(min = 48.dp)) }
+                                }
+                            }
+                        },
                         settings = { DestinationScaffold(Destination.Settings) { Text("All settings") } },
                     ) { onOpenSwitcher ->
                         DestinationScaffold(Destination.Tune) { insets ->
@@ -86,25 +112,51 @@ class AudioAppTest {
 
     @Test
     @Config(qualifiers = COVER)
-    fun `a compact window has the pill right above a bottom bar`() {
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `a compact window has a floating toolbar with the profile button beside it`() {
         show()
 
         val window = compose.onRoot().getBoundsInRoot()
-        val bar = item("Tune").getBoundsInRoot()
-        val bounds = pill.assertIsDisplayed().getBoundsInRoot()
-        assertTrue("$bounds, $bar", bounds.bottom <= bar.top && bar.top - bounds.bottom < 24.dp)
-        assertTrue("$bounds", bounds.width > window.width * 0.9f)
-        assertTrue("$bar", window.bottom - bar.bottom < 24.dp)
-        assertEquals(bar.top, item("Settings").getBoundsInRoot().top)
+        val first = item("Tune").assertIsDisplayed().getBoundsInRoot()
+        val last = item("Settings").assertIsDisplayed().getBoundsInRoot()
+        val bounds = button.assertIsDisplayed().getBoundsInRoot()
+        assertEquals(first.top, last.top)
+        assertTrue("$last, $bounds", bounds.left > last.right && bounds.left - last.right < 24.dp)
+        assertTrue("$first", first.left >= 16.dp && window.right - bounds.right >= 16.dp)
+        assertTrue("$first", window.bottom - first.bottom < 32.dp && window.height - first.top < 96.dp)
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun `the content scrolls behind the toolbar, and ends clear of it`() {
+        show()
+        item("Profiles").performClick()
+
+        val list = compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Row 1")))
+        assertEquals(compose.onRoot().getBoundsInRoot().bottom, list.getBoundsInRoot().bottom)
+        repeat(5) { list.performTouchInput { swipeUp() } }
+        assertTrue(compose.onNodeWithText("Row 40").getBoundsInRoot().bottom <= item("Tune").getBoundsInRoot().top)
+        item("Tune").performClick().assertIsSelected()
+    }
+
+    @Test
+    fun `a destination has no title, and says where it is to screen readers`() {
+        show()
+
+        Destination.entries.forEach {
+            item(it.name).performClick()
+            compose.onNode(hasText(it.name) and isHeading()).assertDoesNotExist()
+            compose.onNode(expectValue(SemanticsProperties.PaneTitle, it.name)).assertIsDisplayed()
+        }
     }
 
     @Test
     @Config(qualifiers = UNFOLDED)
-    fun `an unfolded phone has the pill at the foot of a rail`() = assertRail()
+    fun `an unfolded phone has the profile button at the foot of a rail`() = assertRail()
 
     @Test
     @Config(qualifiers = TABLET)
-    fun `a tablet has the pill at the foot of a rail`() = assertRail()
+    fun `a tablet has the profile button at the foot of a rail`() = assertRail()
 
     @Test
     @Config(qualifiers = COVER_ON_ITS_SIDE)
@@ -114,7 +166,7 @@ class AudioAppTest {
         show()
 
         val window = compose.onRoot().getBoundsInRoot()
-        val bounds = pill.assertIsDisplayed().getBoundsInRoot()
+        val bounds = button.assertIsDisplayed().getBoundsInRoot()
         val last = item("Settings").assertIsDisplayed().getBoundsInRoot()
         assertTrue("$last above $bounds", last.bottom <= bounds.top)
         assertTrue("$bounds", bounds.right <= 96.dp && window.bottom - bounds.bottom < 24.dp)
@@ -123,7 +175,7 @@ class AudioAppTest {
 
     @Test
     @Config(qualifiers = COVER)
-    fun `touch targets are large enough in the bar`() = assertTouchTargets()
+    fun `touch targets are large enough in the toolbar`() = assertTouchTargets()
 
     @Test
     @Config(qualifiers = COVER_ON_ITS_SIDE)
@@ -132,14 +184,14 @@ class AudioAppTest {
     private fun assertTouchTargets() {
         show()
 
-        (Destination.entries.map { item(it.name) } + pill).forEach {
+        (Destination.entries.map { item(it.name) } + button).forEach {
             it.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
         }
     }
 
     @Test
     @Config(qualifiers = COVER)
-    fun `the largest text leaves everything in the bar`() = assertAllShownInLargestText()
+    fun `the largest text leaves everything in the toolbar`() = assertAllShownInLargestText()
 
     @Test
     @Config(qualifiers = UNFOLDED)
@@ -149,21 +201,21 @@ class AudioAppTest {
         show(fontScale = 2f)
 
         Destination.entries.forEach { item(it.name).assertIsDisplayed() }
-        pill.assertIsDisplayed()
+        button.assertIsDisplayed()
     }
 
     @Test
     @Config(qualifiers = COVER_ON_ITS_SIDE)
-    fun `the largest text on a phone on its side leaves the pill in the window`() {
+    fun `the largest text on a phone on its side leaves the profile button in the window`() {
         show(fontScale = 2f)
 
-        val bounds = pill.assertIsDisplayed().getBoundsInRoot()
+        val bounds = button.assertIsDisplayed().getBoundsInRoot()
         assertTrue("$bounds", bounds.bottom <= compose.onRoot().getBoundsInRoot().bottom && bounds.height > 48.dp)
         item("Tune").assertIsDisplayed()
     }
 
     @Test
-    fun `the pill says in words what it shows and does`() {
+    fun `the profile button says in words what it shows and does`() {
         show()
 
         compose
@@ -191,15 +243,15 @@ class AudioAppTest {
     }
 
     @Test
-    fun `picking a profile closes the sheet`() {
+    fun `picking a profile closes the window`() {
         show()
 
-        pill.performClick()
+        button.performClick()
         item("Car").performClick()
         compose.waitForIdle()
 
         assertEquals(listOf("2"), selected)
-        compose.onNodeWithText("Switch profile").assertDoesNotExist()
+        switcher.assertDoesNotExist()
     }
 
     @Test
@@ -207,7 +259,84 @@ class AudioAppTest {
         show()
 
         compose.onNodeWithText("The screen Tune").performClick()
-        compose.onNodeWithText("Switch profile").assertIsDisplayed()
+        switcher.assertIsDisplayed()
+    }
+
+    private val switcher get() = compose.onNode(expectValue(SemanticsProperties.PaneTitle, "Switch profile"))
+
+    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+
+    /** Where the switcher is in the app's window, as it has a root of its own. */
+    private fun switcherBounds(): DpRect {
+        compose.waitForIdle()
+        val view = checkNotNull(OtherWindows.popup())
+        val at = view.layoutParams as WindowManager.LayoutParams
+        return with(compose.density) {
+            DpRect(at.x.toDp(), at.y.toDp(), (at.x + view.width).toDp(), (at.y + view.height).toDp())
+        }
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun `on a compact window the switcher floats above its button`() {
+        show()
+        button.performClick()
+
+        val bounds = switcherBounds()
+        val from = button.getBoundsInRoot()
+        assertTrue("$bounds, $from", bounds.bottom <= from.top && from.top - bounds.bottom < 16.dp)
+        assertTrue("$bounds", bounds.left >= 16.dp && bounds.right <= 344.dp && bounds.height < 500.dp)
+    }
+
+    @Test
+    @Config(qualifiers = UNFOLDED)
+    fun `on an unfolded phone the switcher floats beside its button`() {
+        show()
+        button.performClick()
+
+        val bounds = switcherBounds()
+        val from = button.getBoundsInRoot()
+        assertTrue("$bounds, $from", bounds.left > from.right && bounds.width < 400.dp)
+        assertEquals(from.bottom.value, bounds.bottom.value, 1f)
+    }
+
+    @Test
+    @Config(qualifiers = COVER)
+    fun `many profiles with long names in large text stay in the window`() = assertSwitcherFits()
+
+    @Test
+    @Config(qualifiers = COVER_ON_ITS_SIDE)
+    fun `they do on a phone on its side`() = assertSwitcherFits()
+
+    private fun assertSwitcherFits() {
+        val names = List(30) { "Profile $it with a name that goes on for quite a while" }
+        state = ProfileSwitcherState(names.map { ProfileItem(it, it) }, names[0], headphones.copy(isRecognized = false))
+        show(fontScale = 2f)
+        button.performClick()
+
+        val bounds = switcherBounds()
+        val window = compose.onAllNodes(isRoot()).onFirst().getBoundsInRoot()
+        assertTrue("$bounds", bounds.top >= 0.dp && bounds.left >= 0.dp)
+        assertTrue("$bounds in $window", bounds.bottom <= window.bottom && bounds.right <= window.right)
+        item(names.last()).performScrollTo().assertIsDisplayed().performClick()
+        assertEquals(listOf(names.last()), selected)
+    }
+
+    @Test
+    fun `back closes the switcher and not the screen below it`() {
+        show()
+        item("Settings").performClick()
+        button.performClick()
+        compose.waitForIdle()
+        checkNotNull(OtherWindows.popup()).let { view ->
+            compose.runOnUiThread {
+                view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK))
+                view.dispatchKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK))
+            }
+        }
+
+        switcher.assertDoesNotExist()
+        item("Settings").assertIsSelected()
     }
 
     @Test
@@ -218,8 +347,16 @@ class AudioAppTest {
         item("Settings").assertIsSelected()
         compose.onNodeWithText("All settings").assertIsDisplayed()
 
-        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        back()
         item("Tune").assertIsSelected()
         assertTrue(!compose.activity.isFinishing)
     }
+}
+
+/** The windows that the app has besides its activity's. */
+private object OtherWindows {
+    fun popup(): View? =
+        WindowInspector.getGlobalWindowViews().lastOrNull {
+            (it.layoutParams as WindowManager.LayoutParams).type != WindowManager.LayoutParams.TYPE_BASE_APPLICATION
+        }
 }

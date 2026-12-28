@@ -1,15 +1,24 @@
 package org.iloni.audio.ui.tune
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
@@ -25,6 +34,8 @@ import org.iloni.audio.dsp.gainBeforeDynamicsDb
 import org.iloni.audio.visualizer.BinPowers
 import org.iloni.audio.visualizer.SpectrumFrame
 import org.iloni.audio.visualizer.SpectrumPoints
+import org.iloni.audio.visualizer.SpectrumScaling
+import org.iloni.audio.visualizer.SpectrumTap
 
 /** What the graph draws beside the spectrum, worked out once for each change and not for each frame. */
 internal class GraphCurves(
@@ -79,6 +90,7 @@ internal class GraphCurves(
  * @param frame the latest capture. The graph moves towards it by itself, and a new one draws and does not recompose.
  * @param canGrabAnywhere whether a finger may go down anywhere above or below what it drags. Not if the graph scrolls with the
  * page, which could then not be scrolled there.
+ * @param onTurnSpectrumOn offers the spectrum inside the graph. Null once it is there.
  */
 @Composable
 internal fun FrequencyGraph(
@@ -91,6 +103,7 @@ internal fun FrequencyGraph(
     actions: TuneActions,
     modifier: Modifier = Modifier,
     canGrabAnywhere: Boolean = true,
+    onTurnSpectrumOn: (() -> Unit)? = null,
 ) {
     val curves = remember(settings, plan) { GraphCurves(settings, plan) }
     var held by remember { mutableStateOf<GraphHandle?>(null) }
@@ -104,7 +117,16 @@ internal fun FrequencyGraph(
     val spectrum = rememberGraphSpectrum(frame)
     val paths = remember { GraphPaths() }
     val label = held?.let { heldLabel(it, settings) }
-    val description = graphDescription(settings, curves)
+    val sound = soundOf(frame)
+    // Where the spectrum can't be compared with the thresholds, which its place in the graph would suggest.
+    val caution = sound?.caution?.let { stringResource(it) }
+    val description =
+        listOfNotNull(
+            graphDescription(settings, curves),
+            sound?.let {
+                stringResource(it.text)
+            },
+        ).joinToString(" ")
     val drags by rememberUpdatedState(
         GraphDrags(
             settings = settings,
@@ -116,17 +138,69 @@ internal fun FrequencyGraph(
         ),
     )
 
-    Canvas(
+    Box(
         modifier =
             modifier
                 .clip(style.shape)
                 .background(style.background)
                 .semantics { contentDescription = description }
                 .pointerInput(Unit) { detectGraphDrags { drags } },
+        contentAlignment = Alignment.BottomCenter,
     ) {
-        spectrum.observe()
-        drawGraph(style, style.layout(size, span.floatValue), paths, curves, line, mode, spectrum, held, label)
+        Canvas(Modifier.matchParentSize()) {
+            spectrum.observe()
+            val layout = style.layout(size, span.floatValue)
+            drawGraph(style, layout, paths, curves, line, mode, spectrum, held, label, caution)
+        }
+        if (onTurnSpectrumOn != null) SpectrumOffer(onTurnSpectrumOn, Modifier.padding(bottom = style.belowPlot))
     }
+}
+
+/** Where the spectrum would be. A drag that begins on it is the graph's. */
+@Composable
+private fun SpectrumOffer(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) = AssistChip(
+    onClick = onClick,
+    label = { Text(stringResource(R.string.spectrum_offer)) },
+    modifier = modifier,
+    colors =
+        AssistChipDefaults.assistChipColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+            labelColor = MaterialTheme.colorScheme.onSurface,
+        ),
+    border = null,
+)
+
+/** Which sound the spectrum is of. Its level can mean different things, and is easily misread. */
+private enum class SpectrumSound(
+    @param:StringRes val text: Int,
+    /** For the graph itself, if the levels can't be compared with the thresholds. */
+    @param:StringRes val caution: Int? = null,
+) {
+    Player(R.string.spectrum_player),
+    Mix(R.string.spectrum_mix),
+    Output(R.string.spectrum_output, R.string.spectrum_output_caution),
+    ShapeOnly(R.string.spectrum_normalized, R.string.spectrum_normalized_caution),
+}
+
+@Composable
+private fun soundOf(frame: () -> SpectrumFrame?): SpectrumSound? {
+    // Changes far less often than the frames do.
+    val sound by remember(frame) {
+        derivedStateOf {
+            frame()?.let {
+                when {
+                    it.scaling == SpectrumScaling.Normalized -> SpectrumSound.ShapeOnly
+                    it.tap == SpectrumTap.Player -> SpectrumSound.Player
+                    it.tap == SpectrumTap.MixBeforeEffect -> SpectrumSound.Mix
+                    else -> SpectrumSound.Output
+                }
+            }
+        }
+    }
+    return sound
 }
 
 /** The numbers of what is held, as the finger hides it. */

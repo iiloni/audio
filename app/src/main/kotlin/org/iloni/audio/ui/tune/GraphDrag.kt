@@ -114,7 +114,8 @@ internal class GraphDrags(
 
 internal suspend fun PointerInputScope.detectGraphDrags(current: () -> GraphDrags) =
     awaitEachGesture {
-        val down = awaitFirstDown()
+        // Also on what lies over the graph, which only takes taps.
+        val down = awaitFirstDown(requireUnconsumed = false)
         val drags = current()
         val start = drags.settings ?: return@awaitEachGesture
         val layout = drags.layout(size.toSize())
