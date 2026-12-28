@@ -13,12 +13,16 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
 import org.iloni.audio.autoeq.AutoEqCatalog
 import org.iloni.audio.autoeq.AutoEqEntry
@@ -31,16 +35,21 @@ import org.iloni.audio.data.ActiveTuning
 import org.iloni.audio.data.GraphWidth
 import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileId
+import org.iloni.audio.data.SpectrumDelays
 import org.iloni.audio.dsp.AutoEqSettings
 import org.iloni.audio.dsp.ControllerState
 import org.iloni.audio.dsp.EffectLimits
 import org.iloni.audio.dsp.plan
+import org.iloni.audio.routing.DetectedOutput
+import org.iloni.audio.routing.label
 import org.iloni.audio.ui.Destination
 import org.iloni.audio.ui.DestinationScaffold
+import org.iloni.audio.ui.Storing
 import org.iloni.audio.ui.autoeq.message
 import org.iloni.audio.ui.rememberStoring
 import org.iloni.audio.visualizer.SpectrumFrame
 import org.iloni.audio.visualizer.SpectrumSource
+import org.iloni.audio.visualizer.heldBack
 
 /** What Tune works with. */
 @Immutable
@@ -52,7 +61,18 @@ class TuneSources(
     /** What the device was found to take. Nothing here changes an effect. */
     val effects: StateFlow<ControllerState>,
     val graphWidth: GraphWidth,
-)
+    /** What the sound plays on. Null while it is unknown. */
+    val output: StateFlow<DetectedOutput?>,
+    val spectrumDelays: SpectrumDelays,
+) {
+    /** The spectrum as late as the output's sound. */
+    internal val spectrumInTime: Flow<SpectrumFrame?> =
+        spectrum.frames.heldBack(
+            combine(output, spectrumDelays.byOutput) { output, delays -> delays.of(output) }.distinctUntilChanged(),
+        )
+}
+
+private fun Map<String, Int>.of(output: DetectedOutput?): Int = output?.let { this[it.key] } ?: 0
 
 /** [TuneScreen] on the active profile. */
 @Composable
@@ -68,7 +88,7 @@ fun TuneDestination(
     val isGraphWide by sources.graphWidth.isWide.collectAsStateWithLifecycle()
     val storing = rememberStoring()
     val access = rememberSpectrumAccess()
-    val frame = spectrumWhileResumed(sources.spectrum, access.isGranted)
+    val frame = spectrumWhileResumed(sources.spectrumInTime, access.isGranted)
     // The output can switch the profile while the user is choosing a curve, which is not meant for the next one.
     var choosingFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var importingFor by rememberSaveable { mutableStateOf<Long?>(null) }
@@ -121,6 +141,7 @@ fun TuneDestination(
             isSpectrumOn = access.isGranted,
             onTurnSpectrumOn = access.request,
             frame = frame,
+            spectrumDelay = if (access.isGranted) spectrumDelayOf(sources, storing) else null,
             isGraphWide = isWide,
             onGraphWideChange = { storing { sources.graphWidth.setWide(it) } },
             insets = insets,
@@ -135,19 +156,35 @@ fun TuneDestination(
     }
 }
 
+@Composable
+private fun spectrumDelayOf(
+    sources: TuneSources,
+    storing: Storing,
+): SpectrumDelay {
+    val output by sources.output.collectAsStateWithLifecycle()
+    val delays by sources.spectrumDelays.byOutput.collectAsStateWithLifecycle()
+    return SpectrumDelay(
+        outputKey = output?.key,
+        outputName = output?.label(LocalContext.current),
+        delayMs = delays.of(output),
+        onChange = { delayMs -> output?.let { sources.spectrumDelays.change(it.key, delayMs) } },
+        onDone = { storing { sources.spectrumDelays.save() } },
+    )
+}
+
 /** The latest frame. It listens only while the screen is resumed, and stops at once when it is not (docs/spec.md, 3.6). */
 @Composable
 private fun spectrumWhileResumed(
-    source: SpectrumSource,
+    frames: Flow<SpectrumFrame?>,
     isGranted: Boolean,
 ): () -> SpectrumFrame? {
     val latest = remember { mutableStateOf<SpectrumFrame?>(null) }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(source, isGranted, lifecycle) {
+    LaunchedEffect(frames, isGranted, lifecycle) {
         if (!isGranted) return@LaunchedEffect
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             try {
-                source.frames.collect { latest.value = it }
+                frames.collect { latest.value = it }
             } finally {
                 latest.value = null
             }

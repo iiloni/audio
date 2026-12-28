@@ -3,6 +3,7 @@ package org.iloni.audio.ui.tune
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -10,11 +11,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.IconToggleButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
@@ -30,6 +33,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import org.iloni.audio.R
 import org.iloni.audio.visualizer.SpectrumFrame
 
@@ -44,6 +48,9 @@ internal fun GraphSection(
     isSpectrumOn: Boolean,
     onTurnSpectrumOn: () -> Unit,
     frame: () -> SpectrumFrame?,
+    spectrumDelay: SpectrumDelay?,
+    isSettingDelay: Boolean,
+    onSettingDelayChange: (isOpen: Boolean) -> Unit,
     arrangement: TuneArrangement,
     isGraphWide: Boolean,
     onGraphWideChange: (isWide: Boolean) -> Unit,
@@ -64,16 +71,26 @@ internal fun GraphSection(
         onTurnSpectrumOn = onTurnSpectrumOn.takeUnless { isSpectrumOn },
     )
     val hasToggle = canChooseLayout(LocalWindowInfo.current.containerDpSize.width)
+    // Without a row there is no place for the delay either: it is not worth the height.
     if (editable != null || hasToggle) {
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.weight(1f)) {
-                if (editable !=
-                    null
-                ) {
-                    ModeSwitch(mode, onModeChange, Modifier.widthIn(max = WIDEST_SWITCH).fillMaxWidth())
+        Box {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.weight(1f)) {
+                    if (editable != null) {
+                        ModeSwitch(mode, onModeChange, Modifier.widthIn(max = WIDEST_SWITCH).fillMaxWidth())
+                    }
                 }
+                if (spectrumDelay != null) SpectrumDelayButton(onClick = { onSettingDelayChange(true) })
+                if (hasToggle) GraphWidthToggle(isGraphWide, onGraphWideChange)
             }
-            if (hasToggle) GraphWidthToggle(isGraphWide, onGraphWideChange)
+            if (spectrumDelay != null) {
+                SpectrumDelayWindow(
+                    isOpen = isSettingDelay,
+                    delay = spectrumDelay,
+                    isBeside = arrangement.isSideBySide,
+                    onDismissRequest = { onSettingDelayChange(false) },
+                )
+            }
         }
     }
 }
@@ -104,7 +121,9 @@ private fun ModeSwitch(
                     checkedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
                     checkedContentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                 ),
+            contentPadding = PaddingValues(horizontal = 8.dp),
         ) {
+            val style = LocalTextStyle.current
             Text(
                 text =
                     stringResource(
@@ -113,6 +132,8 @@ private fun ModeSwitch(
                             GraphMode.Dynamics -> R.string.graph_dynamics
                         },
                     ),
+                // Beside the cards there is little room, and less with large text.
+                autoSize = TextAutoSize.StepBased(minFontSize = SMALLEST_LABEL, maxFontSize = style.fontSize),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -145,3 +166,4 @@ private fun GraphWidthToggle(
 }
 
 private val WIDEST_SWITCH = 400.dp
+private val SMALLEST_LABEL = 11.sp
