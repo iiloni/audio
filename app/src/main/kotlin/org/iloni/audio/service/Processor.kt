@@ -3,20 +3,31 @@ package org.iloni.audio.service
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onEach
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.iloni.audio.dsp.DeviceEffects
 import org.iloni.audio.dsp.EffectController
+import org.iloni.audio.dsp.SessionState
 import org.iloni.audio.routing.DetectedOutput
 import org.iloni.audio.routing.Playback
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /** What the effects should be like at one moment. */
 data class ProcessingInput(
@@ -60,13 +71,51 @@ class Processor(
     suspend fun run() =
         running.withLock {
             try {
-                follow()
+                coroutineScope {
+                    launch { giveUpWhatIsLost() }
+                    launch { waitForOtherApps() }
+                    follow()
+                }
             } finally {
                 mutableInput.value = null
                 withContext(NonCancellable + worker) {
                     controller.setSessions(emptySet())
                     controller.apply(null)
+                    // Another app has just taken one over, and may not have finished setting it up.
+                    if (controller.needsRestore) restoreVolumes()
                 }
+            }
+        }
+
+    /** At once, as the player can be at full volume (see [EffectController.restoreVolumes]), and so again when one starts. */
+    private suspend fun giveUpWhatIsLost() {
+        val starts = input.map { it?.playback?.activePlayers ?: 0 }.distinctUntilChanged().filter { it > 0 }
+        merge(controller.controlLosses, starts).collectLatest {
+            withContext(worker) { restoreVolumes() }
+        }
+    }
+
+    private suspend fun restoreVolumes() =
+        RESTORE_AFTER.forEachIndexed { index, wait ->
+            delay(wait)
+            controller.restoreVolumes(isLast = index == RESTORE_AFTER.lastIndex)
+            controller.giveUpLost()
+        }
+
+    /**
+     * Looks whether an app that holds a session has let go, as nothing tells. Only while something plays, and always with the
+     * same time between two looks, so that an app that replaces its effect has long finished by the second.
+     */
+    private suspend fun waitForOtherApps() =
+        combine(controller.state, input) { effects, input ->
+            input != null && input.playback.activePlayers > 0 &&
+                effects.sessions.values.any { it is SessionState.HeldByOther && it.goesOnByItself }
+        }.distinctUntilChanged().collectLatest { isWaiting ->
+            if (!isWaiting) return@collectLatest
+            withContext(worker) { controller.lookAgain(isFirst = true) }
+            while (true) {
+                delay(LOOK_AGAIN_AFTER)
+                withContext(worker) { controller.lookAgain() }
             }
         }
 
@@ -87,6 +136,11 @@ class Processor(
             }
     }
 }
+
+private val LOOK_AGAIN_AFTER = 2.seconds
+
+/** The other app is told that it has control before it sets the effect up, and how long that takes is up to it. */
+private val RESTORE_AFTER = listOf(0.seconds, 300.milliseconds, 1.seconds)
 
 /**
  * Knows when the effects may be set up for another output than their sound has, and have to be created again: after a

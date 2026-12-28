@@ -21,6 +21,7 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import java.io.IOException
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(AndroidJUnit4::class)
@@ -48,8 +49,10 @@ class ProcessingTest {
     private class FakeProfile : ActiveProfile {
         override val current = emptyFlow<ActiveProcessing>()
         var bypassed: Boolean? = null
+        var isStorageBroken = false
 
         override suspend fun setBypassed(isBypassed: Boolean) {
+            if (isStorageBroken) throw IOException("full")
             bypassed = isBypassed
         }
     }
@@ -215,8 +218,10 @@ class ProcessingTest {
 
             processing.turnOn { complaints++ }
             processing.turnOff { complaints++ }
+            profile.isStorageBroken = true
+            processing.setBypassed(true) { complaints++ }
 
-            assertEquals(2, complaints)
+            assertEquals(3, complaints)
             assertEquals(0, host.starts)
             assertEquals(ProcessingStatus.Off, processing.state.value.status)
         }
@@ -240,6 +245,7 @@ class ProcessingTest {
                         ProcessedSession(7, "com.example.player", SessionState.Processing()),
                         ProcessedSession(9, null, SessionState.Bypassed),
                     ),
+                    isPlaying = true,
                 ),
                 processing.state.value,
             )

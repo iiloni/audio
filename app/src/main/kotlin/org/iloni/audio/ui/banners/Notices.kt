@@ -25,6 +25,8 @@ import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 import org.iloni.audio.diagnostics.BatteryUse
 import org.iloni.audio.diagnostics.Conflict
+import org.iloni.audio.dsp.SessionState
+import org.iloni.audio.service.ProcessedSession
 import org.iloni.audio.service.ServiceFailure
 import org.iloni.audio.ui.SystemScreens
 
@@ -94,6 +96,36 @@ fun NotRunningNotice(
     modifier = modifier,
 )
 
+/**
+ * For Tune, as long as another app controls the sound of [session]. Android does not say which app that is.
+ *
+ * @param player what the user knows the player as, or null if that is unknown.
+ */
+@Composable
+fun HeldByOtherNotice(
+    session: ProcessedSession,
+    player: String?,
+    modifier: Modifier = Modifier,
+) = Notice(
+    title =
+        when {
+            session.isGlobalMix -> stringResource(R.string.held_title_mix)
+            player != null -> stringResource(R.string.held_title, player)
+            else -> stringResource(R.string.held_title_unknown)
+        },
+    text =
+        if ((session.effect as? SessionState.HeldByOther)?.goesOnByItself == false) {
+            stringResource(R.string.held_text_play_again)
+        } else {
+            stringResource(R.string.held_text)
+        },
+    icon = R.drawable.ic_warning,
+    action = null,
+    onAction = {},
+    onDismiss = null,
+    modifier = modifier,
+)
+
 internal val ServiceFailure.text
     get() =
         when (this) {
@@ -101,13 +133,16 @@ internal val ServiceFailure.text
             ServiceFailure.ERROR -> R.string.processing_failed
         }
 
-/** @param onDismiss hides it for good. Null for what goes away by itself. */
+/**
+ * @param action what its button does, or null if the app can do nothing about it.
+ * @param onDismiss hides it for good. Null for what goes away by itself.
+ */
 @Composable
 private fun Notice(
     title: String,
     text: String,
     icon: Int,
-    action: String,
+    action: String?,
     onAction: () -> Unit,
     onDismiss: (() -> Unit)?,
     modifier: Modifier = Modifier,
@@ -125,8 +160,9 @@ private fun Notice(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Text(text, style = MaterialTheme.typography.bodyMedium)
+            if (action == null && onDismiss == null) return@Column
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = onAction) { Text(action) }
+                if (action != null) Button(onClick = onAction) { Text(action) }
                 if (onDismiss != null) {
                     // The default outline is lost on this container.
                     val color = MaterialTheme.colorScheme.onTertiaryContainer

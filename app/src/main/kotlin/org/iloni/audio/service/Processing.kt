@@ -71,8 +71,11 @@ class Processing(
     /** The service sees the setting, stops and releases every effect. [onNotStored] is as in [turnOn]. */
     fun turnOff(onNotStored: () -> Unit = {}): Job = inOrder(onNotStored) { switchOff() }
 
-    /** See [ActiveProfile.setBypassed]. */
-    fun setBypassed(isBypassed: Boolean): Job = inOrder { profile.setBypassed(isBypassed) }
+    /** See [ActiveProfile.setBypassed]. [onNotStored] is as in [turnOn]. */
+    fun setBypassed(
+        isBypassed: Boolean,
+        onNotStored: () -> Unit = {},
+    ): Job = inOrder(onNotStored) { profile.setBypassed(isBypassed) }
 
     /**
      * Starts the service if the user has turned the processing on and it is not running. For every moment at which Android may
@@ -166,5 +169,6 @@ private fun stateOf(
             input.targets.sessionIds.map { id ->
                 ProcessedSession(id, packages[id], effects.sessions[id] ?: SessionState.Bypassed)
             },
+        isPlaying = input.playback.activePlayers > 0,
     )
 }

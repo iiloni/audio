@@ -14,7 +14,13 @@ data class ProcessingState(
     val output: DetectedOutput? = null,
     /** The sessions the service follows, with what became of the effect on each. */
     val sessions: List<ProcessedSession> = emptyList(),
-)
+    /** Whether any player sounds now. Which one is not known. */
+    val isPlaying: Boolean = false,
+) {
+    /** The latest player that should sound processed and does not, as another app controls it. Null while nothing plays. */
+    val heldByOther: ProcessedSession?
+        get() = if (isPlaying) sessions.lastOrNull { it.effect is SessionState.HeldByOther } else null
+}
 
 sealed interface ProcessingStatus {
     /** The service is not running, and nothing has gone wrong. */
@@ -47,4 +53,6 @@ data class ProcessedSession(
     /** Only what the player said about itself, and null if it said nothing. */
     val packageName: String?,
     val effect: SessionState,
-)
+) {
+    val isGlobalMix get() = id == 0
+}

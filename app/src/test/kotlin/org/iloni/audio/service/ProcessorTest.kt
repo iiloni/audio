@@ -7,6 +7,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import org.iloni.audio.data.AudioSession
@@ -25,6 +26,8 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class ProcessorTest {
@@ -223,6 +226,72 @@ class ProcessorTest {
             runCurrent()
 
             assertEquals(listOf("release 7", "create 7", "enable 7"), effects.log)
+        }
+
+    @Test
+    fun `it goes on by itself once another app has let go`() =
+        runTest {
+            effects.held += 7
+            start()
+            assertTrue(controller.state.value.sessions[7] is SessionState.HeldByOther)
+            advanceTimeBy(1.minutes)
+            assertEquals("Tried once, and only looked since", 1, effects.log.count { it == "create 7" })
+
+            effects.held.clear()
+            advanceTimeBy(5.seconds)
+
+            assertEquals(SessionState.Processing(), controller.state.value.sessions[7])
+        }
+
+    @Test
+    fun `it does not look while nothing plays, and starts to look when a player does`() =
+        runTest {
+            effects.held += 7
+            playback.value = playback.value.copy(activePlayers = 0)
+            start()
+            effects.held.clear()
+            advanceTimeBy(1.minutes)
+            assertTrue(controller.state.value.sessions[7] is SessionState.HeldByOther)
+
+            playback.value = playback.value.copy(activePlayers = 1)
+            runCurrent()
+            assertTrue("Free only once", controller.state.value.sessions[7] is SessionState.HeldByOther)
+            advanceTimeBy(3.seconds)
+
+            assertEquals(SessionState.Processing(), controller.state.value.sessions[7])
+        }
+
+    @Test
+    fun `the volume still comes back if the processing ends right after a takeover`() =
+        runTest {
+            val job = start()
+            advanceTimeBy(10.seconds)
+            startLog()
+
+            effects.alive.single().takeOver()
+            job.cancel()
+            advanceTimeBy(1.minutes)
+
+            assertEquals(3, effects.log.count { it == "restore 7" })
+            assertEquals("release 7", effects.log.first())
+        }
+
+    @Test
+    fun `an effect that is taken over is given up at once, and the volume brought back more than once`() =
+        runTest {
+            start()
+            advanceTimeBy(10.seconds)
+            startLog()
+
+            effects.alive.single().takeOver()
+            runCurrent()
+            assertEquals(listOf("restore 7", "release 7", "create 7"), effects.log)
+            advanceTimeBy(1.minutes)
+            assertEquals(3, effects.log.count { it == "restore 7" })
+
+            playback.value = playback.value.copy(activePlayers = 2)
+            runCurrent()
+            assertEquals("A paused player has not heard of it", 4, effects.log.count { it == "restore 7" })
         }
 
     @Test

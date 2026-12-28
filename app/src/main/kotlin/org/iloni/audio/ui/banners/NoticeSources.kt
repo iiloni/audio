@@ -71,15 +71,27 @@ fun rememberSetProcessing(processing: Processing): (isOn: Boolean) -> Unit {
     }
 }
 
-private fun Context.mayNotify() =
+internal fun Context.mayNotify() =
     checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
 /** Also false if the user has turned them off in Android's settings. */
 internal fun Context.showsNotifications() = getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 
+/** Only what the player calls itself, or null for one that Android does not let the app see (the manifest's `queries`). */
+private fun Context.labelOf(packageName: String): String? =
+    try {
+        packageManager
+            .getApplicationInfo(packageName, 0)
+            .loadLabel(packageManager)
+            .toString()
+            .ifBlank { null }
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    }
+
 /**
- * The one thing to say on Tune, or nothing: that the processing is off, and otherwise the most important conflict. All others
- * are in Settings.
+ * The one thing to say on Tune, or nothing: that the processing is off, that another app keeps it from a player, and otherwise the
+ * most important conflict. All other conflicts are in Settings.
  */
 @Composable
 fun TuneNotice(
@@ -97,8 +109,12 @@ fun TuneNotice(
     // Nothing while the setting is not read, or cannot be, rather than claim that it is off.
     val switch = isOn?.let { mainSwitchOf(it, state) } ?: return
     val conflict = visibleConflicts(surroundings, dismissed).firstOrNull()
+    val held = state.heldByOther
     if (!switch.isOn || switch.failure != null) {
         NotRunningNotice(switch, onTurnOn = { setProcessing(true) }, modifier)
+    } else if (held != null) {
+        val player = remember(context, held.packageName) { held.packageName?.let(context::labelOf) }
+        HeldByOtherNotice(held, player, modifier)
     } else if (conflict != null) {
         ConflictBanner(
             conflict = conflict,

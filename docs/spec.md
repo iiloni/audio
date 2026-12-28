@@ -150,6 +150,10 @@ its band to the neutral values; `enabled` does nothing.
    - Without the permission or the access, or when either is taken away, the announced sessions remain, and a state says what is missing for Settings and Diagnostics.
      Android tells no app that a permission was granted or revoked over ADB, so that shows at the next look or when a screen asks.
 
+**When another app has an effect on the same player,** such as another equalizer, only one of the two can control it, and that is not ours to win: taking it over would make the player loud
+([dsp-reference.md](dsp-reference.md#setting-up-an-engine-that-runs-makes-the-player-loud)). The app stays off that player, Tune says so, and it goes on by itself within about four seconds
+of the other app letting go. If the other app takes over an effect of ours that runs, ours is given up at once and the volume restored.
+
 ### 3.6 The visualizer
 
 - `Visualizer` needs the microphone permission. Without it the graph has no spectrum and offers, with a small button inside it, to turn it on. The app says why before Android asks.
@@ -257,10 +261,18 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 - **Height goes to the content.** The three destinations have no title: the navigation shows which one it is, and screen readers hear its name. Pages inside one have a title bar with a back arrow.
   Content scrolls under the status bar, which stays readable, and behind the toolbar, and every list ends clear of it.
-- **The toolbar floats and never hides,** as it is small and the only way to the other destinations. With large text it has icons only.
+- **The toolbar floats and never hides,** as it is small and the only way to the other destinations. Its labels are there at 360 dp and the usual text size. With large text it has icons only.
+  The selected destination's background covers its icon and label, also in the rail, and its corners follow its place in the toolbar.
+- **The rail has the destinations in the middle of its height,** and the two buttons at its foot.
 - **The profile button is beside the toolbar,** in reach of the thumb, or at the foot of the rail. It shows the kind of output, with a dot if that has no profile. It opens a small floating window that
   names the active profile and the output, and is there to switch profiles, turn automatic switching on or off, and bind an unknown connection. The window stays by the button when the phone is
   folded or rotated.
+- **The power button switches between Bypass and the last profile,** as the notification does (5.2). It is at the end of the toolbar, or above the profile button at the foot of the rail, and
+  beside it in a low window. It is a circle, filled while the sound is processed and only outlined while it is not. Screen readers hear a switch that is on, off or bypassed.
+  - It shows a tap at once, and after quick taps the last one counts.
+  - While processing is off or has failed, it shows off. A tap then turns processing on, asks for the permission for notifications if that is missing, and leaves Bypass if there is a
+    profile to resume.
+  - With nothing to resume, a tap opens the profile window.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it takes about a third of the height, up to 280 dp, and stays while the cards scroll. Nothing is written below the switch: a module that is off is turned on in its card.
 - **The spectrum's delay is set in a small window,** which a button at the end of the `Equalizer` / `Dynamics` row opens while there is a spectrum. It names the output and lies over the cards, so that the graph stays in sight. With `Bypass / Off`
@@ -281,7 +293,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 - **Quick settings tile:** turns processing on and off. A long press opens the app. On and off never changes the active profile, so Bypass stays selected.
 - **Notification** of the foreground service: active profile, detected output, and one action, Bypass or Resume. Bypass selects the built-in profile, wherever the active one came
-  from. Resume selects the last active profile that was not Bypass, or the default if that is gone. If both are gone or the default is Bypass, there is no Resume.
+  from. Resume selects the last active profile that was not Bypass, or the default if that is gone. If both are gone or the default is Bypass, there is no Resume. The power button in the app does the same.
 - **The service** has the type `specialUse` and runs for as long as processing is on, also while bypassed or while nothing plays. It starts again after a restart of the device and an update.
   Where Android refuses a start, a notification and the tile say so, and opening the app makes up for it. It works without the permission for notifications. Why is in
   [ADR 0002](decisions/0002-foreground-service.md).
@@ -302,7 +314,9 @@ Under Settings:
 - The visualizer's capture size, and whether it taps before or after the effects
 - **Copy debug bundle,** as text. Apps, devices, addresses and profiles have only a number in it, the same one throughout. The screen itself shows the real names
 
-**Banners** can each be dismissed for good. Settings shows all that apply. Tune shows one thing at a time: that the processing is off or failed, and otherwise the most important banner.
+**Banners** can each be dismissed for good. Settings shows all that apply. Tune shows one thing at a time: that the processing is off or failed, then that another app controls a player's
+sound, and otherwise the most important banner. The second cannot be dismissed, and is there only while something plays. It names the player if Android tells its name, and never the other
+app, which Android does not tell.
 
 - **Battery use** other than Unrestricted, first of all, as Android then may not let the service start from the background. A row in Settings stays after the banner is gone.
 - **Sound Assistant** is installed. Whether one of its effects is on cannot be read.
