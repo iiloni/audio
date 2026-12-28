@@ -1,6 +1,7 @@
 package org.iloni.audio
 
 import android.content.Context
+import android.media.AudioManager
 import android.provider.Settings
 import androidx.datastore.core.DataStore
 import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
@@ -19,6 +20,8 @@ import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
 import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.diagnostics.AppInfo
+import org.iloni.audio.dsp.DynamicsProcessingEffects
+import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.service.AnnouncedSessions
 import org.iloni.audio.service.EffectTargets
 import org.iloni.audio.service.effectTargets
@@ -47,6 +50,10 @@ class AppContainer(
     val effectTargets: StateFlow<EffectTargets> by lazy {
         effectTargets(announcedSessions.open, settings.settings.map { it.legacyMode })
             .stateIn(scope, SharingStarted.Eagerly, EffectTargets.NONE)
+    }
+
+    val effectController: EffectController by lazy {
+        EffectController(DynamicsProcessingEffects(appContext.getSystemService(AudioManager::class.java)))
     }
 
     /** One file of preferences. DataStore allows a single instance for each, so only the members above call this. */

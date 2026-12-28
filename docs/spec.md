@@ -85,7 +85,8 @@ Bass Tuner belongs in the post-EQ so that it never competes with Band Dynamics f
 - `balance` is that channel's attenuation, from 0 to -12 dB.
 
 The input gain only reaches frequencies that a pre-EQ band covers, and a disabled pre-EQ band applies it twice. So the pre-EQ's bands are always enabled, at 0 dB
-where there is no curve, and the last one ends at half the sample rate.
+where there is no curve, and the last one ends at half the sample rate, or at 24 kHz if that is lower. While the rate is a guess it ends at 22 kHz: at 48 kHz what is
+above passes at full level, but cannot be heard.
 
 MBC and the limiter measure the RMS of a block, not true peaks, so neither can be relied on against clipping. Automatic headroom is on by default,
 and the manual override says so when it leaves less than the curves need.
@@ -113,9 +114,10 @@ its band to the neutral values; `enabled` does nothing.
   block needs a `preferredFrameDuration` of **40 ms**: Android's default of 10 ms gives 512 samples and bins of about 90 Hz. Every edge snaps to a bin, and a range is at least one bin
   wide: narrower ones would do nothing.
 - **Live changes:** cutoffs, thresholds, ratios and gains change on the running effect. Adding or removing a range changes the number of bands, which
-  needs the effect released and created again.
+  needs the effect released and created again. Moving a range against another or the end of the spectrum does not, although it needs a filler less: another filler is split in two.
 - **A new sample rate needs a new effect too.** By the source, a running effect keeps the bins of the rate it was created with, so going from 48 to 44.1 kHz moves every edge down by 8 %
   **(probe)**. On the phone, the speaker runs at 48 kHz and the Momentum 4 at 44.1 kHz. `PROPERTY_OUTPUT_SAMPLE_RATE` does not tell the current output's rate.
+  `AudioTrack.getNativeOutputSampleRate` should, by the source **(probe)**. Until a rate is measured it counts as a guess, and edges are placed so that every range works at 44.1 and at 48 kHz.
 - **Controls:** low and high frequency, threshold and presets. An Advanced section has ratio, attack, release, knee, pre-gain and post-gain. Pre-gain only
   raises the level that is compared with the threshold and never changes the sound itself, so its label must not promise loudness.
 - **MBC works on both target devices.** Where it does not, as reported for some other AIDL devices, the module is unavailable, says why, and Diagnostics shows what was found. It never fails
