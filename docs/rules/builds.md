@@ -23,6 +23,8 @@ paths:
   before raising it further.
 - AGP compiles Kotlin by itself. Do not apply the `org.jetbrains.kotlin.android` plugin.
 - Room's schemas are exported to `app/schemas` and committed.
+- The AutoEq catalog has a database of its own, which is made from its schema and never migrated: a change to either follows
+  `tools/autoeq-sync/README.md`.
 
 ## Variants
 

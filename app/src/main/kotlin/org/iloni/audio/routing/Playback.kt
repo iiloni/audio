@@ -69,7 +69,7 @@ internal fun playback(
                 val now = output()
                 val playing = players()
                 val new = playing - known
-                known += new
+                known.addAll(new)
                 known.keepLatest(MAX_KNOWN_PLAYERS)
                 val before = last
                 val next =

@@ -21,7 +21,12 @@ class PlaybackTest {
     private val seen = mutableListOf<Playback>()
 
     private fun TestScope.follow() {
-        backgroundScope.launch { playback(changes, { output }, { players }, testScheduler.timeSource).collect { seen += it } }
+        backgroundScope.launch {
+            playback(changes, { output }, { players }, testScheduler.timeSource).collect {
+                seen +=
+                    it
+            }
+        }
         runCurrent()
     }
 
