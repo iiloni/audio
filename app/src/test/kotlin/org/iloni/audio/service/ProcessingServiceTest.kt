@@ -114,7 +114,7 @@ class ProcessingServiceTest {
         val notification = shadow.lastForegroundNotification
 
         await("It has the profile") { shown()?.title == "My profile" }
-        assertEquals("No output detected", shown()?.text)
+        assertEquals("No output", shown()?.text)
         assertEquals("Bypass", notification.actions.single().title)
         assertEquals(
             ComponentName(app, MainActivity::class.java),
@@ -225,7 +225,7 @@ class ProcessingServiceTest {
         controller.destroy()
 
         await("It says so") { status == ProcessingStatus.Failed(ServiceFailure.START_REFUSED, "background") }
-        assertEquals("Your sound isn't being processed", shown(ProcessingNotifications.FAILURE_ID)?.title)
+        assertEquals("Sound processing isn't running", shown(ProcessingNotifications.FAILURE_ID)?.title)
     }
 
     @Test

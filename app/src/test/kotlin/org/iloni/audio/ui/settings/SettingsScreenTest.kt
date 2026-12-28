@@ -113,15 +113,15 @@ class SettingsScreenTest {
     @Test
     fun `the main switch comes first and says what it does`() {
         showSettings()
-        compose.onNodeWithText("Your profiles change nothing until you turn it on.").assertIsDisplayed()
-        row("Process sound").assertIsOff().performClick()
+        compose.onNodeWithText("Profiles don't affect audio until processing is on.").assertIsDisplayed()
+        row("Sound processing").assertIsOff().performClick()
 
         state = state.copy(main = MainSwitch(isOn = true))
-        compose.onNodeWithText("On. Players sound like the active profile.").assertIsDisplayed()
-        row("Process sound").assertIsOn().performClick()
+        compose.onNodeWithText("Active profile is applied to playing apps.").assertIsDisplayed()
+        row("Sound processing").assertIsOn().performClick()
 
         state = state.copy(isBypassed = true)
-        compose.onNodeWithText("the active profile is Bypass", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Active profile is Bypass", substring = true).assertIsDisplayed()
         assertEquals(listOf("main true", "main false"), log)
     }
 
@@ -130,7 +130,7 @@ class SettingsScreenTest {
         state = state.copy(main = MainSwitch(isOn = true, ServiceFailure.START_REFUSED))
         showSettings()
 
-        compose.onNodeWithText("Android didn't allow it to start in the background.").assertIsDisplayed()
+        compose.onNodeWithText("Android blocked background startup.").assertIsDisplayed()
         row("Try again").performClick()
         assertEquals(listOf("main true"), log)
     }
@@ -150,14 +150,14 @@ class SettingsScreenTest {
         state = state.copy(conflicts = listOf(Conflict.SamsungEffects), battery = BatteryUse.Unrestricted)
         showSettings()
 
-        compose.onNodeWithText("The app can't see whether they are on", substring = true).assertExists()
+        compose.onNodeWithText("Audio can't tell if they're on", substring = true).assertExists()
         row("Don't show again").performClick()
         assertEquals(listOf("dismiss SamsungEffects"), log)
 
         state = state.copy(conflicts = Conflict.entries, battery = BatteryUse.Restricted)
-        compose.onNodeWithText("Android may stop your sound settings").assertExists()
+        compose.onNodeWithText("Battery limits may stop processing").assertExists()
         compose.onNodeWithText("Sound Assistant is installed").assertExists()
-        compose.onNodeWithText("Restricted. Android stops it in the background.").assertExists()
+        compose.onNodeWithText("Restricted. Android stops processing in the background.").assertExists()
     }
 
     @Test
@@ -167,11 +167,11 @@ class SettingsScreenTest {
 
         row("Dark").assertIsSelected()
         row("Light").performClick()
-        row("Colors of the wallpaper").assertIsOn().performClick()
+        row("Wallpaper colors").assertIsOn().performClick()
         row("Legacy Mode").assertIsOff().performClick()
-        row("Always fill the graph").assertIsOff().performClick()
-        row("Save a backup").performClick()
-        row("Restore a backup").performClick()
+        row("Fill graph height").assertIsOff().performClick()
+        row("Save backup").performClick()
+        row("Restore backup").performClick()
         row("Enhanced detection").performClick()
         row("Diagnostics").performClick()
 
@@ -183,10 +183,11 @@ class SettingsScreenTest {
     @Test
     fun `the permission for nearby devices is only asked for while it is missing`() {
         showSettings()
-        compose.onNodeWithText("Allow nearby devices").assertDoesNotExist()
+        compose.onNodeWithText("Allow Nearby devices").assertDoesNotExist()
 
         state = state.copy(canReadBluetooth = false)
-        row("Allow nearby devices").performClick()
+        compose.onNodeWithText("Tells Bluetooth devices with the same name apart", substring = true).assertExists()
+        row("Allow Nearby devices").performClick()
         assertEquals(listOf("bluetooth"), log)
     }
 
@@ -202,9 +203,12 @@ class SettingsScreenTest {
             compose.onNodeWithText(text, substring = true).assertExists()
         }
         says("Not set up.", EnhancedDetection.Unavailable(EnhancedAccess.entries.toSet()))
-        says("One more step", EnhancedDetection.Unavailable(setOf(EnhancedAccess.DUMP_PERMISSION)))
-        says("Working. Nothing is playing now.", EnhancedDetection.Working(emptyList()))
-        says("didn't say what is playing", EnhancedDetection.Failing(EnhancedDetection.Problem.NOT_READ, emptyList()))
+        says("1 step remaining", EnhancedDetection.Unavailable(setOf(EnhancedAccess.DUMP_PERMISSION)))
+        says("Active. Nothing playing.", EnhancedDetection.Working(emptyList()))
+        says(
+            "Couldn't read what's playing",
+            EnhancedDetection.Failing(EnhancedDetection.Problem.NOT_READ, emptyList()),
+        )
 
         state = state.copy(legacyMode = true)
         compose.onNodeWithText("Not used while Legacy Mode is on.").assertExists()
@@ -216,12 +220,12 @@ class SettingsScreenTest {
         showSettings(fontScale = 2f)
 
         listOf(
-            "Process sound",
+            "Sound processing",
             "Battery use",
             "Enhanced detection",
             "Legacy Mode",
             "Dark",
-            "Save a backup",
+            "Save backup",
             "Diagnostics",
         ).forEach { row(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp) }
         listOf(
@@ -246,7 +250,7 @@ class SettingsScreenTest {
     fun `rows on a tablet stay no wider than is good to read`() {
         showSettings()
 
-        val bounds = row("Process sound").getBoundsInRoot()
+        val bounds = row("Sound processing").getBoundsInRoot()
         assertTrue("$bounds", bounds.width <= 640.dp && bounds.left > 200.dp)
     }
 
@@ -254,10 +258,10 @@ class SettingsScreenTest {
     fun `setting up enhanced detection explains both steps`() {
         showDetection()
 
-        compose.onNodeWithText("it isn't running", substring = true).assertExists()
+        compose.onNodeWithText("Shizuku isn't running", substring = true).assertExists()
         row("Allow with Shizuku").assertIsNotEnabled()
         compose.onNodeWithText("adb shell pm grant app DUMP").assertExists()
-        compose.onNodeWithText("so it never receives any", substring = true).assertExists()
+        compose.onNodeWithText("never receives your notifications", substring = true).assertExists()
         compose.onNodeWithText("Allow restricted settings", substring = true).assertExists()
         row("Open notification access").assertIsEnabled()
         row("Copy command").performClick()
@@ -275,12 +279,12 @@ class SettingsScreenTest {
         setup = setup.copy(isGranting = true)
         row("Allow with Shizuku").assertIsNotEnabled()
         setup = setup.copy(isGranting = false, lastResult = DumpPermission.Result.FAILED)
-        compose.onNodeWithText("Try the command below", substring = true).assertExists()
+        compose.onNodeWithText("Try the ADB command below", substring = true).assertExists()
         setup = setup.copy(shizuku = ShizukuState.REFUSED, lastResult = DumpPermission.Result.REFUSED)
         row("Allow with Shizuku").assertIsNotEnabled()
-        compose.onNodeWithText("Shizuku wasn't allowed to do it.").assertExists()
+        compose.onNodeWithText("Shizuku permission was denied.").assertExists()
         setup = setup.copy(shizuku = ShizukuState.READY)
-        compose.onNodeWithText("Shizuku wasn't allowed to do it.").assertDoesNotExist()
+        compose.onNodeWithText("Shizuku permission was denied.").assertDoesNotExist()
     }
 
     @Test

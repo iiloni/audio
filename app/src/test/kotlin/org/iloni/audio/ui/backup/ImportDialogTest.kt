@@ -46,10 +46,10 @@ class ImportDialogTest {
     fun `nothing is replaced unless it is ticked`() {
         show(ImportPreview(everything, listOf("Car"), listOf(buds), listOf(buds)))
 
-        compose.onNodeWithText("so the new ones get a number: Car", substring = true).assertExists()
-        compose.onNodeWithText("These keep the profile they have now: Buds").assertExists()
-        compose.onNodeWithText("Not paired with this device", substring = true).assertExists()
-        box("Replace my app settings").assertIsOff()
+        compose.onNodeWithText("imported copies will be numbered: Car", substring = true).assertExists()
+        compose.onNodeWithText("Keep current profiles for: Buds").assertExists()
+        compose.onNodeWithText("Not paired on this device", substring = true).assertExists()
+        box("Replace app settings").assertIsOff()
         compose.onNodeWithText("Import").performClick()
 
         assertEquals(listOf(ImportChoices(false, false, false)), imported)
@@ -59,10 +59,10 @@ class ImportDialogTest {
     fun `what is ticked says what is lost`() {
         show(ImportPreview(everything, listOf("Car"), listOf(buds), emptyList()))
 
-        box("Replace my profiles").performClick()
-        compose.onNodeWithText("Your settings in these are lost: Car").assertExists()
-        box("Replace my connections").performClick()
-        compose.onNodeWithText("These get the profile from the file: Buds").assertExists()
+        box("Replace existing profiles").performClick()
+        compose.onNodeWithText("Overwrites your settings for: Car").assertExists()
+        box("Replace existing connections").performClick()
+        compose.onNodeWithText("Reassign to profiles from this file: Buds").assertExists()
         compose.onNodeWithText("Import").performClick()
 
         assertEquals(listOf(ImportChoices(true, true, false)), imported)
@@ -73,7 +73,7 @@ class ImportDialogTest {
         show(ImportPreview(profile, emptyList(), emptyList(), null))
 
         compose.onNodeWithText("1 profile").assertExists()
-        listOf("Replace my profiles", "Replace my connections", "Replace my app settings").forEach {
+        listOf("Replace existing profiles", "Replace existing connections", "Replace app settings").forEach {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
     }

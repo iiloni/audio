@@ -155,12 +155,12 @@ class DiagnosticsTextTest {
 
         assertTrue(bundle, "Profile: profile 1\n" in bundle)
         assertTrue(bundle, "Output: Android Auto, device 1, address 1\n" in bundle)
-        assertTrue(bundle, "Session 41, app 1: Effect is on\n" in bundle)
+        assertTrue(bundle, "Session 41, app 1: Effect active\n" in bundle)
         assertTrue(
             bundle,
-            "Connection: from Bluetooth, device 3, address 2 to Android Auto, device 1, address 1" in bundle,
+            "Connection: Bluetooth, device 3, address 2 to Android Auto, device 1, address 1" in bundle,
         )
-        assertTrue(bundle, "Started: Session 41, app 1\n" in bundle)
+        assertTrue(bundle, "Session started: Session 41, app 1\n" in bundle)
         assertTrue(bundle, "No answer from [address]" in bundle)
     }
 
@@ -172,9 +172,9 @@ class DiagnosticsTextTest {
             bundle,
             bundle.startsWith("Audio 1.2.3 (1300000007), org.iloni.audio\nsamsung SM-X, Android 17 (API 37)\n"),
         )
-        assertTrue(bundle, bundle.endsWith("(what they mean is not confirmed)\ndolby_enable=1"))
+        assertTrue(bundle, bundle.endsWith("(meaning unconfirmed)\ndolby_enable=1"))
         val plain = report.copy(device = report.device.copy(samsungSettings = emptyMap())).debugBundle(resources)
-        assertFalse(plain, "Samsung's settings" in plain)
+        assertFalse(plain, "Samsung settings" in plain)
     }
 
     @Test
@@ -188,13 +188,13 @@ class DiagnosticsTextTest {
     @Test
     fun `how a car was looked for can be followed`() {
         assertEquals(
-            "Looking for the car after 2.5 s: " +
-                "Bluetooth, Family car, AA:BB:CC:00:00:02, class 0x0408, for calls, hands-free by its class; " +
-                "Bluetooth, Buds, AA:BB:CC:00:00:01, for media, not a car by its class",
+            "Searching for car (2.5 s): " +
+                "Bluetooth, Family car, AA:BB:CC:00:00:02, class 0x0408, for calls, hands-free class; " +
+                "Bluetooth, Buds, AA:BB:CC:00:00:01, for media, not a car class",
             words(events[2]),
         )
         assertEquals(
-            "Car after 20.0 s: Android Auto — Unknown Car (Bluetooth is off)",
+            "Car (20.0 s): Android Auto — Unknown car (Bluetooth is off)",
             words(
                 LogEvent.CarDecided(
                     DetectedOutput.UnknownCar(DetectedOutput.UnknownCar.Reason.BLUETOOTH_OFF),
@@ -222,7 +222,7 @@ class DiagnosticsTextTest {
 
         assertEquals("Android Auto, Family car, AA:BB:CC:00:00:02", sections.value("Output"))
         assertEquals(PROFILE, sections.value("Profile"))
-        assertEquals("Effect is on", sections.value("Session 41, $PLAYER"))
+        assertEquals("Effect active", sections.value("Session 41, $PLAYER"))
         assertEquals("Missing", sections.value("Nearby devices (Bluetooth)"))
         assertEquals("Missing", sections.value("DUMP permission"))
         assertEquals("Granted", sections.value("Notification access"))
@@ -232,18 +232,18 @@ class DiagnosticsTextTest {
     fun `what the device takes is told, and what is not known is not claimed`() {
         val sections = sections()
         assertEquals(
-            "Takes 5 of the ${EffectLimits.FULL.mbcBands} that the app uses",
-            sections.value("Bands for Band Dynamics"),
+            "Supports 5 of ${EffectLimits.FULL.mbcBands} used",
+            sections.value("Band Dynamics bands"),
         )
-        assertEquals("Takes all ${EffectLimits.FULL.preEqBands} that the app uses", sections.value("Bands for AutoEq"))
-        assertEquals("Probably AIDL, by how it treats a value out of range", sections.value("Effect system"))
-        assertEquals("128 to 1024 samples, up to 20 times a second", sections.value("Spectrum capture"))
+        assertEquals("Supports all ${EffectLimits.FULL.preEqBands} used", sections.value("AutoEq bands"))
+        assertEquals("Likely AIDL (clamps out-of-range values)", sections.value("Effect system"))
+        assertEquals("128 to 1024 samples, up to 20/s", sections.value("Spectrum capture"))
 
         val looking = sections(report.copy(effects = null))
         assertEquals("Checking…", looking.value("Effect system"))
-        assertEquals("Checking…", looking.value("Bands for Band Dynamics"))
+        assertEquals("Checking…", looking.value("Band Dynamics bands"))
         val silent = report.copy(effects = DeviceEffects(), device = report.device.copy(captures = null), output = null)
-        listOf("Effect system", "Bands for Band Dynamics", "Spectrum capture", "Output").forEach {
+        listOf("Effect system", "Band Dynamics bands", "Spectrum capture", "Output").forEach {
             assertEquals(it, "Unknown", sections(silent).value(it))
         }
     }
@@ -251,15 +251,15 @@ class DiagnosticsTextTest {
     @Test
     fun `processing that is on and not running yet is not called off`() {
         val off = report.copy(processing = ProcessingState())
-        assertEquals("On, but not running yet", sections(off).value("Processing"))
+        assertEquals("Enabled, not running yet", sections(off).value("Processing"))
         assertEquals("Off", sections(off.copy(isProcessingOn = false)).value("Processing"))
     }
 
     @Test
     fun `where the spectrum taps follows from what plays`() {
-        assertTrue(sections().value("Spectrum taps").startsWith("Each player before"))
-        assertTrue(sections(report.copy(legacyMode = true)).value("Spectrum taps").endsWith("after the volume"))
+        assertTrue(sections().value("Spectrum source").startsWith("Per-app session, before"))
+        assertTrue(sections(report.copy(legacyMode = true)).value("Spectrum source").endsWith("after volume"))
         val idle = report.copy(processing = ProcessingState())
-        assertTrue(sections(idle).value("Spectrum taps").endsWith("after the effects and the volume"))
+        assertTrue(sections(idle).value("Spectrum source").endsWith("after effects and volume"))
     }
 }

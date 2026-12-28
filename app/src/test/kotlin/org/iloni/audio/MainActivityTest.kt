@@ -55,7 +55,7 @@ class MainActivityTest {
     private fun item(label: String) = compose.onNode(hasText(label) and hasClickAction())
 
     private val pill get() =
-        compose.onNodeWithContentDescription("Active profile: My profile. Output: No output detected.")
+        compose.onNodeWithContentDescription("Active profile: My profile. Output: No output.")
 
     /** The app shows nothing before its settings are read, on a thread that Compose's tests do not wait for. */
     @Before
@@ -104,15 +104,15 @@ class MainActivityTest {
     fun `Settings and Diagnostics open with what the app knows`() {
         item("Settings").performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("Process sound").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Sound processing").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(hasText("What the app sees and does", substring = true)).performScrollTo().performClick()
+        compose.onNode(hasText("See what Audio detects", substring = true)).performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithText("Now").fetchSemanticsNodes().isNotEmpty()
         }
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
-        item("Process sound").assertExists()
+        item("Sound processing").assertExists()
         item("Settings").assertIsSelected()
     }
 
@@ -121,7 +121,7 @@ class MainActivityTest {
         pill.performClick()
         item("Bypass / Off").performClick()
 
-        awaitPill("Active profile: Bypass / Off. Output: No output detected.")
+        awaitPill("Active profile: Bypass / Off. Output: No output.")
         assertEquals(ProfileId.BYPASS, runBlocking { container.profiles.library.first() }.activeId)
     }
 
@@ -142,7 +142,7 @@ class MainActivityTest {
     @Test
     fun `a new output can be given a profile of its own, which is active at once`() {
         play(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
-        awaitPill("Active profile: My profile. Output: Wired audio, not recognized.")
+        awaitPill("Active profile: My profile. Output: Wired audio, no profile assigned.")
 
         compose.onNodeWithContentDescription("Active profile", substring = true).performClick()
         item("Create profile").performClick()
@@ -209,8 +209,8 @@ class MainActivityTest {
 
     private fun assertPlaceOnTune() {
         item("Dynamics").assertIsSelected()
-        item("Limiter").assert(expectValue(SemanticsProperties.StateDescription, "Controls shown"))
-        item("Bass Tuner").assert(expectValue(SemanticsProperties.StateDescription, "Controls hidden"))
+        item("Limiter").assert(expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        item("Bass Tuner").assert(expectValue(SemanticsProperties.StateDescription, "Collapsed"))
     }
 
     @Test

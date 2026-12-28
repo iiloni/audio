@@ -19,19 +19,19 @@ class GraphicEqErrorTextTest {
 
     @Test
     fun `a message says which point is wrong and what it has to be`() {
-        assertEquals("Point 2 isn't a frequency and a gain: \"21\"", messageFor("GraphicEQ: 20 1; 21"))
-        assertEquals("Point 2 has a gain outside -120 to 40 dB: \"21 99\"", messageFor("GraphicEQ: 20 1; 21 99"))
+        assertEquals("Point 2 must be a frequency and gain pair: \"21\"", messageFor("GraphicEQ: 20 1; 21"))
+        assertEquals("Point 2 gain must be -120 to 40 dB: \"21 99\"", messageFor("GraphicEQ: 20 1; 21 99"))
         assertEquals(
-            "Point 1 has a frequency outside 1 to 100000 Hz: \"0 1\"",
+            "Point 1 frequency must be 1 to 100000 Hz: \"0 1\"",
             messageFor("GraphicEQ: 0 1; 21 1"),
         )
-        assertEquals("Line 2 can't be imported: \"Channel: L\"", messageFor("GraphicEQ: 20 1; 21 1\nChannel: L"))
+        assertEquals("Unsupported line 2: \"Channel: L\"", messageFor("GraphicEQ: 20 1; 21 1\nChannel: L"))
     }
 
     @Test
     fun `a file that is too large is told the limit`() {
         assertEquals(
-            "The file is larger than 256 KB, so it isn't a GraphicEQ file.",
+            "File exceeds the 256 KB limit.",
             GraphicEqError.TooLarge(256 * 1024).message(resources),
         )
     }

@@ -150,7 +150,7 @@ private class BindingDto(
     val profile: String?,
 ) {
     fun toBinding(): BackupBinding {
-        val bluetooth = address?.let { requireNotNull(BluetoothAddress.parse(it)) { "Not a Bluetooth address" } }
+        val bluetooth = address?.let { requireNotNull(BluetoothAddress.parse(it)) { "Invalid Bluetooth address" } }
         return BackupBinding(connectionOf(kind, bluetooth, name), profile)
     }
 
@@ -245,7 +245,10 @@ internal fun connectionOf(
 ): Connection =
     when (kind) {
         ConnectionKind.ANDROID_AUTO -> {
-            Connection.AndroidAuto(requireNotNull(address) { "A car without a Bluetooth address" }, name)
+            Connection.AndroidAuto(
+                requireNotNull(address) { "Android Auto connection is missing a Bluetooth address" },
+                name,
+            )
         }
 
         ConnectionKind.BLUETOOTH -> {
@@ -253,7 +256,9 @@ internal fun connectionOf(
         }
 
         ConnectionKind.WIRED, ConnectionKind.SPEAKER -> {
-            require(address == null && name == null) { "Only Bluetooth devices have an address and a name" }
+            require(address == null && name == null) {
+                "Only Bluetooth and Android Auto connections can have an address or name"
+            }
             if (kind == ConnectionKind.WIRED) Connection.Wired else Connection.Speaker
         }
     }

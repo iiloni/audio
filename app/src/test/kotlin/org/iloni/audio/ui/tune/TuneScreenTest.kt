@@ -124,7 +124,7 @@ class TuneScreenTest {
             }
         }
 
-    private val graph get() = compose.onNodeWithContentDescription("Graph from 20 Hz", substring = true)
+    private val graph get() = compose.onNodeWithContentDescription("Frequency graph, 20 Hz", substring = true)
 
     private fun title(text: String) = compose.onNode(hasText(text) and hasClickAction())
 
@@ -137,8 +137,7 @@ class TuneScreenTest {
 
     private fun number(name: String) = compose.onNode(hasContentDescription(name) and hasClickAction())
 
-    private fun switchOf(module: String) =
-        compose.onNode(hasContentDescription("Turn $module on or off") and isToggleable())
+    private fun switchOf(module: String) = compose.onNode(hasContentDescription(module) and isToggleable())
 
     private fun says(text: String) = SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, text)
 
@@ -190,10 +189,10 @@ class TuneScreenTest {
         button("Choose headphones").assertIsDisplayed()
         button("Bass boost").performScrollTo().assertIsDisplayed()
         listOf(
-            "Adds or takes away deep bass",
-            "Holds back one part of the sound when it gets too loud",
-            "Holds back the whole sound when it gets too loud",
-            "Turns down the left or the right side",
+            "Boosts or reduces deep bass",
+            "Turns down part of the sound when it gets too loud",
+            "Turns down the whole sound when it gets too loud",
+            "Turns down the left or right side",
         ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
     }
 
@@ -282,7 +281,7 @@ class TuneScreenTest {
     @Test
     fun `every band of the equalizer has a slider and a number`() {
         show()
-        button("Set each band").performScrollTo().performClick()
+        button("Show bands").performScrollTo().performClick()
 
         listOf("31 Hz", "500 Hz", "1 kHz", "16 kHz").forEach {
             slider(it).performScrollTo().assert(says("0.0 dB"))
@@ -308,7 +307,7 @@ class TuneScreenTest {
     fun `a range is added, tuned and removed again`() {
         show()
         title("Band Dynamics").performScrollTo().performClick()
-        button("Add a range").performScrollTo().performClick()
+        button("Add range").performScrollTo().performClick()
         assertEquals(listOf(range(60, 150, DynamicsPreset.SOFT_LIMITER.dynamics)), settings.bandDynamics.ranges)
 
         button("Bass rumble").performScrollTo().performClick()
@@ -320,7 +319,7 @@ class TuneScreenTest {
         )
         compose.onNodeWithText("Detector gain (pre-gain)").assertDoesNotExist()
         button("Advanced").performScrollTo().performClick()
-        compose.onNodeWithText("It never makes the sound itself louder.", substring = true).assertExists()
+        compose.onNodeWithText("without making the sound louder.", substring = true).assertExists()
         slider("Range 1, Attack").performScrollTo().assert(says("5 ms"))
 
         compose.onNodeWithContentDescription("Remove range 1").performScrollTo().performClick()
@@ -334,12 +333,12 @@ class TuneScreenTest {
         show()
 
         compose
-            .onNodeWithText("Loud sound in this range can end up to 5.0 dB too high", substring = true)
+            .onNodeWithText("Loud sound in this range can be up to 5.0 dB too loud", substring = true)
             .performScrollTo()
             .assertIsDisplayed()
 
         settings = settings.copy(headroom = HeadroomSettings(safetyMarginDb = 6f))
-        compose.onNodeWithText("too high", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("can be up to", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -350,8 +349,8 @@ class TuneScreenTest {
         show()
         title("Band Dynamics").performScrollTo().performClick()
 
-        compose.onNodeWithText("no room for the highest range", substring = true).assertExists()
-        compose.onNodeWithText("too high", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("The highest range won't be applied", substring = true).assertExists()
+        compose.onNodeWithText("can be up to", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -362,7 +361,7 @@ class TuneScreenTest {
         compose.onAllNodes(hasText("Advanced") and hasClickAction())[1].performScrollTo().performClick()
         slider("Range 2, Attack").assertExists()
 
-        button("Add a range").performScrollTo().performClick()
+        button("Add range").performScrollTo().performClick()
         assertEquals(2_000f, settings.bandDynamics.ranges[2].lowHz)
         slider("Range 3, Attack").assertExists()
         slider("Range 2, Attack").assertDoesNotExist()
@@ -377,7 +376,7 @@ class TuneScreenTest {
         show()
         title("Bass Tuner").performScrollTo().performClick()
 
-        number("Cutoff. Everything below is changed. A higher cutoff takes in more than deep bass.")
+        number("Cutoff. Frequencies below this point are adjusted. Higher values reach beyond deep bass.")
             .performScrollTo()
             .assert(says("90 Hz"))
     }
@@ -388,10 +387,10 @@ class TuneScreenTest {
         show()
         title("Band Dynamics").performScrollTo().performClick()
 
-        compose.onNodeWithText("This device doesn't offer the effect", substring = true).assertExists()
-        button("Add a range").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Band Dynamics isn't supported", substring = true).assertExists()
+        button("Add range").performScrollTo().assertIsNotEnabled()
         button("Dynamics").performClick()
-        compose.onNodeWithText("There is no range yet to hold back.").assertIsDisplayed()
+        compose.onNodeWithText("No Band Dynamics ranges yet.").assertIsDisplayed()
     }
 
     @Test
@@ -407,7 +406,7 @@ class TuneScreenTest {
         compose.onNodeWithText("Rtings").assertIsDisplayed()
         compose.onNodeWithText("32-band mode").assertIsDisplayed()
         button("Change").performClick()
-        button("Import a .txt file").performClick()
+        button("Import .txt").performClick()
         assertEquals(listOf("headphones", "import"), asked)
 
         button("Remove").performScrollTo().performClick()
@@ -420,13 +419,13 @@ class TuneScreenTest {
         show()
         title("Headroom").performScrollTo().performClick()
         val before = settings.plan(certain48).headroom.gainDb
-        compose.onNodeWithText("of margin.", substring = true).assertExists()
+        compose.onNodeWithText("margin).", substring = true).assertExists()
 
         button("Automatic").performScrollTo().performClick()
         assertEquals(before, settings.headroom.manualGainDb, 0.01f)
 
         settings = settings.copy(headroom = settings.headroom.copy(manualGainDb = 0f))
-        compose.onNodeWithText("so loud music can distort", substring = true).assertExists()
+        compose.onNodeWithText("so loud audio can distort", substring = true).assertExists()
     }
 
     @Test
@@ -438,7 +437,7 @@ class TuneScreenTest {
         compose.onNodeWithText("Bypass is on").assertIsDisplayed()
         compose.onNodeWithText("Graphic EQ").assertDoesNotExist()
         compose.onNodeWithText("Equalizer").assertDoesNotExist()
-        button("Choose a profile").performClick()
+        button("Choose profile").performClick()
 
         other = TuneState.Bypass(hasProfiles = false)
         button("Create profile").performClick()
@@ -449,10 +448,10 @@ class TuneScreenTest {
     fun `it says that a change could not be saved, until one is`() {
         other = TuneState.Editable(settings, settings.plan(certain48), isUnsaved = true)
         show()
-        compose.onNodeWithText("couldn't be saved", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Couldn't save your last change", substring = true).assertIsDisplayed()
 
         other = null
-        compose.onNodeWithText("couldn't be saved", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("Couldn't save your last change", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -460,8 +459,8 @@ class TuneScreenTest {
         other = TuneState.Unreadable
         show()
 
-        compose.onNodeWithText("This profile can't be read").assertIsDisplayed()
-        button("Choose a profile").assertIsDisplayed()
+        compose.onNodeWithText("Profile can't be read").assertIsDisplayed()
+        button("Choose profile").assertIsDisplayed()
     }
 
     @Test
@@ -470,7 +469,7 @@ class TuneScreenTest {
         show()
 
         graph.assertIsDisplayed()
-        button("Show the live spectrum").performClick()
+        button("Show live spectrum").performClick()
         assertEquals(listOf("spectrum"), asked)
     }
 
@@ -480,13 +479,13 @@ class TuneScreenTest {
         compose.onNodeWithText("Spectrum:", substring = true).assertDoesNotExist()
 
         frame = frameOf(SpectrumTap.Player)
-        compose.onNodeWithText("The volume makes no difference.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("unaffected by volume", substring = true).assertIsDisplayed()
         frame = frameOf(SpectrumTap.Output)
-        compose.onNodeWithText("The thresholds go by a louder level", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Thresholds use the louder level", substring = true).assertIsDisplayed()
         frame = frameOf(SpectrumTap.MixBeforeEffect)
-        compose.onNodeWithText("at the current volume.", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("at current volume", substring = true).assertIsDisplayed()
         frame = frameOf(SpectrumTap.Player, SpectrumScaling.Normalized)
-        compose.onNodeWithText("only its shape", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("shape only", substring = true).assertIsDisplayed()
     }
 
     private fun frameOf(
@@ -505,9 +504,9 @@ class TuneScreenTest {
 
         compose
             .onNodeWithContentDescription(
-                "Graph from 20 Hz to 20 kHz. The curve goes from 0.0 dB to +4.0 dB. " +
-                    "The cards have every value in it. " +
-                    "Limited ranges: 60 Hz to 150 Hz, above -18.0 dB.",
+                "Frequency graph, 20 Hz to 20 kHz. EQ curve from 0.0 dB to +4.0 dB. " +
+                    "All values are editable in the cards below. " +
+                    "Band Dynamics ranges: 60 Hz to 150 Hz, above -18.0 dB.",
             ).assertIsDisplayed()
     }
 
