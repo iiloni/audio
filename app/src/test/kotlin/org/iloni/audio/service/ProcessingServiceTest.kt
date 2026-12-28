@@ -229,6 +229,13 @@ class ProcessingServiceTest {
     }
 
     @Test
+    fun `the end of a test ends the container's work`() {
+        app.onTerminate()
+
+        assertTrue("Nothing starts any more", processing.turnOn().isCancelled)
+    }
+
+    @Test
     fun `a long press on the tile opens the app`() {
         val intent = Intent(TileService.ACTION_QS_TILE_PREFERENCES).setPackage(app.packageName)
         val target = app.packageManager.resolveActivity(intent, 0)

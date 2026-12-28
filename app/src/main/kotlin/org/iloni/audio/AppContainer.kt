@@ -14,11 +14,14 @@ import androidx.datastore.preferences.preferencesDataStoreFile
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.job
+import kotlinx.coroutines.runBlocking
 import org.iloni.audio.autoeq.AutoEqCatalog
 import org.iloni.audio.autoeq.AutoEqDatabase
 import org.iloni.audio.autoeq.GraphicEqImporter
@@ -105,6 +108,9 @@ class AppContainer(
         val host = AndroidServiceHost(appContext, notifications)
         Processing(settings, activeProfile, processor.input, effectController.state, host, scope)
     }
+
+    /** Ends all work, and waits for what is under way. Only for tests: on a device it ends with the process. */
+    internal fun close() = runBlocking { scope.coroutineContext.job.cancelAndJoin() }
 
     private fun missingAccess(): Set<EnhancedAccess> =
         buildSet {
