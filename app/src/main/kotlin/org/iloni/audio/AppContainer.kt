@@ -37,6 +37,7 @@ import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.data.RoomProfileRepository
 import org.iloni.audio.data.SettingsRepository
+import org.iloni.audio.data.SpectrumDelays
 import org.iloni.audio.data.UserDatabase
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.diagnostics.EventLog
@@ -118,13 +119,16 @@ class AppContainer(
             settings.settings.map {
                 if (it.isSpectrumNormalized) SpectrumScaling.Normalized else SpectrumScaling.AsPlayed
             }
+        val aboutThisDevice = preferences("tune")
         TuneSources(
             editor = profileEditor,
             catalog = autoEqCatalog,
             importCurve = graphicEqImporter::import,
             spectrum = VisualizerSpectrum(VisualizerCaptures, targets, scaling),
             effects = effectController.state,
-            graphWidth = GraphWidth(preferences("tune"), scope),
+            graphWidth = GraphWidth(aboutThisDevice, scope),
+            output = router.output,
+            spectrumDelays = SpectrumDelays(aboutThisDevice, scope),
         )
     }
 
