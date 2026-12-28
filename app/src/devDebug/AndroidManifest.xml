@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The temporary hardware test tool (AUD-7). It is only in devDebug: delete src/devDebug and src/testDevDebug to remove it. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
+    <application>
+        <!-- Anyone may open it, so it reads nothing from its intent. -->
+        <activity
+            android:name=".probe.ProbeActivity"
+            android:exported="true"
+            android:label="Audio probes"
+            android:launchMode="singleTask"
+            android:showWhenLocked="true"
+            android:taskAffinity="org.iloni.audio.probe"
+            android:turnScreenOn="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- Commands from adb. The shell holds DUMP, and no installed app can without the owner's adb. -->
+        <activity
+            android:name=".probe.ProbeCommandActivity"
+            android:excludeFromRecents="true"
+            android:exported="true"
+            android:permission="android.permission.DUMP"
+            android:taskAffinity="org.iloni.audio.probe"
+            android:theme="@android:style/Theme.NoDisplay" />
+        <receiver
+            android:name=".probe.ProbeCommandReceiver"
+            android:exported="true"
+            android:permission="android.permission.DUMP" />
+
+        <!-- Players send these themselves, so no permission can be asked of them. It only records what they say. -->
+        <receiver
+            android:name=".probe.SessionReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />
+                <action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />
+            </intent-filter>
+        </receiver>
+    </application>
+
+</manifest>
