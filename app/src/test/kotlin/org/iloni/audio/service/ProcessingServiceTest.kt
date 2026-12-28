@@ -29,6 +29,8 @@ import org.iloni.audio.diagnostics.LogEvent
 import org.iloni.audio.dsp.HeadroomSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.SessionState
+import org.iloni.audio.dsp.ShadowDynamicsControl
+import org.iloni.audio.dsp.ShadowEffectControl
 import org.iloni.audio.routing.Connection
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -41,10 +43,12 @@ import org.junit.runner.RunWith
 import org.robolectric.Robolectric
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.android.controller.ServiceController
+import org.robolectric.annotation.Config
 import org.robolectric.shadows.AudioDeviceInfoBuilder
 
 /** The entry points with the real container: the service, its notification, the tile and the receivers. */
 @RunWith(AndroidJUnit4::class)
+@Config(shadows = [ShadowEffectControl::class, ShadowDynamicsControl::class])
 class ProcessingServiceTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
     private val container = (app as AudioApplication).container

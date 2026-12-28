@@ -88,6 +88,8 @@ private val buttons =
         "G: stop recorder" to ("g" to Args.of("action" to "stop")),
         "Rate change, 60 s" to ("rate" to Args.of()),
         "Path without effect" to ("path" to Args.of()),
+        "Another equalizer: the app" to ("other" to Args.of("cases" to "app")),
+        "Another equalizer: raw" to ("other" to Args.of("cases" to "raw")),
         "Listen: EQ" to ("listen" to Args.of("what" to "eq")),
         "Listen: MBC" to ("listen" to Args.of("what" to "mbc")),
         "Stop" to ("stop" to Args.of()),

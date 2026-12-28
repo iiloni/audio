@@ -169,5 +169,6 @@ private fun stateOf(
             input.targets.sessionIds.map { id ->
                 ProcessedSession(id, packages[id], effects.sessions[id] ?: SessionState.Bypassed)
             },
+        isPlaying = input.playback.activePlayers > 0,
     )
 }

@@ -245,6 +245,7 @@ class ProcessingTest {
                         ProcessedSession(7, "com.example.player", SessionState.Processing()),
                         ProcessedSession(9, null, SessionState.Bypassed),
                     ),
+                    isPlaying = true,
                 ),
                 processing.state.value,
             )

@@ -150,6 +150,10 @@ its band to the neutral values; `enabled` does nothing.
    - Without the permission or the access, or when either is taken away, the announced sessions remain, and a state says what is missing for Settings and Diagnostics.
      Android tells no app that a permission was granted or revoked over ADB, so that shows at the next look or when a screen asks.
 
+**When another app has an effect on the same player,** such as another equalizer, only one of the two can control it, and that is not ours to win: taking it over would make the player loud
+([dsp-reference.md](dsp-reference.md#setting-up-an-engine-that-runs-makes-the-player-loud)). The app stays off that player, Tune says so, and it goes on by itself within about four seconds
+of the other app letting go. If the other app takes over an effect of ours that runs, ours is given up at once and the volume restored.
+
 ### 3.6 The visualizer
 
 - `Visualizer` needs the microphone permission. Without it the graph has no spectrum and offers, with a small button inside it, to turn it on. The app says why before Android asks.
@@ -310,7 +314,9 @@ Under Settings:
 - The visualizer's capture size, and whether it taps before or after the effects
 - **Copy debug bundle,** as text. Apps, devices, addresses and profiles have only a number in it, the same one throughout. The screen itself shows the real names
 
-**Banners** can each be dismissed for good. Settings shows all that apply. Tune shows one thing at a time: that the processing is off or failed, and otherwise the most important banner.
+**Banners** can each be dismissed for good. Settings shows all that apply. Tune shows one thing at a time: that the processing is off or failed, then that another app controls a player's
+sound, and otherwise the most important banner. The second cannot be dismissed, and is there only while something plays. It names the player if Android tells its name, and never the other
+app, which Android does not tell.
 
 - **Battery use** other than Unrestricted, first of all, as Android then may not let the service start from the background. A row in Settings stays after the banner is gone.
 - **Sound Assistant** is installed. Whether one of its effects is on cannot be read.
