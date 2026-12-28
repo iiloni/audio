@@ -429,6 +429,10 @@
     <!-- The same two in the graph itself, where there is little room. -->
     <string name="spectrum_output_caution">Spectrum follows the volume</string>
     <string name="spectrum_normalized_caution">Spectrum shows shape only</string>
+    <string name="spectrum_delay">Spectrum delay</string>
+    <!-- With the name of the headphones or the kind of output, which alone has this delay. -->
+    <string name="spectrum_delay_output">For %1$s</string>
+    <string name="spectrum_delay_text">Raise if the spectrum is ahead of the sound.</string>
 
     <string name="module_open">expand</string>
     <string name="module_close">collapse</string>

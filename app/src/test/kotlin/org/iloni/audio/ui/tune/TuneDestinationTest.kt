@@ -6,6 +6,8 @@ import android.app.Application
 import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -17,6 +19,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -45,8 +48,12 @@ import org.iloni.audio.data.GraphWidth
 import org.iloni.audio.data.Profile
 import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileId
+import org.iloni.audio.data.SpectrumDelays
 import org.iloni.audio.dsp.ControllerState
 import org.iloni.audio.dsp.ProcessingSettings
+import org.iloni.audio.routing.BluetoothAddress
+import org.iloni.audio.routing.Connection
+import org.iloni.audio.routing.DetectedOutput
 import org.iloni.audio.ui.theme.AudioTheme
 import org.iloni.audio.visualizer.SpectrumFrame
 import org.iloni.audio.visualizer.SpectrumScaling
@@ -96,6 +103,12 @@ class TuneDestinationTest {
                 }
         }
 
+    private val headphones =
+        DetectedOutput.Known(
+            Connection.Bluetooth(BluetoothAddress.parse("AA:BB:CC:00:11:22"), "Buds"),
+        )
+    private val output = MutableStateFlow<DetectedOutput?>(headphones)
+
     private val sources =
         TuneSources(
             editor = ProfileEditor(profiles, scope),
@@ -104,6 +117,8 @@ class TuneDestinationTest {
             spectrum = spectrum,
             effects = MutableStateFlow(ControllerState()),
             graphWidth = GraphWidth(FakePreferences(), scope),
+            output = output,
+            spectrumDelays = SpectrumDelays(FakePreferences(), scope),
         )
 
     private fun show() = compose.setContent { AudioTheme { TuneDestination(sources, {}, {}) } }
@@ -173,6 +188,34 @@ class TuneDestinationTest {
         toggle.assertIsOn()
         compose.onNodeWithContentDescription("Spectrum:", substring = true).assertIsDisplayed()
         assertEquals(1, starts)
+    }
+
+    @Test
+    fun `the delay is set for the output that plays, and others keep theirs`() {
+        allowMicrophone()
+        show()
+        compose.onNodeWithContentDescription("Spectrum delay").performClick()
+        compose.onNodeWithText("For Buds").assertIsDisplayed()
+        compose
+            .onNode(SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress) and hasDelayName)
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.3f) }
+        compose.onNodeWithText("150 ms").assertIsDisplayed()
+
+        output.value = DetectedOutput.Known(Connection.Speaker)
+        compose.onNodeWithText("For Speaker").assertIsDisplayed()
+        compose.onNodeWithText("0 ms").assertIsDisplayed()
+
+        output.value = headphones
+        compose.onNodeWithText("150 ms").assertIsDisplayed()
+        assertEquals(mapOf(headphones.key to 150), sources.spectrumDelays.byOutput.value)
+    }
+
+    private val hasDelayName = hasContentDescription("Spectrum delay", substring = true)
+
+    @Test
+    fun `there is no delay to set without a spectrum`() {
+        show()
+        compose.onNodeWithContentDescription("Spectrum delay").assertDoesNotExist()
     }
 
     @Test
