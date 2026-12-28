@@ -54,6 +54,7 @@ Audio is a native Android app, without root, that replaces Wavelet for its owner
 | Session detection | Works without ADB, and better with Shizuku or ADB |
 | Diagnostics | An event log, a debug bundle to copy, and banners for known conflicts |
 | Outside the app | A quick settings tile and a minimal notification |
+| Updates | Signed releases on GitHub, and an updater in the app (section 8) |
 
 ### Not in v1
 
@@ -351,3 +352,11 @@ Milestone 0 has to answer the following. `docs/hardware-probes.md` has the answe
 8. What identifies the car in each way of connecting, and how late it appears.
 
 MBC does work on the phone, so Band Dynamics needs no workaround there. Its exact levels are still to be confirmed with Dolby Atmos off.
+
+## 8. Releases and updates
+
+- **Releases:** signed APKs on GitHub Releases, one for all processor types, in one channel. [releases.md](releases.md) has the details, and
+  [ADR 0003](decisions/0003-releases.md) the reasons.
+- **The updater:** Audio checks there for a newer release, downloads its APK, verifies it against the release's description and against the installed app's signature, and hands it to
+  Android's installer. The user confirms every update. This is the only thing Audio uses the network for, and it sends nothing about the user or the device.
+- Audio Dev has no updates.
