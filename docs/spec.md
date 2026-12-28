@@ -170,7 +170,11 @@ A profile is a complete snapshot of every module: AutoEq reference and curve, gr
 inherited from another profile.
 
 - **Bypass / Off** is built in and cannot be deleted. It turns processing off and leaves the service running.
-- **Default** is whichever profile the user chooses for connections the app does not know.
+- **Default** is whichever profile the user chooses for connections the app does not know. It can be Bypass.
+- **A new installation** has one profile, "My profile", which is flat, active and the default, so that the first thing the user tunes is heard.
+- **Names are unique.** A new profile or a copy whose name is taken gets a number, as in "Car (2)".
+- **Deleting a profile** makes its connections unknown again. If it was the default, Bypass takes its place, and never another profile, which would be made for something else. If it was
+  active, the default does.
 
 ### 4.2 Connections
 
@@ -188,6 +192,8 @@ When several are present, the highest wins:
 devices connected for `HEADSET` (HFP) and `A2DP`, which needs `BLUETOOTH_CONNECT`. The head unit's Bluetooth address identifies the car, and is the same in plain Bluetooth. HFP can
 come one to three seconds after projection **(probe)**, so the app waits briefly and looks again before it settles on "Android Auto — Unknown Car".
 
+A binding is to Android Auto in one car, a Bluetooth device, wired audio of either kind, or the speaker. One connection has one profile at most, and it can be Bypass.
+
 **An unknown connection** gets the Default profile, and the profile bar offers to bind it to a profile or to create one for it.
 
 **Choosing a profile by hand** holds until the next change of connection. A switch turns automatic switching off altogether.
@@ -197,6 +203,12 @@ come one to three seconds after projection **(probe)**, so the app waits briefly
 Profiles, bindings and settings are exported to JSON through Android's file picker, all together or one profile to share. The root has an integer
 `schemaVersion`. Bindings come along on import, and one whose device is not paired there gets a warning that blocks nothing. Android's own backup is off, as
 bindings contain Bluetooth addresses.
+
+- **All or nothing:** every value is checked against the limits in `dsp`, and one that is missing, unknown or out of range refuses the whole file. So does a `schemaVersion` that is newer
+  than the app. Older ones are upgraded.
+- **Nothing of the user's is replaced unless they choose it,** separately for profiles, bindings, and the app's settings with the default profile. Without that, a profile whose name is taken by
+  one with other settings is added with a number, and a connection that is bound already stays as it is. Importing the same file twice adds nothing.
+- **A profile shared alone** has no bindings, as the names of the user's devices are personal like their addresses.
 
 ## 5. The app
 

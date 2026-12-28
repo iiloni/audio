@@ -18,7 +18,7 @@ import kotlinx.coroutines.flow.retryWhen
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Duration.Companion.seconds
 
-/** What the user has set for the whole app, rather than in a profile. A new setting is a field with its default here. */
+/** What the user has set for the whole app, rather than in a profile. A new setting is a field with its default here, and in backups. */
 data class AppSettings(
     /** One effect on the global mix, for players that announce no session (docs/spec.md, 3.5). */
     val legacyMode: Boolean = false,
@@ -37,6 +37,9 @@ interface SettingsRepository {
 
     /** Throws like [setLegacyMode]. */
     suspend fun setUseDynamicColor(on: Boolean)
+
+    /** Takes the place of all settings at once. Throws like [setLegacyMode]. */
+    suspend fun replaceAll(settings: AppSettings)
 }
 
 class DataStoreSettingsRepository(
@@ -70,6 +73,14 @@ class DataStoreSettingsRepository(
 
     override suspend fun setUseDynamicColor(on: Boolean) {
         store.edit { it[DYNAMIC_COLOR] = on }
+    }
+
+    override suspend fun replaceAll(settings: AppSettings) {
+        store.edit {
+            it[LEGACY_MODE] = settings.legacyMode
+            it[THEME_MODE] = settings.appearance.themeMode.name
+            it[DYNAMIC_COLOR] = settings.appearance.useDynamicColor
+        }
     }
 
     private fun toSettings(stored: Preferences): AppSettings {

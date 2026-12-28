@@ -23,12 +23,18 @@ import org.iloni.audio.autoeq.AutoEqCatalog
 import org.iloni.audio.autoeq.AutoEqDatabase
 import org.iloni.audio.autoeq.GraphicEqImporter
 import org.iloni.audio.autoeq.RoomAutoEqCatalog
+import org.iloni.audio.data.BackupFiles
 import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
+import org.iloni.audio.data.ProfileRepository
+import org.iloni.audio.data.RoomProfileRepository
 import org.iloni.audio.data.SettingsRepository
+import org.iloni.audio.data.UserDatabase
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
+import org.iloni.audio.routing.AndroidPairedDevices
+import org.iloni.audio.routing.PairedDevices
 import org.iloni.audio.service.AnnouncedSessions
 import org.iloni.audio.service.DumpPermission
 import org.iloni.audio.service.DumpReader
@@ -59,6 +65,14 @@ class AppContainer(
     val graphicEqImporter: GraphicEqImporter by lazy { GraphicEqImporter(appContext.contentResolver) }
 
     val settings: SettingsRepository by lazy { DataStoreSettingsRepository(preferences("settings")) }
+
+    val profiles: ProfileRepository by lazy {
+        RoomProfileRepository(settings) { UserDatabase.open(appContext, appContext.getString(R.string.first_profile)) }
+    }
+
+    val backupFiles: BackupFiles by lazy { BackupFiles(appContext.contentResolver) }
+
+    val pairedDevices: PairedDevices by lazy { AndroidPairedDevices(appContext) }
 
     val announcedSessions: AnnouncedSessions by lazy {
         AnnouncedSessions(DataStoreSessionRepository(preferences("sessions"), ::bootCount), scope)

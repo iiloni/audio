@@ -13,6 +13,8 @@ data class ProfileSwitcherState(
     /** Where the sound goes now, or null as long as that is unknown. */
     val output: OutputItem? = null,
     val isAutoSwitchOn: Boolean = true,
+    /** False as long as the app does not follow the output, and then the sheet has no switch for it. */
+    val canAutoSwitch: Boolean = true,
 ) {
     val activeProfile: ProfileItem? get() = profiles.find { it.id == activeProfileId }
 

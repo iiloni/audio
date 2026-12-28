@@ -21,9 +21,12 @@
     <string name="destination_profiles">Profiles</string>
     <string name="destination_settings">Settings</string>
     <string name="tune_placeholder">There is nothing to tune yet. AutoEq, the equalizer and the other sound controls will be here.</string>
-    <string name="profiles_placeholder">There are no profiles yet. Your profiles and the outputs they belong to will be here.</string>
+    <string name="profiles_placeholder">Your profiles and the outputs they belong to will be here.</string>
     <string name="settings_placeholder">There is nothing to set yet.</string>
 
+    <string name="bypass">Bypass / Off</string>
+    <!-- What the profile of a new installation is called, until the user renames it. -->
+    <string name="first_profile">My profile</string>
     <string name="no_profile">No profile</string>
     <string name="no_output">No output detected</string>
     <string name="profile_pill_description">Active profile: %1$s. Output: %2$s.</string>
@@ -33,6 +36,7 @@
     <string name="switcher_title">Switch profile</string>
     <string name="switcher_output">Output: %1$s</string>
     <string name="switcher_empty">There are no profiles yet.</string>
+    <string name="select_failed">Couldn\'t switch the profile. Check that there is free storage.</string>
     <string name="auto_switch">Switch automatically</string>
     <string name="auto_switch_on">The output chooses the profile. One you pick here stays until the output changes.</string>
     <string name="auto_switch_off">The profile you pick stays, whatever the output.</string>

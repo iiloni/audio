@@ -42,6 +42,20 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `all settings can be replaced at once`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("all.preferences_pb") }
+            val settings = AppSettings(legacyMode = true, Appearance(ThemeMode.Light, useDynamicColor = false))
+
+            DataStoreSettingsRepository(store).replaceAll(settings)
+
+            assertEquals(settings, DataStoreSettingsRepository(store).settings.first())
+        }
+
+    @Test
     fun `the look follows the device and the wallpaper until it is chosen, and the choice is stored`() =
         runTest {
             val store =

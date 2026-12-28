@@ -8,6 +8,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -15,7 +16,9 @@ import androidx.compose.ui.test.performClick
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import org.iloni.audio.data.ProfileId
 import org.iloni.audio.data.ThemeMode
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
@@ -36,7 +39,7 @@ class MainActivityTest {
     private fun item(label: String) = compose.onNode(hasText(label) and hasClickAction())
 
     private val pill get() =
-        compose.onNodeWithContentDescription("Active profile: No profile. Output: No output detected.")
+        compose.onNodeWithContentDescription("Active profile: My profile. Output: No output detected.")
 
     /** The app shows nothing before its settings are read, on a thread that Compose's tests do not wait for. */
     @Before
@@ -58,10 +61,24 @@ class MainActivityTest {
     }
 
     @Test
-    fun `it opens on Tune with the badge, and invents no profile or output`() {
+    fun `it opens on Tune with the badge, with the first profile and no output`() {
         item("Tune").assertIsSelected()
         compose.onNodeWithText("DEV").assertIsDisplayed()
         pill.assertIsDisplayed()
+    }
+
+    @Test
+    fun `a profile picked in the sheet is active, also for the next start`() {
+        pill.performClick()
+        compose.onNodeWithText("Switch automatically").assertDoesNotExist()
+        item("Bypass / Off").performClick()
+
+        val description = "Active profile: Bypass / Off. Output: No output detected."
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
+        }
+        val profiles = (compose.activity.application as AudioApplication).container.profiles
+        assertEquals(ProfileId.BYPASS, runBlocking { profiles.library.first() }.activeId)
     }
 
     @Test
