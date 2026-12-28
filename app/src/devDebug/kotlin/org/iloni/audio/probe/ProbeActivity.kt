@@ -86,6 +86,8 @@ private val buttons =
         "G: sound settings snapshot" to ("g" to Args.of("action" to "snapshot")),
         "G: start recorder" to ("g" to Args.of("action" to "record")),
         "G: stop recorder" to ("g" to Args.of("action" to "stop")),
+        "Rate change, 60 s" to ("rate" to Args.of()),
+        "Path without effect" to ("path" to Args.of()),
         "Listen: EQ" to ("listen" to Args.of("what" to "eq")),
         "Listen: MBC" to ("listen" to Args.of("what" to "mbc")),
         "Stop" to ("stop" to Args.of()),

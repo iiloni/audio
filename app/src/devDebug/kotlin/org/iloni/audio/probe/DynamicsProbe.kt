@@ -1,9 +1,6 @@
 package org.iloni.audio.probe
 
 import android.media.audiofx.DynamicsProcessing
-import kotlinx.serialization.json.JsonArray
-import kotlinx.serialization.json.JsonObject
-import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
 private const val LOW_HZ = 50.0
@@ -19,13 +16,18 @@ private const val TOP_HZ = 20_000.0
 private const val RATIO = 4f
 private const val MIDDLE = 1
 
-/** Probe B: the compressor with neutral bands around it, live changes, a disabled band, the limiter and input gain. */
+/**
+ * Probe B: the compressor with neutral bands around it, live changes, a disabled band, the limiter and input gain.
+ * All of it takes over a minute, so `part` can name one.
+ */
 suspend fun ProbeRun.dynamics() {
+    val part = args.text("part", "all")
+    require(part in listOf("all", "mbc", "limiter", "gain")) { "Unknown part: $part" }
     Bench(this, 0f).use { bench ->
         bench.calibrate()
-        compressor(bench)
-        limiterStage(bench)
-        inputGain(bench)
+        if (part == "all" || part == "mbc") compressor(bench)
+        if (part == "all" || part == "limiter") limiterStage(bench)
+        if (part == "all" || part == "gain") inputGain(bench)
     }
 }
 
@@ -37,133 +39,123 @@ private fun middleBand(
     postGainDb: Float = 0f,
 ) = mbcBand(edgeHz, enabled = enabled, thresholdDb = thresholdDb, ratio = ratio, postGainDb = postGainDb)
 
-private suspend fun ProbeRun.compressor(bench: Bench) {
-    val tones = listOf(LOW_HZ, MIDDLE_HZ, HIGH_HZ)
-    // RMS of the tone at the effect's input, which is what AOSP's detector compares with the threshold.
-    val inputDb = bench.levelDb + ToneSource.SINE_RMS_DB
-    val plain = mutableMapOf<Double, Reading>()
-    step("no effect") {
-        for (hz in tones) plain[hz] = bench.read(hz).also { put("${hz.toInt()}Hz", it.toJson()) }
-    }
-    val bands = listOf(mbcBand(LOW_EDGE_HZ), middleBand(), mbcBand(TOP_HZ))
+/** What AOSP's detector compares with a threshold: the RMS of the tone at the effect's input. */
+private val Bench.inputDb: Double get() = levelDb + ToneSource.SINE_RMS_DB
+
+private fun Bench.expected(
+    thresholdDb: Float,
+    ratio: Float,
+) = -compressionDb(inputDb, thresholdDb.toDouble(), ratio.toDouble()).toFloat()
+
+private suspend fun ProbeRun.compressor(bench: Bench) =
     step("MBC") {
+        val bands = listOf(mbcBand(LOW_EDGE_HZ), middleBand(), mbcBand(TOP_HZ))
         withEffect(bench.session, mbcConfig(bands, frameMs)) { effect ->
             put("state", effect.stateJson())
+            put("inputRmsDb", round2(bench.inputDb))
             putMbcBand("neutralBandReadBack", effect.getMbcBandByChannelIndex(0, 0))
-            compressorSteps(bench, effect, plain, inputDb)
+            compressorSteps(bench, effect)
         }
     }
-}
 
 private suspend fun ProbeRun.compressorSteps(
     bench: Bench,
     effect: DynamicsProcessing,
-    plain: Map<Double, Reading>,
-    inputDb: Double,
 ) {
-    val neutral = mutableMapOf<Double, Reading>()
+    fun set(band: DynamicsProcessing.MbcBand) = effect.setMbcBandAllChannelsTo(MIDDLE, band)
+
+    val neutral = { set(middleBand()) }
+
+    // Against the effect turned off, not against none, so that the path stays the same.
     step("neutral bands pass sound unchanged") {
-        for ((hz, before) in plain) {
-            val now = bench.read(hz)
-            neutral[hz] = now
-            with(bench) { putChange("${hz.toInt()}Hz", now, before, 0.0) }
+        for (hz in listOf(LOW_HZ, MIDDLE_HZ, HIGH_HZ)) {
+            val on = Case("effect on", 0f) { effect.setEnabled(true) }
+            put(
+                "${hz.toInt()}Hz",
+                bench.toJson(bench.series(bench.toneOf(hz), { effect.setEnabled(false) }, listOf(on))),
+            )
         }
-        neutral[ABOVE_HZ] = bench.read(ABOVE_HZ)
+        put("enableStatus", effect.setEnabled(true))
     }
-    val before = neutral.getValue(MIDDLE_HZ)
 
     step("threshold lowered live") {
-        put("ratio", RATIO)
-        put("inputRmsDb", round2(inputDb))
-        val readings = mutableListOf<JsonObject>()
-        for (threshold in listOf(-20f, -30f, -40f, -50f, -60f)) {
-            effect.setMbcBandAllChannelsTo(MIDDLE, middleBand(threshold, RATIO))
-            val now = bench.read(MIDDLE_HZ)
-            readings +=
-                buildJsonObject {
-                    put("thresholdDb", threshold)
-                    put("changeDb", bench.change(now, before)?.let(::round2))
-                    put("expectedDb", round2(-compressionDb(inputDb, threshold.toDouble(), RATIO.toDouble())))
-                    put("now", now.toJson())
+        val cases =
+            listOf(-20f, -30f, -40f, -50f, -60f).map { threshold ->
+                Case("threshold $threshold, ratio $RATIO", bench.expected(threshold, RATIO)) {
+                    set(middleBand(threshold, RATIO))
                 }
-        }
-        put("thresholds", JsonArray(readings))
+            } +
+                Case("threshold -40, ratio 2", bench.expected(-40f, 2f)) { set(middleBand(-40f, 2f)) } +
+                // In AOSP it only counts in the level the threshold is compared with, and never reaches the sound.
+                Case("neutral, pre-gain -12", 0f) { set(mbcBand(MIDDLE_EDGE_HZ, preGainDb = -12f)) }
+        put("changes", bench.toJson(bench.series(bench.toneOf(MIDDLE_HZ), neutral, cases)))
+        set(middleBand(-60f, RATIO))
         putMbcBand("readBack", effect.getMbcBandByChannelIndex(0, MIDDLE))
     }
 
     step("outer bands while the middle one compresses") {
         for (hz in listOf(LOW_HZ, HIGH_HZ)) {
-            with(bench) { putChange("${hz.toInt()}Hz", read(hz), neutral.getValue(hz), 0.0) }
+            val compressing = Case("middle at -60", 0f) { set(middleBand(-60f, RATIO)) }
+            put("${hz.toInt()}Hz", bench.toJson(bench.series(bench.toneOf(hz), neutral, listOf(compressing))))
         }
     }
 
-    step("ratio changed live") {
-        effect.setMbcBandAllChannelsTo(MIDDLE, middleBand(-40f, 2f))
-        with(bench) { putChange("ratio2", read(MIDDLE_HZ), before, -compressionDb(inputDb, -40.0, 2.0)) }
-    }
-
     step("cutoff changed live") {
-        val above = neutral.getValue(ABOVE_HZ)
-        effect.setMbcBandAllChannelsTo(MIDDLE, middleBand(-40f, RATIO))
-        with(bench) { putChange("edgeAt500", read(ABOVE_HZ), above, 0.0) }
-        effect.setMbcBandAllChannelsTo(MIDDLE, middleBand(-40f, RATIO, MOVED_EDGE_HZ))
-        val expected = -compressionDb(inputDb, -40.0, RATIO.toDouble())
-        with(bench) { putChange("edgeAt1000", read(ABOVE_HZ), above, expected) }
+        val cases =
+            listOf(
+                Case("edge at 500", 0f) { set(middleBand(-40f, RATIO)) },
+                Case("edge at 1000", bench.expected(-40f, RATIO)) { set(middleBand(-40f, RATIO, MOVED_EDGE_HZ)) },
+            )
+        put("changes", bench.toJson(bench.series(bench.toneOf(ABOVE_HZ), neutral, cases)))
     }
 
     // The spec expects silence. AOSP's DPFrequency.cpp never looks at `enabled` for an MBC band, so there both of these
     // do what the band says: nothing at first, and then a post-gain of -12 dB.
     step("middle band disabled") {
-        effect.setMbcBandAllChannelsTo(MIDDLE, middleBand(enabled = false))
-        with(bench) { putChange("neutral", read(MIDDLE_HZ), before) }
-        effect.setMbcBandAllChannelsTo(MIDDLE, middleBand(enabled = false, postGainDb = -12f))
-        with(bench) { putChange("withPostGainMinus12", read(MIDDLE_HZ), before) }
+        val cases =
+            listOf(
+                Case("disabled and neutral", 0f) { set(middleBand(enabled = false)) },
+                Case("disabled, post-gain -12", -12f) { set(middleBand(enabled = false, postGainDb = -12f)) },
+            )
+        put("changes", bench.toJson(bench.series(bench.toneOf(MIDDLE_HZ), neutral, cases)))
+        set(middleBand(enabled = false))
         putMbcBand("readBack", effect.getMbcBandByChannelIndex(0, MIDDLE))
-        with(bench) { putChange("nextBand", read(HIGH_HZ), neutral.getValue(HIGH_HZ), 0.0) }
-        effect.setMbcBandAllChannelsTo(MIDDLE, middleBand())
-        with(bench) { putChange("enabledAgain", read(MIDDLE_HZ), before, 0.0) }
-    }
-
-    step("effect turned off and on") {
-        put("disableStatus", effect.setEnabled(false))
-        with(bench) { putChange("off", read(MIDDLE_HZ), before, 0.0) }
-        put("enableStatus", effect.setEnabled(true))
-        with(bench) { putChange("on", read(MIDDLE_HZ), before, 0.0) }
     }
 }
 
 private suspend fun ProbeRun.limiterStage(bench: Bench) =
     step("limiter") {
-        val inputDb = bench.levelDb + ToneSource.SINE_RMS_DB
         withEffect(bench.session, limiterConfig(limiter(), frameMs)) { effect ->
-            val before = bench.read(HIGH_HZ)
-            effect.setLimiterAllChannelsTo(limiter(thresholdDb = -40f, ratio = 10f))
-            val limited = -compressionDb(inputDb, -40.0, 10.0)
-            with(bench) { putChange("thresholdMinus40Ratio10", read(HIGH_HZ), before, limited) }
-            effect.setLimiterAllChannelsTo(limiter(postGainDb = -6f))
-            with(bench) { putChange("postGainMinus6", read(HIGH_HZ), before, -6.0) }
-            effect.setLimiterAllChannelsTo(limiter(enabled = false, thresholdDb = -40f, ratio = 10f))
-            with(bench) { putChange("disabled", read(HIGH_HZ), before, 0.0) }
+            val cases =
+                listOf(
+                    Case("threshold -40, ratio 10", bench.expected(-40f, 10f)) {
+                        effect.setLimiterAllChannelsTo(limiter(thresholdDb = -40f, ratio = 10f))
+                    },
+                    Case("post-gain -6", -6f) { effect.setLimiterAllChannelsTo(limiter(postGainDb = -6f)) },
+                    Case("disabled, threshold -40, ratio 10", 0f) {
+                        effect.setLimiterAllChannelsTo(limiter(enabled = false, thresholdDb = -40f, ratio = 10f))
+                    },
+                )
+            val neutral = { effect.setLimiterAllChannelsTo(limiter()) }
+            put("changes", bench.toJson(bench.series(bench.toneOf(HIGH_HZ), neutral, cases)))
             put("readBack", effect.getLimiterByChannelIndex(0).toString())
         }
     }
 
+/** Both channels sound throughout, as one alone reaches the mix as silence on a Galaxy Z Fold 7. */
 private suspend fun ProbeRun.inputGain(bench: Bench) =
     step("input gain by channel") {
-        val cutoffs = bandCutoffsHz(10)
-        withEffect(bench.session, bandConfig(BandStage.PRE, cutoffs, emptyMap(), frameMs)) { effect ->
-            val left = Signal(listOf(HIGH_HZ), levelDb = bench.levelDb, right = false)
-            val right = left.copy(left = false, right = true)
-
-            suspend fun read(signal: Signal): Reading {
-                bench.tone.play(signal)
-                return bench.meter.read(HIGH_HZ)
-            }
-            val leftBefore = read(left)
-            val rightBefore = read(right)
+        val config = bandConfig(BandStage.PRE, bandCutoffsHz(10), emptyMap(), frameMs)
+        withEffect(bench.session, config) { effect ->
+            val left = Case("left at -12", null) { effect.setInputGainbyChannel(0, -12f) }
+            val neutral = { effect.setInputGainAllChannelsTo(0f) }
+            val both = bench.toneOf(HIGH_HZ)
+            // One of two equal channels 12 dB down leaves (1 + 0.063) / 2 of the power, or -2.7 dB.
+            put("bothSounding", bench.toJson(bench.series(both, neutral, listOf(left))))
+            put("bothSoundingExpectedDb", -2.7)
+            put("leftAlone", bench.toJson(bench.series(both.copy(right = false), neutral, listOf(left))))
+            put("rightAlone", bench.toJson(bench.series(both.copy(left = false), neutral, listOf(left))))
             effect.setInputGainbyChannel(0, -12f)
-            with(bench) { putChange("leftAtMinus12", read(left), leftBefore, -12.0) }
-            with(bench) { putChange("rightAt0", read(right), rightBefore, 0.0) }
             put("readBackLeft", effect.getInputGainByChannelIndex(0))
             put("readBackRight", effect.getInputGainByChannelIndex(1))
         }

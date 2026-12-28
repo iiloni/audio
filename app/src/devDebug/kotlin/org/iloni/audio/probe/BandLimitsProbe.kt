@@ -3,11 +3,11 @@ package org.iloni.audio.probe
 import android.media.audiofx.DynamicsProcessing
 import kotlinx.coroutines.delay
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.addJsonObject
 import kotlinx.serialization.json.buildJsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
-import kotlin.math.abs
 
 private const val BOOST_DB = 12f
 private val eqCounts = listOf(10, 32, 64, 127)
@@ -39,76 +39,78 @@ private suspend fun ProbeRun.bandCount(
     put("bands", count)
     put("constructs", false)
     val cutoffs = bandCutoffsHz(count)
-    // Two bands apart at least, so that each has a neighbor that must not change.
     val boosted = listOf(0, count / 2, count - 1).distinct()
+    // In the middle between two boosted bands, so that it would show if a gain landed in the wrong place.
     val untouched = (count / 4).takeIf { count > SMALLEST_WITH_NEIGHBOR && it !in boosted }
     val tones = boosted + listOfNotNull(untouched)
-    val before = mutableMapOf<Int, Reading>()
-    var liveChange: Double? = null
-
-    bench.tone.play(Signal.Silence)
-    withEffect(bench.session, bandConfig(stage, cutoffs, emptyMap(), frameMs)) { effect ->
-        put("constructs", true)
-        put("state", effect.stateJson())
-        val middle = count / 2
-        val atMiddle = bench.read(bandCenterHz(cutoffs, middle))
-        for (band in tones) {
-            // A Visualizer hears every frequency alike, so one neutral level does for all. A speaker does not.
-            val alike = band == middle || bench.tap != Tap.MIC
-            before[band] = if (alike) atMiddle else bench.read(bandCenterHz(cutoffs, band))
-        }
-        effect.setBandGain(stage, middle, cutoffs[middle])
-        val now = bench.read(bandCenterHz(cutoffs, middle))
-        liveChange = bench.change(now, before.getValue(middle))
-        with(bench) { putChange("setLive", now, before.getValue(middle), BOOST_DB.toDouble()) }
-        bench.tone.play(Signal.Silence)
-        delay(FADE_MS)
-    }
 
     withEffect(bench.session, bandConfig(stage, cutoffs, boosted.associateWith { BOOST_DB }, frameMs)) { effect ->
-        val measured =
-            tones.map { band ->
-                val now = bench.read(bandCenterHz(cutoffs, band))
-                Triple(band, now, bench.change(now, before.getValue(band)))
-            }
-        put(
-            "measured",
-            JsonArray(
-                measured.map { (band, now, change) ->
-                    buildJsonObject {
-                        put("band", band)
-                        put("cutoffHz", round2(cutoffs[band]))
-                        put("expectedDb", if (band in boosted) BOOST_DB else 0f)
-                        put("changeDb", change?.let(::round2))
-                        put("now", now.toJson())
-                    }
-                },
-            ),
-        )
+        put("constructs", true)
+        put("state", effect.stateJson())
         put("readBack", effect.bandsJson(stage, tones))
-        val works = measured.filter { it.first in boosted }.all { (_, _, change) -> change != null && isBoost(change) }
-        val leaks =
-            measured.filter { it.first == untouched }.any { (_, _, change) ->
-                change == null || isBoost(change)
+        // First as it was created, before any live change.
+        val created = tones.associateWith { bench.read(bandCenterHz(cutoffs, it)) }
+        val results =
+            tones.map { band ->
+                val hz = bandCenterHz(cutoffs, band)
+                for (each in boosted) effect.setBandGain(stage, each, cutoffs[each], 0f)
+                val flat = bench.read(hz)
+                for (each in boosted) effect.setBandGain(stage, each, cutoffs[each], BOOST_DB)
+                val live = bench.read(hz)
+                BandResult(
+                    band = band,
+                    boosted = band in boosted,
+                    createdDb = changeDb(created.getValue(band)[bench.tap], flat[bench.tap]),
+                    liveDb = changeDb(live[bench.tap], flat[bench.tap]),
+                    json =
+                        buildJsonObject {
+                            put("created", created.getValue(band).toJson())
+                            put("flat", flat.toJson())
+                            put("live", live.toJson())
+                        },
+                )
             }
-        put("processes", works && !leaks)
-        put("processesLiveChange", liveChange?.let(::isBoost))
+        put("measured", JsonArray(results.map { it.toJson(cutoffs) }))
+        put("processes", results.all { it.isRight(it.createdDb) })
+        put("processesLiveChange", results.all { it.isRight(it.liveDb) })
         bench.tone.play(Signal.Silence)
         delay(FADE_MS)
     }
 }
 
-/** A tone spreads over a few bins, so a narrow band gives it a little less than its whole gain. */
-private fun isBoost(changeDb: Double) = abs(changeDb - BOOST_DB) < BOOST_DB / 3
+/** One band's level against the same tone with every band flat, a second apart. */
+private class BandResult(
+    val band: Int,
+    val boosted: Boolean,
+    val createdDb: Double?,
+    val liveDb: Double?,
+    val json: JsonObject,
+) {
+    fun isRight(changeDb: Double?): Boolean = changeDb != null && isBoost(changeDb) == boosted
+
+    fun toJson(cutoffsHz: List<Double>) =
+        buildJsonObject {
+            put("band", band)
+            put("cutoffHz", round2(cutoffsHz[band]))
+            put("expectedDb", if (boosted) BOOST_DB else 0f)
+            put("changeDb", createdDb?.let(::round2))
+            put("changeLiveDb", liveDb?.let(::round2))
+            put("levels", json)
+        }
+}
+
+/** Nearer to the whole gain than to none. A narrow band gives a tone less, and the path may drift by a few dB. */
+private fun isBoost(changeDb: Double) = changeDb > BOOST_DB / 2
 
 private fun DynamicsProcessing.setBandGain(
     stage: BandStage,
     band: Int,
     cutoffHz: Double,
+    gainDb: Float,
 ) = when (stage) {
-    BandStage.PRE -> setPreEqBandAllChannelsTo(band, eqBand(cutoffHz, BOOST_DB))
-    BandStage.POST -> setPostEqBandAllChannelsTo(band, eqBand(cutoffHz, BOOST_DB))
-    BandStage.MBC -> setMbcBandAllChannelsTo(band, mbcBand(cutoffHz, postGainDb = BOOST_DB))
+    BandStage.PRE -> setPreEqBandAllChannelsTo(band, eqBand(cutoffHz, gainDb))
+    BandStage.POST -> setPostEqBandAllChannelsTo(band, eqBand(cutoffHz, gainDb))
+    BandStage.MBC -> setMbcBandAllChannelsTo(band, mbcBand(cutoffHz, postGainDb = gainDb))
 }
 
 private fun DynamicsProcessing.bandsJson(

@@ -30,6 +30,7 @@ class Reading(
     private val levels: Map<Tap, Double>,
     private val micRmsDb: Double?,
     private val steady: Boolean,
+    private val mixPeakDb: Double? = null,
 ) {
     operator fun get(tap: Tap?): Double? = levels[tap]
 
@@ -37,6 +38,7 @@ class Reading(
         buildJsonObject {
             hz?.let { put("hz", round2(it)) }
             levels[Tap.MIX]?.let { put("mixDb", round2(it)) }
+            mixPeakDb?.let { put("mixPeakDb", round2(it)) }
             levels[Tap.SESSION]?.let { put("sessionDb", round2(it)) }
             levels[Tap.MIC]?.let { put("micDb", round2(it)) }
             micRmsDb?.let { put("micRmsDb", round2(it)) }
@@ -100,7 +102,7 @@ class LevelMeter(
         val heard = mic?.latest()
         val levels = recent.last().toMutableMap()
         if (hz != null && heard != null) levels[Tap.MIC] = toneLevelDb(heard, hz, mic.sampleRate)
-        return Reading(hz, levels, heard?.let(::rmsDb), isSteady(recent))
+        return Reading(hz, levels, heard?.let(::rmsDb), isSteady(recent), mixPeakDb())
     }
 
     private fun isSteady(recent: List<Map<Tap, Double>>): Boolean =
@@ -117,6 +119,34 @@ class LevelMeter(
                 val status = visualizer.getMeasurementPeakRms(measured)
                 if (status == Visualizer.SUCCESS) tap to measured.mRms / MILLIBELS_PER_DB else null
             }.toMap()
+
+    private fun mixPeakDb(): Double? {
+        val measured = Visualizer.MeasurementPeakRms()
+        val status = visualizers[Tap.MIX]?.getMeasurementPeakRms(measured)
+        return if (status == Visualizer.SUCCESS) measured.mPeak / MILLIBELS_PER_DB else null
+    }
+
+    /** The RMS of the mix from its waveform: a second opinion on the Visualizer's own measurement, in 8 bits only. */
+    suspend fun mixWaveformDb(): Double? {
+        val visualizer = visualizers[Tap.MIX] ?: return null
+        val scaling = visualizer.scalingMode
+        visualizer.scalingMode = Visualizer.SCALING_MODE_AS_PLAYED
+        try {
+            val wave = ByteArray(visualizer.captureSize)
+            // What it captured before still has the other scaling.
+            delay(SCALING_MS)
+            val powers =
+                List(WAVEFORMS) {
+                    delay(POLL_MS)
+                    if (visualizer.getWaveForm(wave) != Visualizer.SUCCESS) return null
+                    // Unsigned, with silence in the middle.
+                    dbToAmplitude(rmsDb(FloatArray(wave.size) { ((wave[it].toInt() and 0xff) - 128) / 128f }))
+                }
+            return amplitudeToDb(powers.average())
+        } finally {
+            visualizer.scalingMode = scaling
+        }
+    }
 
     /** Magnitudes of one capture of the mix, bin by bin, or null without that Visualizer. */
     fun mixSpectrum(): FloatArray? {
@@ -144,6 +174,8 @@ class LevelMeter(
         private const val STEADY_DB = 0.15
         private const val POLL_MS = 100L
         private const val MAX_POLLS = 15
+        private const val WAVEFORMS = 5
+        private const val SCALING_MS = 500L
     }
 }
 

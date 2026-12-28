@@ -70,6 +70,8 @@ object ProbeRunner {
                 "e" -> run.foregroundService()
                 "f" -> run.visualizer()
                 "g" -> run.connections()
+                "path" -> run.path()
+                "rate" -> run.rateChange()
                 "listen" -> run.listen()
                 "report" -> store.report()
                 "clear" -> store.clear()

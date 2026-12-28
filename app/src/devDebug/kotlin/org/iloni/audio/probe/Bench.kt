@@ -1,9 +1,50 @@
 package org.iloni.audio.probe
 
-import kotlinx.serialization.json.JsonObjectBuilder
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import kotlin.math.abs
+
+/** One thing to set on the effect, and what the source says it does to the level. */
+class Case(
+    val name: String,
+    val expectedDb: Float?,
+    val apply: () -> Unit,
+)
+
+fun changeDb(
+    now: Double?,
+    before: Double?,
+): Double? = if (now == null || before == null) null else now - before
+
+/** [now] with the case applied, between two readings without it. */
+class Comparison(
+    val case: Case,
+    private val before: Reading,
+    private val now: Reading,
+    private val after: Reading,
+) {
+    fun changeDb(tap: Tap?): Double? {
+        val first = before[tap] ?: return null
+        val second = after[tap] ?: return null
+        return changeDb(now[tap], (first + second) / 2)
+    }
+
+    /** How far the reference itself moved meanwhile: the change is known no better than this. */
+    fun driftDb(tap: Tap?): Double? = changeDb(after[tap], before[tap])
+
+    fun toJson(tap: Tap?) =
+        buildJsonObject {
+            put("case", case.name)
+            now.hz?.let { put("hz", round2(it)) }
+            put("changeDb", changeDb(tap)?.let(::round2))
+            case.expectedDb?.let { put("expectedDb", round2(it.toDouble())) }
+            put("driftDb", driftDb(tap)?.let(::round2))
+            put("before", before.toJson())
+            put("now", now.toJson())
+            put("after", after.toJson())
+        }
+}
 
 /** The tool's own tone and the meter that hears it, set up for one probe. */
 class Bench(
@@ -24,6 +65,34 @@ class Bench(
         return meter.read(hz)
     }
 
+    suspend fun read(signal: Signal): Reading {
+        tone.play(signal)
+        return meter.read(signal.tonesHz.firstOrNull())
+    }
+
+    /**
+     * Applies each of [cases] in turn and compares it with [neutral], measured with the same signal right before and
+     * right after. On a Galaxy Z Fold 7 something between the session and the mix changes the level by itself, by
+     * several dB and differently at every frequency, so a reference from another time or tone says nothing.
+     */
+    suspend fun series(
+        signal: Signal,
+        neutral: () -> Unit,
+        cases: List<Case>,
+    ): List<Comparison> {
+        neutral()
+        var before = read(signal)
+        return cases.map { case ->
+            case.apply()
+            val now = read(signal)
+            neutral()
+            val after = read(signal)
+            Comparison(case, before, now, after).also { before = after }
+        }
+    }
+
+    fun toneOf(hz: Double) = Signal.tone(hz, levelDb)
+
     /**
      * Finds out which tap comes after the effect, with an input gain of [CALIBRATION_DB]: the simplest thing it does.
      * Every later result is measured there. Without one, the numbers say nothing about the effect.
@@ -34,67 +103,51 @@ class Bench(
             put("trackRate", tone.sampleRate)
             put("trackBufferFrames", tone.bufferFrames)
             tone.play(Signal.Silence)
-            val silence = meter.read(CALIBRATION_HZ)
-            put("silence", silence.toJson())
+            put("silence", meter.read(CALIBRATION_HZ).toJson())
             val plain = read(CALIBRATION_HZ)
             put("withoutEffect", plain.toJson())
             put("mixRate", meter.mixRateHz)
             tone.routedDevice?.let { put("routedTo", deviceTypeName(it.type)) }
             meter.micSource?.let { put("micSource", it) }
             meter.errors.forEach { (name, error) -> put("${name}Error", error) }
+            // Nothing between the two may make it louder, so a gain here means that something else processes the sound.
+            val pathGain = changeDb(plain[Tap.MIX], plain[Tap.SESSION])
+            put("mixOverSessionDb", pathGain?.let(::round2))
+            if (pathGain != null && pathGain > PATH_GAIN_DB) {
+                put("pathWarning", "Something amplifies the sound between the session and the mix: run probe path")
+            }
             val cutoffs = bandCutoffsHz(CALIBRATION_BANDS)
             withEffect(session, bandConfig(BandStage.PRE, cutoffs, emptyMap(), run.frameMs)) { effect ->
-                val neutral = read(CALIBRATION_HZ)
-                effect.setInputGainAllChannelsTo(CALIBRATION_DB)
-                val quieter = read(CALIBRATION_HZ)
-                effect.setInputGainAllChannelsTo(DEEP_DB)
-                val deep = read(CALIBRATION_HZ)
-                put("neutral", neutral.toJson())
-                put("inputGain", quieter.toJson())
+                val gains = listOf(CALIBRATION_DB, DEEP_DB)
+                val results =
+                    series(
+                        toneOf(CALIBRATION_HZ),
+                        neutral = { effect.setInputGainAllChannelsTo(0f) },
+                        cases = gains.map { gain -> Case("$gain", gain) { effect.setInputGainAllChannelsTo(gain) } },
+                    )
                 val seen =
-                    Tap.entries.filter { tap ->
-                        val change = changeDb(quieter[tap], neutral[tap])
+                    Tap.entries.filter { at ->
+                        val change = results.first().changeDb(at)
                         change != null && abs(change - CALIBRATION_DB) < CALIBRATION_TOLERANCE_DB
                     }
                 tap = seen.firstOrNull()
                 put("tapsAfterTheEffect", seen.joinToString())
                 put("method", tap?.description ?: "none: no tap saw the effect")
+                put("inputGains", toJson(results))
                 // The volume decides how far a level can fall before it is lost, so measure that instead of guessing.
-                val fell = changeDb(deep[tap], neutral[tap])
-                put("deepInputGain", deep.toJson())
-                put("deepAskedDb", DEEP_DB)
-                put("deepChangeDb", fell?.let(::round2))
-                val trusted = fell != null && abs(fell - DEEP_DB) < DEEP_TOLERANCE_DB
+                val fell = results.last().changeDb(tap)
+                val trusted = fell != null && abs(fell - DEEP_DB) < CALIBRATION_TOLERANCE_DB
                 put("trustworthy", trusted)
-                if (!trusted) put("warning", "Levels are lost at this volume: raise the media volume and run it again")
+                if (!trusted) {
+                    put(
+                        "warning",
+                        "Levels are lost or drift at this volume: raise the media volume and repeat",
+                    )
+                }
             }
         }
 
-    fun changeDb(
-        now: Double?,
-        before: Double?,
-    ): Double? = if (now == null || before == null) null else now - before
-
-    fun change(
-        now: Reading,
-        before: Reading,
-    ): Double? = changeDb(now[tap], before[tap])
-
-    fun JsonObjectBuilder.putChange(
-        name: String,
-        now: Reading,
-        before: Reading,
-        expectedDb: Double? = null,
-    ) = put(
-        name,
-        buildJsonObject {
-            now.hz?.let { put("hz", round2(it)) }
-            put("changeDb", change(now, before)?.let(::round2))
-            expectedDb?.let { put("expectedDb", round2(it)) }
-            put("before", before.toJson())
-            put("now", now.toJson())
-        },
-    )
+    fun toJson(results: List<Comparison>) = JsonArray(results.map { it.toJson(tap) })
 
     override fun close() {
         // The tone first: without its effect, a compressed or limited one would come back at full level.
@@ -111,6 +164,8 @@ class Bench(
 
         /** Further down than anything the probes expect to measure. */
         private const val DEEP_DB = -40f
-        private const val DEEP_TOLERANCE_DB = 1.0
+
+        /** Rounding aside, the mix cannot be louder than the only session in it. */
+        private const val PATH_GAIN_DB = 1.0
     }
 }

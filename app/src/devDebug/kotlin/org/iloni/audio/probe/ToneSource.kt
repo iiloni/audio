@@ -20,6 +20,8 @@ data class Signal(
     val levelDb: Float = MAX_PEAK_DB,
     val left: Boolean = true,
     val right: Boolean = true,
+    /** Turns the right channel upside down: a pure difference between the two, with no middle. */
+    val invertRight: Boolean = false,
 ) {
     companion object {
         val Silence = Signal()
@@ -104,7 +106,7 @@ class ToneSource(
                 right += ((if (playing.right) amplitude else 0f) - right) * smoothing
                 val sample = sampleOf(playing, phases)
                 chunk[frame * 2] = sample * left
-                chunk[frame * 2 + 1] = sample * right
+                chunk[frame * 2 + 1] = if (playing.invertRight) -sample * right else sample * right
             }
             // An error means the track is gone, so nothing would pace this loop anymore.
             if (track.write(chunk, 0, chunk.size, AudioTrack.WRITE_BLOCKING) < 0) return

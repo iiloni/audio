@@ -20,6 +20,7 @@ fun mbcBand(
     ratio: Float = 1f,
     noiseGateDb: Float = -200f,
     postGainDb: Float = 0f,
+    preGainDb: Float = 0f,
 ) = DynamicsProcessing.MbcBand(
     enabled,
     cutoffHz.toFloat(),
@@ -33,8 +34,7 @@ fun mbcBand(
     noiseGateDb,
     // expander ratio
     1f,
-    // pre-gain
-    0f,
+    preGainDb,
     postGainDb,
 )
 
