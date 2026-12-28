@@ -37,19 +37,23 @@ fun Modifier.noticeTouches(touches: Touches): Modifier =
 
 /**
  * Whether the user is not in the middle of something: they have let go of the screen for a moment, and nothing lies over the
- * window, as sheets, dialogs and Android's own questions do.
+ * window, as dialogs and Android's own questions do. [isCovered] is for what the app itself opens over it: touches there are
+ * not noticed here.
  */
 @Composable
-fun isQuiet(touches: Touches): Boolean {
+fun isQuiet(
+    touches: Touches,
+    isCovered: Boolean = false,
+): Boolean {
     val isInFront = LocalWindowInfo.current.isWindowFocused
-    val isQuiet by produceState(false, isInFront, touches.isTouched, touches.count) {
+    val isQuiet by produceState(false, isCovered, isInFront, touches.isTouched, touches.count) {
         value = false
-        if (isInFront && !touches.isTouched) {
+        if (!isCovered && isInFront && !touches.isTouched) {
             delay(QUIET_AFTER)
             value = true
         }
     }
-    return isQuiet
+    return isQuiet && !isCovered
 }
 
 private val QUIET_AFTER = 2.seconds

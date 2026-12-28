@@ -23,12 +23,12 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 import org.iloni.audio.dsp.BandDynamicsSettings
 import org.iloni.audio.dsp.DynamicsRange
 import org.iloni.audio.dsp.GraphicEqSettings
-import org.iloni.audio.visualizer.SpectrumFrame
 import org.iloni.audio.visualizer.SpectrumPoints
 import kotlin.math.sqrt
 
@@ -51,7 +51,7 @@ internal class GraphStyle(
     val gainUnit: String,
     val gainLabel: (Float) -> String,
     val measurer: TextMeasurer,
-    density: Density,
+    private val density: Density,
 ) {
     private val margin = with(density) { 10.dp.toPx() }
     private val widest = measurer.measure("+12", small).size
@@ -60,6 +60,9 @@ internal class GraphStyle(
     private val gutter = widest.width + with(density) { LABEL_GAP.toPx() } + margin
     private val header = maxOf(margin, widest.height / 2f + margin / 4)
     private val footer = widest.height + with(density) { 6.dp.toPx() }
+
+    /** From the foot of the graph to that of the plot. */
+    val belowPlot: Dp get() = with(density) { footer.toDp() }
 
     fun layout(
         size: Size,
@@ -102,30 +105,47 @@ internal fun rememberGraphStyle(): GraphStyle {
     )
 }
 
+/** Used again for every picture, of which there can be 120 a second. */
+internal class GraphPaths {
+    val levels = Path()
+    val peaks = Path()
+    val curve = Path()
+}
+
 internal fun DrawScope.drawGraph(
     style: GraphStyle,
     layout: GraphLayout,
+    paths: GraphPaths,
     curves: GraphCurves,
+    line: CurveLine,
     mode: GraphMode,
-    frame: SpectrumFrame?,
+    spectrum: GraphSpectrum,
     held: GraphHandle?,
     heldLabel: String?,
+    /** What to know about the spectrum's levels, or null. */
+    caution: String?,
 ) {
     val scale = layout.scale
     val settings = curves.settings
     translate(layout.origin.x, layout.origin.y) {
         drawGrid(style, scale)
         clipRect(right = scale.width, bottom = scale.height) {
-            if (frame != null) drawSpectrum(style, scale, curves, frame)
+            spectrum.frame?.let { drawSpectrum(style, scale, paths, curves, spectrum, it.isComparable) }
         }
         val dynamics = settings?.bandDynamics?.takeIf { it.isOn }
-        if (dynamics != null) drawRanges(style, scale, curves, dynamics, mode == GraphMode.Dynamics, frame)
+        // Asked for also without ranges, so that new ones do not start from old levels.
+        val rangeLevelsDb = spectrum.rangeLevelsDb(curves)
+        if (dynamics != null) drawRanges(style, scale, dynamics, mode == GraphMode.Dynamics, rangeLevelsDb)
         settings?.limiter?.takeIf { it.isOn }?.let { drawLimiter(style, scale, it.thresholdDb) }
-        drawCurve(style, scale, curves.gainsDb, isFaint = settings == null || mode == GraphMode.Dynamics)
+        drawCurve(style, scale, paths.curve, line, isFaint = settings == null || mode == GraphMode.Dynamics)
         drawLevelLabels(style, scale)
         if (mode == GraphMode.Equalizer && settings != null) {
             drawGainLabels(style, scale)
-            if (settings.graphicEq.isOn) drawBands(style, scale, curves, held)
+            if (settings.graphicEq.isOn) drawBands(style, scale, line, held)
+        }
+        if (caution != null) {
+            val text = style.measurer.measure(caution, style.small)
+            drawText(text, style.text, Offset(LABEL_GAP.toPx(), scale.height - text.size.height - 2.dp.toPx()))
         }
         if (heldLabel != null) drawHeldLabel(style, scale, held?.x(scale, settings?.bandDynamics) ?: 0f, heldLabel)
     }
@@ -179,18 +199,22 @@ private fun DrawScope.drawGrid(
 private fun DrawScope.drawSpectrum(
     style: GraphStyle,
     scale: GraphScale,
+    paths: GraphPaths,
     curves: GraphCurves,
-    frame: SpectrumFrame,
+    spectrum: GraphSpectrum,
+    isComparable: Boolean,
 ) {
     // Both are before the effect, so this is what reaches the ranges and can be compared with their thresholds.
-    val gainsDb = curves.gainsBeforeDynamicsDb.takeIf { frame.isComparable }
-    val levels = Path()
-    val peaks = Path()
+    val gainsDb = curves.gainsBeforeDynamicsDb.takeIf { isComparable }
+    val levelsDb = spectrum.levelsDb
+    val peaksDb = spectrum.peaksDb
+    val levels = paths.levels.apply { rewind() }
+    val peaks = paths.peaks.apply { rewind() }
     for (i in 0 until SpectrumPoints.count) {
         val x = scale.x(SpectrumPoints.frequenciesHz[i])
         val gainDb = gainsDb?.get(i) ?: 0f
-        val levelY = scale.levelY(frame.spectrum.levelsDb[i] + gainDb)
-        val peakY = scale.levelY(frame.spectrum.peaksDb[i] + gainDb)
+        val levelY = scale.levelY(levelsDb[i] + gainDb)
+        val peakY = scale.levelY(peaksDb[i] + gainDb)
         if (i == 0) {
             levels.moveTo(x, scale.height)
             peaks.moveTo(x, peakY)
@@ -207,13 +231,14 @@ private fun DrawScope.drawSpectrum(
 private fun DrawScope.drawCurve(
     style: GraphStyle,
     scale: GraphScale,
-    gainsDb: FloatArray,
+    path: Path,
+    line: CurveLine,
     isFaint: Boolean,
 ) {
-    val path = Path()
-    gainsDb.forEachIndexed { i, gainDb ->
+    path.rewind()
+    for (i in 0 until SpectrumPoints.count) {
         val x = scale.x(SpectrumPoints.frequenciesHz[i])
-        val y = scale.gainY(gainDb).coerceIn(0f, scale.height)
+        val y = scale.lineY(line.height(i)).coerceIn(0f, scale.height)
         if (i == 0) path.moveTo(x, y) else path.lineTo(x, y)
     }
     drawPath(
@@ -227,12 +252,12 @@ private fun DrawScope.drawCurve(
 private fun DrawScope.drawBands(
     style: GraphStyle,
     scale: GraphScale,
-    curves: GraphCurves,
+    line: CurveLine,
     held: GraphHandle?,
 ) {
     GraphicEqSettings.CENTERS_HZ.forEachIndexed { band, hz ->
-        val gainDb = curves.gainsDb[SpectrumPoints.nearest(hz.toDouble())]
-        val center = Offset(scale.x(hz.toDouble()), scale.gainY(gainDb).coerceIn(0f, scale.height))
+        val height = line.height(SpectrumPoints.nearest(hz.toDouble()))
+        val center = Offset(scale.x(hz.toDouble()), scale.lineY(height).coerceIn(0f, scale.height))
         val radius = if ((held as? GraphHandle.EqBand)?.index == band) 10.dp else 7.dp
         drawCircle(style.background, radius.toPx() + 2.dp.toPx(), center)
         drawCircle(style.curve, radius.toPx(), center)
@@ -246,22 +271,16 @@ private fun DrawScope.drawBands(
 private fun DrawScope.drawRanges(
     style: GraphStyle,
     scale: GraphScale,
-    curves: GraphCurves,
     dynamics: BandDynamicsSettings,
     isActive: Boolean,
-    frame: SpectrumFrame?,
+    /** Of each range, or empty if they can't be compared with the thresholds. */
+    levelsDb: FloatArray,
 ) = dynamics.ranges.forEachIndexed { index, range ->
     val left = scale.x(range.lowHz.toDouble())
     val width = scale.x(range.highHz.toDouble()) - left
     val thresholdY = scale.levelY(range.dynamics.thresholdDb)
     drawRect(style.range.copy(alpha = if (isActive) 0.16f else 0.08f), Offset(left, 0f), Size(width, scale.height))
-    if (frame?.isComparable == true) {
-        val levelDb =
-            frame.spectrum.bins.levelDb(
-                lowHz = range.lowHz.toDouble(),
-                highHz = range.highHz.toDouble(),
-                gainDb = curves.gainBeforeDynamicsDb,
-            ) + range.dynamics.preGainDb
+    levelsDb.getOrNull(index)?.let { levelDb ->
         val levelY = scale.levelY(levelDb).coerceIn(0f, scale.height)
         drawRect(style.range.copy(alpha = 0.2f), Offset(left, levelY), Size(width, scale.height - levelY))
         if (levelY < thresholdY) {

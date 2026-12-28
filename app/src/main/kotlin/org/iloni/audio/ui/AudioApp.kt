@@ -9,9 +9,14 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.unit.IntRect
+import androidx.compose.ui.unit.roundToIntRect
+import org.iloni.audio.ui.profiles.ProfileButton
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
-import org.iloni.audio.ui.profiles.ProfileSwitcherSheet
 import org.iloni.audio.ui.profiles.ProfileSwitcherState
+import org.iloni.audio.ui.profiles.ProfileSwitcherWindow
 
 /** The whole app. It keeps the place in it, each destination's own state included, as long as the task lives. */
 @Composable
@@ -31,14 +36,20 @@ fun AudioApp(
     var isSwitcherOpen by rememberSaveable { mutableStateOf(false) }
     var isAskedForUpdates by rememberSaveable { mutableStateOf(false) }
     val touches = remember { Touches() }
+    var button by remember { mutableStateOf<IntRect?>(null) }
     val destinations = rememberSaveableStateHolder()
 
     BackHandler(enabled = destination != Destination.Tune) { destination = Destination.Tune }
     AppShell(
         destination = destination,
         onDestinationChange = { destination = it },
-        switcher = switcher,
-        onOpenSwitcher = { isSwitcherOpen = true },
+        profileButton = {
+            ProfileButton(
+                state = switcher,
+                onClick = { isSwitcherOpen = true },
+                modifier = Modifier.onGloballyPositioned { button = it.boundsInWindow().roundToIntRect() },
+            )
+        },
         modifier = modifier.noticeTouches(touches),
     ) {
         destinations.SaveableStateProvider(destination) {
@@ -50,15 +61,15 @@ fun AudioApp(
         }
     }
     // Settings has a row for it, and whoever is there is after something.
-    announcement(destination != Destination.Settings && isQuiet(touches)) {
+    announcement(destination != Destination.Settings && isQuiet(touches, isCovered = isSwitcherOpen)) {
         isAskedForUpdates = true
         destination = Destination.Settings
     }
-    if (isSwitcherOpen) {
-        ProfileSwitcherSheet(
-            state = switcher,
-            actions = switcherActions,
-            onDismissRequest = { isSwitcherOpen = false },
-        )
-    }
+    ProfileSwitcherWindow(
+        isOpen = isSwitcherOpen,
+        button = button,
+        state = switcher,
+        actions = switcherActions,
+        onDismissRequest = { isSwitcherOpen = false },
+    )
 }

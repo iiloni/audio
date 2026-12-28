@@ -10,16 +10,23 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.iloni.audio.diagnostics.AppInfo
+import org.iloni.audio.ui.LocalToolbarSpace
 import org.iloni.audio.ui.theme.AudioTheme
 import org.iloni.audio.updates.AvailableUpdate
 import org.iloni.audio.updates.Release
@@ -28,6 +35,7 @@ import org.iloni.audio.updates.ReleaseVersion
 import org.iloni.audio.updates.UpdateProblem
 import org.iloni.audio.updates.UpdateState
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -50,7 +58,10 @@ class UpdatesScreenTest {
 
     private fun show(fontScale: Float = 1f) =
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalToolbarSpace provides TOOLBAR,
+            ) {
                 AudioTheme {
                     UpdatesScreen(
                         page = page,
@@ -151,10 +162,31 @@ class UpdatesScreenTest {
     }
 
     @Test
-    fun `the next step stays in reach with the largest text`() {
+    fun `the next step comes before the notes, also with the largest text`() {
         page = page.copy(state = UpdateState.Ready(update, File("")))
         show(fontScale = 2f)
 
-        item("Install update").assertIsDisplayed().assertHeightIsAtLeast(48.dp)
+        val step = item("Install update").assertHeightIsAtLeast(48.dp).getUnclippedBoundsInRoot()
+        assertTrue("$step", step.bottom <= compose.onNodeWithText("What's new in 0.2.0").getUnclippedBoundsInRoot().top)
+        assertTrue("$step", step.bottom <= compose.onRoot().getBoundsInRoot().bottom - TOOLBAR)
+    }
+
+    @Test
+    fun `the page scrolls behind the toolbar, and its end and the notes come clear of it`() {
+        page = page.copy(state = UpdateState.Available(update))
+        show()
+
+        val list = compose.onNode(hasScrollAction())
+        val bottom = compose.onRoot().getBoundsInRoot().bottom
+        assertEquals(bottom, list.getBoundsInRoot().bottom)
+        repeat(5) { list.performTouchInput { swipeUp() } }
+        listOf("And 2 more changes", "View full release notes on GitHub", "Like any website").forEach {
+            val end = compose.onNodeWithText(it, substring = true).getUnclippedBoundsInRoot().bottom
+            assertTrue("$it: $end", end <= bottom - TOOLBAR)
+        }
+    }
+
+    private companion object {
+        val TOOLBAR = 96.dp
     }
 }

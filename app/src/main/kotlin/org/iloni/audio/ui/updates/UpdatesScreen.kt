@@ -7,10 +7,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -29,7 +31,6 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 import org.iloni.audio.diagnostics.AppInfo
-import org.iloni.audio.ui.ActionBar
 import org.iloni.audio.ui.ActionRow
 import org.iloni.audio.ui.InfoRow
 import org.iloni.audio.ui.PageScaffold
@@ -66,7 +67,7 @@ data class UpdatesActions(
     val onOpenPage: (url: String) -> Unit,
 )
 
-/** How far an update has got, what it brings, and the one next step at the foot. */
+/** How far an update has got, what it brings, and the one next step. */
 @Composable
 fun UpdatesScreen(
     page: UpdatesPageState,
@@ -78,10 +79,9 @@ fun UpdatesScreen(
     title = stringResource(R.string.updates),
     modifier = modifier,
     onBack = onBack,
-    bottomBar = { NextStep(page, actions) },
 ) { insets ->
     SettingsColumn(insets) {
-        Status(page, appInfo)
+        Status(page, actions, appInfo)
         page.state.update?.let { update ->
             Notes(
                 version = update.release.version.toString(),
@@ -134,6 +134,7 @@ fun UpdatesScreen(
     }
 }
 
+/** The one next step. It is with the state, as the notes below can be long and the app's toolbar has the foot. */
 @Composable
 private fun NextStep(
     page: UpdatesPageState,
@@ -143,18 +144,18 @@ private fun NextStep(
         UpdateState.Unsupported -> {}
 
         UpdateState.Idle, UpdateState.UpToDate -> {
-            ActionBar(stringResource(R.string.updates_check), actions.onCheck)
+            Step(stringResource(R.string.updates_check), actions.onCheck)
         }
 
         UpdateState.Checking -> {
-            ActionBar(stringResource(R.string.updates_check), actions.onCheck, isEnabled = false)
+            Step(stringResource(R.string.updates_check), actions.onCheck, isEnabled = false)
         }
 
         is UpdateState.Available -> {
             val version =
                 state.update.release.version
                     .toString()
-            ActionBar(
+            Step(
                 action = stringResource(R.string.updates_download, version),
                 onClick = actions.onDownload,
                 text = stringResource(R.string.updates_download_text, size(state.update.release.apkSize)),
@@ -162,18 +163,18 @@ private fun NextStep(
         }
 
         is UpdateState.Downloading, is UpdateState.Verifying -> {
-            ActionBar(stringResource(R.string.updates_cancel), actions.onCancel, isPrimary = false)
+            OutlinedButton(onClick = actions.onCancel) { Text(stringResource(R.string.updates_cancel)) }
         }
 
         is UpdateState.Ready -> {
             if (page.canInstall) {
-                ActionBar(
+                Step(
                     action = stringResource(R.string.updates_install),
                     onClick = actions.onInstall,
                     text = stringResource(R.string.updates_install_text),
                 )
             } else {
-                ActionBar(
+                Step(
                     action = stringResource(R.string.updates_allow),
                     onClick = actions.onAllowInstalling,
                     text = stringResource(R.string.updates_allow_text),
@@ -183,17 +184,36 @@ private fun NextStep(
 
         is UpdateState.Failed -> {
             if (state.update != null) {
-                ActionBar(stringResource(R.string.updates_download_again), actions.onDownload)
+                Step(stringResource(R.string.updates_download_again), actions.onDownload)
             } else {
-                ActionBar(stringResource(R.string.updates_check), actions.onCheck)
+                Step(stringResource(R.string.updates_check), actions.onCheck)
             }
         }
     }
 }
 
+/** @param text what the user should know before they do it */
+@Composable
+private fun Step(
+    action: String,
+    onClick: () -> Unit,
+    text: String? = null,
+    isEnabled: Boolean = true,
+) = Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+    if (text != null) {
+        Text(
+            text = text,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            style = MaterialTheme.typography.bodyMedium,
+        )
+    }
+    Button(onClick = onClick, enabled = isEnabled) { Text(action) }
+}
+
 @Composable
 private fun Status(
     page: UpdatesPageState,
+    actions: UpdatesActions,
     appInfo: AppInfo,
 ) = PageCard {
     val state = page.state
@@ -227,6 +247,7 @@ private fun Status(
     } else if (state == UpdateState.Checking || state is UpdateState.Verifying) {
         LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
     }
+    NextStep(page, actions)
 }
 
 @Composable

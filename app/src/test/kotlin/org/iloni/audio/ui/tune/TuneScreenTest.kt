@@ -15,6 +15,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
@@ -118,6 +119,7 @@ class TuneScreenTest {
                             onTurnSpectrumOn = { asked += "spectrum" },
                             frame = { frame },
                             isGraphWide = false,
+                            onGraphWideChange = {},
                         )
                     }
                 }
@@ -290,7 +292,7 @@ class TuneScreenTest {
     }
 
     @Test
-    fun `a module that is off keeps its settings, disables its controls and offers itself in the graph`() {
+    fun `a module that is off keeps its settings, and disables its controls until it is on again`() {
         settings = ProcessingSettings(graphicEq = GraphicEqSettings(gainsDb = GraphicEqPreset.TREBLE_BOOST.gainsDb))
         show()
         switchOf("Graphic EQ").performScrollTo().assertIsOn().performClick()
@@ -299,8 +301,8 @@ class TuneScreenTest {
         button("Treble boost").assertIsNotEnabled().assertIsSelected()
         assertEquals(GraphicEqPreset.TREBLE_BOOST, settings.graphicEq.preset)
 
-        button("Turn on").performClick()
-        switchOf("Graphic EQ").assertIsOn()
+        switchOf("Graphic EQ").performClick().assertIsOn()
+        button("Treble boost").assertIsEnabled()
     }
 
     @Test
@@ -389,8 +391,6 @@ class TuneScreenTest {
 
         compose.onNodeWithText("Band Dynamics isn't supported", substring = true).assertExists()
         button("Add range").performScrollTo().assertIsNotEnabled()
-        button("Dynamics").performClick()
-        compose.onNodeWithText("No Band Dynamics ranges yet.").assertIsDisplayed()
     }
 
     @Test
@@ -402,8 +402,7 @@ class TuneScreenTest {
         limits = EffectLimits.FULL.copy(preEqBands = 32)
         show()
 
-        compose.onNodeWithText("Sony WF-1000XM4").assertIsDisplayed()
-        compose.onNodeWithText("Rtings").assertIsDisplayed()
+        compose.onNodeWithText("Sony WF-1000XM4, Rtings").assertIsDisplayed()
         compose.onNodeWithText("32-band mode").assertIsDisplayed()
         button("Change").performClick()
         button("Import .txt").performClick()
@@ -474,18 +473,56 @@ class TuneScreenTest {
     }
 
     @Test
-    fun `it says which sound the spectrum is of`() {
+    fun `a drag that begins on the offer of the spectrum is the graph's`() {
+        isSpectrumOn = false
         show()
-        compose.onNodeWithText("Spectrum:", substring = true).assertDoesNotExist()
+        settings = settings.copy(graphicEq = settings.graphicEq.copy(isOn = true))
+        val offer = button("Show live spectrum")
+        val from = offer.getBoundsInRoot()
+        val within = graph.getBoundsInRoot()
+        assertTrue("$from", from.top > within.top && from.bottom <= within.bottom)
+
+        offer.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, -8f)) }
+            up()
+        }
+
+        assertEquals(emptyList<String>(), asked)
+        assertEquals(1, stored)
+        assertTrue(settings.graphicEq.gainsDb.any { it > 2 })
+    }
+
+    @Test
+    fun `the graph's description says which sound the spectrum is of`() {
+        show()
+
+        fun assertSays(text: String) =
+            compose
+                .onNodeWithContentDescription(
+                    "All values are editable in the cards below. Spectrum: $text",
+                    substring = true,
+                ).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Spectrum:", substring = true).assertDoesNotExist()
 
         frame = frameOf(SpectrumTap.Player)
-        compose.onNodeWithText("unaffected by volume", substring = true).assertIsDisplayed()
+        assertSays("sound before the equalizer (unaffected by volume).")
         frame = frameOf(SpectrumTap.Output)
-        compose.onNodeWithText("Thresholds use the louder level", substring = true).assertIsDisplayed()
+        assertSays("what you hear, at current volume. Thresholds use the louder level before volume.")
         frame = frameOf(SpectrumTap.MixBeforeEffect)
-        compose.onNodeWithText("at current volume", substring = true).assertIsDisplayed()
+        assertSays("sound before the equalizer (at current volume).")
         frame = frameOf(SpectrumTap.Player, SpectrumScaling.Normalized)
-        compose.onNodeWithText("shape only", substring = true).assertIsDisplayed()
+        assertSays("shape only, not how loud it is.")
+    }
+
+    @Test
+    fun `below the graph is only the switch, and then the cards`() {
+        settings = settings.copy(graphicEq = settings.graphicEq.copy(isOn = false))
+        show()
+
+        val switch = button("Equalizer").getBoundsInRoot()
+        assertTrue("$switch", switch.top - graph.getBoundsInRoot().bottom < 16.dp)
+        assertTrue("$switch", title("AutoEq").getBoundsInRoot().top - switch.bottom < 24.dp)
     }
 
     private fun frameOf(

@@ -14,6 +14,7 @@ spotless {
         targetExclude("**/build/**", "**/.gradle/**", "**/.kotlin/**")
         ktlint(ktlintVersion)
             .customRuleSets(listOf("io.nlopez.compose.rules:ktlint:${libs.versions.composeRules.get()}"))
+            .editorConfigOverride(mapOf("compose_allowed_composition_locals" to "LocalToolbarSpace"))
     }
     kotlinGradle {
         target("*.gradle.kts", "**/*.gradle.kts")

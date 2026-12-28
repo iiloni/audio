@@ -4,13 +4,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItemDefaults
@@ -37,6 +34,7 @@ import org.iloni.audio.ui.ActionRow
 import org.iloni.audio.ui.Destination
 import org.iloni.audio.ui.PageScaffold
 import org.iloni.audio.ui.RowGroup
+import org.iloni.audio.ui.ScrollingColumn
 import org.iloni.audio.ui.SwitchRow
 import org.iloni.audio.ui.SystemScreens
 import org.iloni.audio.ui.banners.ConflictBanner
@@ -172,15 +170,9 @@ fun SettingsScreen(
 internal fun SettingsColumn(
     insets: PaddingValues,
     content: @Composable ColumnScope.() -> Unit,
-) = Column(
-    modifier =
-        Modifier
-            .fillMaxSize()
-            // Outside of what scrolls, so that a row that is brought into view does not end up below a bar.
-            .padding(insets)
-            .consumeWindowInsets(insets)
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+) = ScrollingColumn(
+    insets = insets,
+    modifier = Modifier.fillMaxSize(),
     horizontalAlignment = Alignment.CenterHorizontally,
 ) {
     Column(

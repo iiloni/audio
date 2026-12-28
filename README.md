@@ -30,7 +30,7 @@ Needs JDK 21 and the Android SDK with `platforms;android-37.2`.
 
 ```bash
 ./scripts/dev.sh build                       # the Audio Dev APK
-./scripts/dev.sh android --target <serial>   # install it on a device and open it
+./scripts/dev.sh android                     # install it on your phone and open it
 ./scripts/dev.sh check                       # everything CI checks
 ```
 

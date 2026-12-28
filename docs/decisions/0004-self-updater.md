@@ -66,7 +66,7 @@ An update ends the process, perhaps while music plays. The updater does not know
 
 ### A dialog that waits
 
-A new version is announced once, by a dialog like in the owner's other apps. It waits until nothing has been touched for two seconds and no sheet or dialog is open, and never comes up in Settings. A
+A new version is announced once, by a dialog like in the owner's other apps. It waits until nothing has been touched for two seconds and no dialog and no profile window is open, and never comes up in Settings. A
 notice on Tune would have moved the graph under the user's finger, and competed with the banners for their one place.
 
 ## Consequences

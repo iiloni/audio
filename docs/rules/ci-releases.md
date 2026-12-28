@@ -27,9 +27,13 @@ paths:
 - `check` runs shellcheck and the tests in `scripts/tests`. A change to a script comes with one there.
 - **The turn queue is a contract with every repo on the host** (`WORKTREES.md`): the directory, the lock files, their order and the line
   in a slot. Change it nowhere alone.
+- **`foundation.json` lists the files copied from `iiloni/foundation`**, which the owner's other apps share, with the commit and each
+  file's hash. Never edit one here: `check` fails (`scripts/tests/test_foundation.py`). Change it in Foundation, whose sync PRs bring
+  it here. `scripts/android-device.sh` is the owner's one exception to sharing no code, so take no further file without their approval.
+- Of `android-device.sh`, only the functions that `dev.sh android` calls work here. Its emulator half needs files that Audio does not take.
 - `dev.sh build dev debug`, `dev.sh android --target <serial> [--static]` and `worktree.sh create|self-remove` are called by scripts outside
   this repository. Keep their form and what they print to those who wait.
-- `dev.sh android` takes no slot and waits for no memory, and touches a device only by its serial through `adb`.
+- `dev.sh android` takes no slot and waits for no memory, and touches a device only by its serial (`ANDROID_SERIAL`) through `adb`.
 - `build-memory.py` only looks. It never stops a daemon, whoever's it is.
 
 ## Releases

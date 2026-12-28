@@ -5,7 +5,10 @@ import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -14,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -30,6 +32,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -46,6 +49,7 @@ import org.iloni.audio.ui.Destination
 import org.iloni.audio.ui.InfoRow
 import org.iloni.audio.ui.PageScaffold
 import org.iloni.audio.ui.RowGroup
+import org.iloni.audio.ui.ScrollingColumn
 import org.iloni.audio.ui.rowColors
 
 /** From this width of the window on, the list stays on the left (docs/spec.md, 5.1). */
@@ -86,6 +90,13 @@ fun ProfilesScreen(
     val listScroll = rememberScrollState()
 
     PageScaffold(title, modifier, onBack) { insets ->
+        val direction = LocalLayoutDirection.current
+        val sides =
+            PaddingValues(
+                start = insets.calculateStartPadding(direction),
+                end = insets.calculateEndPadding(direction),
+            )
+        val ends = PaddingValues(top = insets.calculateTopPadding(), bottom = insets.calculateBottomPadding())
         val list = @Composable { listModifier: Modifier ->
             ProfileList(
                 state = state,
@@ -94,6 +105,7 @@ fun ProfilesScreen(
                 onOpen = onOpen,
                 onCreate = { onDialog(ProfileDialog.Create) },
                 scroll = listScroll,
+                insets = ends,
                 modifier = listModifier,
             )
         }
@@ -104,9 +116,9 @@ fun ProfilesScreen(
                 onDialog(it)
             }
             // Another profile starts at its top.
-            key(profile.id) { Details(profile, actions, openDialog, hasTitle = isWide, detailsModifier) }
+            key(profile.id) { Details(profile, actions, openDialog, hasTitle = isWide, ends, detailsModifier) }
         }
-        val body = Modifier.fillMaxSize().padding(insets).consumeWindowInsets(insets)
+        val body = Modifier.fillMaxSize().padding(sides).consumeWindowInsets(sides)
         if (isWide) {
             Row(modifier = body) {
                 val width = LocalWindowInfo.current.containerDpSize.width * LIST_SHARE
@@ -177,40 +189,32 @@ private fun ProfileList(
     onOpen: (ProfileId) -> Unit,
     onCreate: () -> Unit,
     scroll: ScrollState,
+    insets: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    Column(modifier = modifier.padding(horizontal = 16.dp)) {
-        Column(
-            modifier = Modifier.weight(1f).verticalScroll(scroll).padding(vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            RowGroup(modifier = if (shown == null) Modifier else Modifier.selectableGroup()) {
-                state.profiles.forEach { profile ->
-                    row { shapes ->
-                        ProfileRow(profile, isShown = shown?.let { it == profile.id }, { onOpen(profile.id) }, shapes)
-                    }
+    ScrollingColumn(insets, modifier, scroll, verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        RowGroup(modifier = if (shown == null) Modifier else Modifier.selectableGroup()) {
+            state.profiles.forEach { profile ->
+                row { shapes ->
+                    ProfileRow(profile, isShown = shown?.let { it == profile.id }, { onOpen(profile.id) }, shapes)
                 }
             }
-            if (state.unreadable.isNotEmpty()) {
-                RowGroup(title = stringResource(R.string.unreadable_title)) {
-                    state.unreadable.forEach { name ->
-                        row { shapes ->
-                            InfoRow(
-                                name,
-                                shapes,
-                                text = stringResource(R.string.unreadable_text),
-                                icon = R.drawable.ic_lock,
-                            )
-                        }
+        }
+        if (state.unreadable.isNotEmpty()) {
+            RowGroup(title = stringResource(R.string.unreadable_title)) {
+                state.unreadable.forEach { name ->
+                    row { shapes ->
+                        InfoRow(
+                            name,
+                            shapes,
+                            text = stringResource(R.string.unreadable_text),
+                            icon = R.drawable.ic_lock,
+                        )
                     }
                 }
             }
         }
-        // At the bottom, for the thumb.
-        FlowRow(
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(onClick = onCreate) { Text(stringResource(R.string.new_profile)) }
             OutlinedButton(onClick = actions.onImport) { Text(stringResource(R.string.import_file)) }
         }
@@ -255,12 +259,10 @@ private fun Details(
     actions: ProfilesActions,
     onDialog: (ProfileDialog) -> Unit,
     hasTitle: Boolean,
+    insets: PaddingValues,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
+    ScrollingColumn(insets, modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         Column(
             modifier = Modifier.width(WIDEST_DETAILS),
             verticalArrangement = Arrangement.spacedBy(24.dp),

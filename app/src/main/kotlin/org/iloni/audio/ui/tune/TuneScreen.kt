@@ -3,6 +3,7 @@ package org.iloni.audio.ui.tune
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
@@ -11,9 +12,11 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -35,6 +38,7 @@ import org.iloni.audio.visualizer.SpectrumFrame
  * @param isSpectrumOn false without the microphone permission, which [onTurnSpectrumOn] then asks for
  * @param frame the spectrum now. It is only read where that does not compose everything again.
  * @param isGraphWide the user's choice for windows that are not compact
+ * @param insets what bars lie over
  */
 @Composable
 fun TuneScreen(
@@ -44,29 +48,41 @@ fun TuneScreen(
     onTurnSpectrumOn: () -> Unit,
     frame: () -> SpectrumFrame?,
     isGraphWide: Boolean,
+    onGraphWideChange: (isWide: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    insets: PaddingValues = PaddingValues(),
 ) {
     var mode by rememberSaveable { mutableStateOf(GraphMode.Equalizer) }
     var open by rememberSaveable { mutableStateOf(FIRST_OPEN) }
     val profileKey = (state as? TuneState.Editable)?.profileKey
+    // Above the profile's key, so that it glides from one profile to the next.
+    val line = remember { CurveLine() }
+    val tracked = remember(line, actions) { line.listeningTo(actions) }
+    // This one does not overshoot, which would show gains that nobody set.
+    val motion = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
+    LaunchedEffect(line, motion) { line.follow(motion) }
 
     TuneLayout(
         isGraphWide = isGraphWide,
+        insets = insets,
         graph = { arrangement ->
             key(profileKey) {
                 GraphSection(
                     state = state,
-                    actions = actions,
+                    actions = tracked,
+                    line = line,
                     mode = mode,
                     onModeChange = { mode = it },
                     isSpectrumOn = isSpectrumOn,
                     onTurnSpectrumOn = onTurnSpectrumOn,
                     frame = frame,
                     arrangement = arrangement,
+                    isGraphWide = isGraphWide,
+                    onGraphWideChange = onGraphWideChange,
                 )
             }
         },
-        header = { Header(state, actions) },
+        header = { Header(state, tracked) },
         cards = {
             if (state is TuneState.Editable) {
                 Module.entries.forEach { module ->
@@ -78,7 +94,7 @@ fun TuneScreen(
                                 isTraversalGroup = true
                                 traversalIndex = module.ordinal.toFloat()
                             }
-                        Box(order, propagateMinConstraints = true) { ModuleOf(module, state, actions, fold) }
+                        Box(order, propagateMinConstraints = true) { ModuleOf(module, state, tracked, fold) }
                     }
                 }
             }

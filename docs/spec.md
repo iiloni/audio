@@ -151,7 +151,7 @@ its band to the neutral values; `enabled` does nothing.
 
 ### 3.6 The visualizer
 
-- `Visualizer` needs the microphone permission. Without it the graph has no spectrum and offers, quietly, to turn it on. The app says why before Android asks.
+- `Visualizer` needs the microphone permission. Without it the graph has no spectrum and offers, with a small button inside it, to turn it on. The app says why before Android asks.
 - **Only in the foreground:** it is created when Tune becomes visible (`ON_RESUME`) and released at once when it does not (`ON_PAUSE`), for the battery and because
   Android shows the microphone indicator meanwhile.
 - **The spectrum is our own FFT of `getWaveForm()`, and not `getFft()`.** AOSP's halves its values until they fit 8 bits, so a tone at full scale and one 12 dB below it look the same
@@ -159,12 +159,16 @@ its band to the neutral values; `enabled` does nothing.
 - It is drawn on a Compose `Canvas` behind the EQ curve, with each active range's threshold as a line across it.
 - The horizontal axis is logarithmic, 20 Hz to 20 kHz, and the vertical one in dBFS, by RMS as the thresholds are. The curve is smoothed over time and interpolated over the coarse
   bins at the low end, and peaks are held and fall slowly.
+- **It is captured about 30 times a second and moves at the screen's own rate.** With every picture, the spectrum, its peaks and the ranges' levels go on towards the latest capture: up within
+  about 10 ms, down within about 30 ms. That trails the sound less than playing the last two captures back would. What is shown always is between captured levels, so no bar passes a threshold
+  that the sound did not. Nothing is drawn once they have arrived, and with Android's setting that removes animations each capture is drawn as it is.
 - **Where it taps depends on its session.** On the session of a player it sees the sound before `DynamicsProcessing`, at full scale at every volume. On session 0 it sees
   what is played: after the effect, and lowered by the volume.
 - **It shows a player's own session where one has sound, and session 0 otherwise.** Only the first can be compared with the thresholds. As nothing says which session plays, it listens to
   the latest three and to session 0 at once, and shows the first with sound. In Legacy Mode it is session 0, before the effect that is on it.
 - What comes before the effect is drawn with the headroom and the AutoEq curve added, as that is what the thresholds are compared with. Each range also has a bar with the level of all
-  its sound, pre-gain included. A line below the graph says in words which sound it is.
+  its sound, pre-gain included. The graph's description for screen readers says which sound it is. The graph itself only says when
+  the levels can't be compared with the thresholds: "Spectrum follows the volume" or "Spectrum shows shape only".
 - `SCALING_MODE_AS_PLAYED` is the default, as it shows the real level. On session 0 that can be compared with the thresholds only at full volume or with absolute volume, and quiet
   sound is lost in its 8 bits. A setting switches to `SCALING_MODE_NORMALIZED`.
 
@@ -215,12 +219,12 @@ The app follows connections while processing is on or its screen is open, throug
 
 A binding is to Android Auto in one car, a Bluetooth device, wired audio of either kind, or the speaker. One connection has one profile at most, and it can be Bypass.
 
-**An unknown connection** gets the Default profile, and the profile bar offers to bind it to a profile or to create one for it. A car that was not recognized can't be bound.
+**An unknown connection** gets the Default profile, and the profile button's window offers to bind it to a profile or to create one for it. A car that was not recognized can't be bound.
 
 **Choosing a profile by hand** holds until the next change of connection, and a pick in the system's output switcher is one. A restart of the app with the same output is none. A switch
 turns automatic switching off altogether, and turning it on applies the output's profile at once.
 
-**Without `BLUETOOTH_CONNECT`** everything but the car still works: Bluetooth audio is told apart by what Android gives without it, and Android Auto is an unknown car. The profile bar's sheet
+**Without `BLUETOOTH_CONNECT`** everything but the car still works: Bluetooth audio is told apart by what Android gives without it, and Android Auto is an unknown car. The profile button's window
 says so and asks for the permission where it helps, in a car or with headphones that are not bound.
 
 ### 4.3 Backup
@@ -243,14 +247,20 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 | Width | Navigation | Tune | Profiles |
 | --- | --- | --- | --- |
-| Compact | Bottom bar | One column | List, then detail |
+| Compact | Floating toolbar | One column | List, then detail |
 | 600 dp and wider | Rail | Graph with spectrum on the left, module cards on the right; or the graph at full width, cards below it | List on the left; connections and actions on the right |
 
-- **The profile switcher is at the bottom,** in reach of the thumb: a pill with the active profile and the detected output, above the bottom bar or near the foot of the rail. It is never in the
-  top bar. It opens a sheet to switch profiles, turn automatic switching on or off, and bind an unknown connection.
+- **Height goes to the content.** The three destinations have no title: the navigation shows which one it is, and screen readers hear its name. Pages inside one have a title bar with a back arrow.
+  Content scrolls under the status bar, which stays readable, and behind the toolbar, and every list ends clear of it.
+- **The toolbar floats and never hides,** as it is small and the only way to the other destinations. With large text it has icons only.
+- **The profile button is beside the toolbar,** in reach of the thumb, or at the foot of the rail. It shows the kind of output, with a dot if that has no profile. It opens a small floating window that
+  names the active profile and the output, and is there to switch profiles, turn automatic switching on or off, and bind an unknown connection. The window stays by the button when the phone is
+  folded or rotated.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
-  high enough it stays while the cards scroll.
-- **From 600 dp, a toggle at the end of Tune's title bar gives the graph the full width,** with the cards under it. Side by side is the default.
+  high enough it takes about a third of the height, up to 280 dp, and stays while the cards scroll. Nothing is written below the switch: a module that is off is turned on in its card.
+- **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
+  finger drags a point or a slider, the curve stays with the finger. With Android's setting that removes animations it changes at once.
+- **From 600 dp, a toggle below the graph, at the end of the `Equalizer` / `Dynamics` row, gives it the full width,** with the cards under it. Side by side is the default.
   - The cards have as many columns as fit, up to three: two on an unfolded phone and an upright tablet, three on a tablet on its side. They are read one column after the
     other, in their usual order, and each always is in the same column, so opening one moves only those below it.
   - The graph takes about two fifths of the height, from 200 to 440 dp, and stays while the cards scroll. In a window that is too low for that, as on a phone on its side
@@ -301,7 +311,7 @@ Audio updates itself from its [GitHub Releases](https://github.com/iiloni/audio/
 - **This is all that Audio uses the internet for.** When the app is opened, at most once a day, it asks GitHub for the newest version, and for its release notes if that is newer. It downloads the
   update only when the user taps Update. Nothing in a request is about the user or the device, but GitHub sees the IP address, as any website does.
 - **The daily check can be turned off.** The app then goes online only when the user asks.
-- **The Updates page in Settings** shows how far an update has got, its release notes, the installed version and one next step at the foot: check, update, cancel, allow installing, install.
+- **The Updates page in Settings** shows how far an update has got, its release notes, the installed version and the one next step, beside what it is about: check, update, cancel, allow installing, install.
 - **Nothing is installed unchecked.** The file has to be the published one, for this app, newer, and signed with the same key. Otherwise it is deleted. Then Android's installer asks the user.
 - **Each new version is announced once,** by a dialog that waits until the user is not in the middle of something.
 - **Sound processing stays on.** An update ends the app, and the service starts again by itself.
@@ -311,7 +321,7 @@ Audio updates itself from its [GitHub Releases](https://github.com/iiloni/audio/
 
 Versions are in `gradle/libs.versions.toml`.
 
-- **UI:** Kotlin, Jetpack Compose, Material 3 Expressive and `NavigationSuiteScaffold`. Two panes are laid out by window width, without the adaptive pane scaffolds
+- **UI:** Kotlin, Jetpack Compose, Material 3 Expressive. The floating toolbar, the rail and two panes are laid out by window width, without the adaptive pane scaffolds
 - **Dependencies:** wired by hand in `AppContainer`, with constructor injection (ADR 0001)
 - **Storage:** Room for profiles and bindings, and in a database of its own for the AutoEq catalog; Preferences DataStore for settings, and in files of their own the open sessions, the dismissed banners and the width of Tune's graph, which no backup has
 - **JSON:** `kotlinx.serialization`
