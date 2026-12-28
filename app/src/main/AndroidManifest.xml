@@ -20,6 +20,13 @@
     <!-- For the devices that profiles are bound to, and to recognize a car. The app works without it, and asks where it is of use. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
 
+    <!-- For the spectrum in Tune, and asked for only there: Android counts the Visualizer as recording. -->
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+
+    <uses-feature
+        android:name="android.hardware.microphone"
+        android:required="false" />
+
     <!-- Not backed up: device bindings hold Bluetooth addresses. Profiles move between devices as JSON (docs/spec.md). -->
     <application
         android:name=".AudioApplication"

@@ -16,7 +16,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.routing.BluetoothAccess
 import org.iloni.audio.routing.Connection
 import org.iloni.audio.routing.isRefusedUnasked
@@ -27,11 +29,14 @@ import org.iloni.audio.ui.profiles.newProfileName
 import org.iloni.audio.ui.profiles.profileIdOf
 import org.iloni.audio.ui.profiles.toSwitcherState
 import org.iloni.audio.ui.theme.AudioAppTheme
+import org.iloni.audio.ui.tune.TuneDestination
 import java.io.IOException
 import kotlin.time.Duration.Companion.milliseconds
 
 class MainActivity : ComponentActivity() {
     private val container by lazy { (application as AudioApplication).container }
+
+    private var creating: Job? = null
 
     private var askedForBluetoothAt = 0L
     private var couldExplainBluetooth = false
@@ -65,7 +70,26 @@ class MainActivity : ComponentActivity() {
                             isAutoSwitchOn = settings.isAutoSwitchOn,
                             canReadBluetooth = canReadBluetooth,
                         )
-                    AudioAppTheme(settings.appearance) { AudioApp(container.appInfo, switcher, actions) }
+                    AudioAppTheme(settings.appearance) {
+                        AudioApp(
+                            appInfo = container.appInfo,
+                            switcher = switcher,
+                            switcherActions = actions,
+                        ) { onOpenSwitcher ->
+                            TuneDestination(
+                                sources = container.tuneSources,
+                                isDev = container.appInfo.isDev,
+                                onChooseProfile = onOpenSwitcher,
+                                onCreateProfile = {
+                                    createProfile {
+                                        select(
+                                            create(getString(R.string.first_profile)),
+                                        )
+                                    }
+                                },
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -92,11 +116,9 @@ class MainActivity : ComponentActivity() {
                 store { connected(outputId)?.let { container.profiles.bind(it, profileIdOf(profileId)) } }
             },
             onCreateProfile = { outputId ->
-                store {
-                    connected(
-                        outputId,
-                    )?.let { container.profiles.create(it.newProfileName(this), connection = it) }
-                }
+                connected(
+                    outputId,
+                )?.let { createProfile { create(it.newProfileName(this@MainActivity), connection = it) } }
             },
             onAllowBluetooth = {
                 askedForBluetoothAt = SystemClock.elapsedRealtime()
@@ -111,11 +133,17 @@ class MainActivity : ComponentActivity() {
             ?.takeIf { it.key == outputId }
             ?.connection
 
+    /** A second tap before the first has shown an effect would make another one. */
+    private fun createProfile(create: suspend ProfileRepository.() -> Unit) {
+        if (creating?.isActive == true) return
+        creating = store { container.profiles.create() }
+    }
+
     /** Says so if storage refuses it, as when it is full. The sheet goes on showing what is stored. */
     private fun store(
         @StringRes failure: Int = R.string.change_failed,
         action: suspend () -> Unit,
-    ) {
+    ): Job =
         lifecycleScope.launch {
             try {
                 action()
@@ -125,7 +153,6 @@ class MainActivity : ComponentActivity() {
                 Toast.makeText(this@MainActivity, failure, Toast.LENGTH_LONG).show()
             }
         }
-    }
 
     private fun openAppSettings() =
         startActivity(
