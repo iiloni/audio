@@ -12,6 +12,8 @@ import org.iloni.audio.data.carAudio
 import org.iloni.audio.data.carScreen
 import org.iloni.audio.data.tuned
 import org.iloni.audio.dsp.BassTunerSettings
+import org.iloni.audio.dsp.GraphicEqPreset
+import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.HeadroomSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.routing.Connection
@@ -122,6 +124,26 @@ class ProfilesStateTest {
         assertEquals(
             listOf("Bass Tuner: -3.5 dB below 90 Hz"),
             cut.summary(resources).map { "${it.module}: ${it.value}" },
+        )
+    }
+
+    @Test
+    fun `a summary names the preset of the graphic equalizer, and leaves out Flat`() {
+        val names =
+            GraphicEqPreset.entries.associateWith { preset ->
+                val settings = ProcessingSettings(graphicEq = GraphicEqSettings(gainsDb = preset.gainsDb))
+                settings.summary(resources).singleOrNull()?.value
+            }
+
+        assertEquals(
+            mapOf(
+                GraphicEqPreset.FLAT to null,
+                GraphicEqPreset.BASS_BOOST to "Bass boost",
+                GraphicEqPreset.TREBLE_BOOST to "Treble boost",
+                GraphicEqPreset.VOCAL_BOOST to "Vocal boost",
+                GraphicEqPreset.CLEAR to "Clear",
+            ),
+            names,
         )
     }
 

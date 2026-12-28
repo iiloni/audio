@@ -195,6 +195,9 @@ enum class GraphicEqPreset(
     BASS_BOOST(listOf(6f, 5f, 3.5f, 1.5f, 0f, 0f, 0f, 0f, 0f, 0f)),
     TREBLE_BOOST(listOf(0f, 0f, 0f, 0f, 0f, 0f, 1.5f, 3.5f, 5f, 6f)),
     VOCAL_BOOST(listOf(-3f, -2f, -1f, 0f, 1.5f, 3f, 3.5f, 2.5f, 0.5f, -1f)),
+
+    /** A strong V: warm upper bass, mids held back around 1 kHz, and bright treble. */
+    CLEAR(listOf(1f, 3.5f, 5f, 3f, 0.5f, -1f, 1.5f, 4f, 6f, 5f)),
 }
 
 /** A static low shelf, "Natural": the whole gain well below the cutoff, half of it at the cutoff, and none well above. */

@@ -52,6 +52,17 @@ class PresetsTest {
     }
 
     @Test
+    fun `every preset of the graphic equalizer is distinct and within the range`() {
+        val presets = GraphicEqPreset.entries
+
+        assertEquals(presets.size, presets.distinctBy { it.gainsDb }.size)
+        for (preset in presets) {
+            assertEquals("$preset", GraphicEqSettings.CENTERS_HZ.size, preset.gainsDb.size)
+            assertTrue("$preset", preset.gainsDb.all { it in GraphicEqSettings.GAIN_RANGE_DB })
+        }
+    }
+
+    @Test
     fun `the graphic equalizer meets each band's gain at its center`() {
         val settings = GraphicEqSettings(gainsDb = GraphicEqPreset.VOCAL_BOOST.gainsDb)
         GraphicEqSettings.CENTERS_HZ.zip(settings.gainsDb).forEach { (hz, gainDb) ->
