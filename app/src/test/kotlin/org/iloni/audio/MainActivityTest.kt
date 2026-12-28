@@ -1,21 +1,99 @@
 package org.iloni.audio
 
+import android.app.Application
+import android.content.ComponentName
+import android.content.pm.ActivityInfo
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.core.view.WindowCompat
+import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.runBlocking
+import org.iloni.audio.data.ThemeMode
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.RuntimeEnvironment
+import org.robolectric.annotation.Config
 
 @RunWith(AndroidJUnit4::class)
+@Config(qualifiers = "w360dp-h840dp")
 class MainActivityTest {
     @get:Rule
     val compose = createAndroidComposeRule<MainActivity>()
 
+    private fun item(label: String) = compose.onNode(hasText(label) and hasClickAction())
+
+    private val pill get() =
+        compose.onNodeWithContentDescription("Active profile: No profile. Output: No output detected.")
+
+    /** The app shows nothing before its settings are read, on a thread that Compose's tests do not wait for. */
+    @Before
+    fun awaitSettings() =
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("DEV").fetchSemanticsNodes().isNotEmpty()
+        }
+
     @Test
-    fun `it opens as Audio Dev with the badge`() {
-        compose.onNodeWithText("Audio Dev").assertIsDisplayed()
+    fun `a stored theme is used`() {
+        val settings = (compose.activity.application as AudioApplication).container.settings
+        val window = compose.activity.window
+        val bars = WindowCompat.getInsetsController(window, window.decorView)
+        assertTrue(bars.isAppearanceLightStatusBars)
+
+        runBlocking { settings.setThemeMode(ThemeMode.Dark) }
+
+        compose.waitUntil(timeoutMillis = 10_000) { !bars.isAppearanceLightStatusBars }
+    }
+
+    @Test
+    fun `it opens on Tune with the badge, and invents no profile or output`() {
+        item("Tune").assertIsSelected()
         compose.onNodeWithText("DEV").assertIsDisplayed()
+        pill.assertIsDisplayed()
+    }
+
+    @Test
+    fun `it stays where it was when the activity is created again from its saved state`() {
+        item("Profiles").performClick()
+        pill.performClick()
+        compose.onNodeWithText("Switch profile").assertIsDisplayed()
+
+        compose.activityRule.scenario.recreate()
+        awaitSettings()
+
+        compose.onNodeWithText("Switch profile").assertIsDisplayed()
+        item("Profiles").assertIsSelected()
+    }
+
+    @Test
+    fun `unfolding keeps the activity and the place in it`() {
+        item("Settings").performClick()
+        val activity = compose.activity
+
+        RuntimeEnvironment.setQualifiers("w750dp-h830dp")
+        compose.waitForIdle()
+
+        item("Settings").assertIsSelected()
+        assertSame(activity, compose.activity)
+    }
+
+    @Test
+    fun `the orientation is never locked`() {
+        val app = ApplicationProvider.getApplicationContext<Application>()
+        val component = ComponentName(app, MainActivity::class.java)
+        val info = app.packageManager.getActivityInfo(component, 0)
+        assertEquals(ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED, info.screenOrientation)
     }
 }
