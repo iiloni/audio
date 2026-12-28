@@ -12,8 +12,12 @@ import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.Implementation
+import org.robolectric.annotation.Implements
 import org.robolectric.shadow.api.Shadow
 import org.robolectric.shadows.ShadowAudioEffect
+import org.robolectric.shadows.ShadowDynamicsProcessing
 
 /**
  * Robolectric's effect only stores what it is given and processes nothing. That is enough to see that every value lands in
@@ -156,7 +160,37 @@ class DynamicsProcessingEffectsTest {
     }
 
     @Test
+    @Config(shadows = [ShadowLeftOverEffect::class])
+    fun `an effect left over from before the app was ended is replaced by a new one`() {
+        ShadowLeftOverEffect.isLeft = true
+        val effect = effects.create(sessionId = 7, spec)
+
+        assertFalse("the old one is released", ShadowLeftOverEffect.isLeft)
+        assertFalse("the new one is off", effect.platform.enabled)
+        for (parameter in spec.parameters) assertEquals(parameter, effect.read(parameter))
+        effect.enable()
+        assertTrue(effect.platform.enabled)
+    }
+
+    @Test
     fun `silent sessions are new ones`() {
         assertTrue(effects.newSilentSession() != effects.newSilentSession())
+    }
+}
+
+/** On a session that still has the effect of an ended process, which is on and shared until someone releases it. */
+@Implements(DynamicsProcessing::class)
+class ShadowLeftOverEffect : ShadowDynamicsProcessing() {
+    @Implementation
+    override fun native_getEnabled(): Boolean = isLeft || super.native_getEnabled()
+
+    @Implementation
+    override fun native_release() {
+        isLeft = false
+        super.native_release()
+    }
+
+    companion object {
+        var isLeft = false
     }
 }

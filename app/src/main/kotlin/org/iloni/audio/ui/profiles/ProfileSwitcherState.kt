@@ -5,7 +5,7 @@ import androidx.annotation.StringRes
 import androidx.compose.runtime.Immutable
 import org.iloni.audio.R
 
-/** What the profile pill and its sheet show. The defaults are an app that has no profiles and knows of no output. */
+/** What the profile button and its window show. The defaults are an app that has no profiles and knows of no output. */
 @Immutable
 data class ProfileSwitcherState(
     /** All profiles, in the order they are offered. */
@@ -22,7 +22,7 @@ data class ProfileSwitcherState(
     /** The current output, if it is one that no profile is bound to, and one could be. */
     val newOutput: OutputItem? get() = output?.takeIf { !it.isRecognized && it.canBind && isAutoSwitchOn }
 
-    /** Whether the sheet has something to say about the output. */
+    /** Whether the window has something to say about the output. */
     val needsAttention: Boolean get() = newOutput != null || hint != null
 }
 
@@ -66,7 +66,7 @@ enum class OutputHint(
     KnownByNameOnly(R.string.known_by_name_title, R.string.known_by_name, asksForBluetooth = true),
 }
 
-/** What the sheet can ask for. */
+/** What the window can ask for. */
 @Immutable
 data class ProfileSwitcherActions(
     val onSelectProfile: (profileId: String) -> Unit,

@@ -1,5 +1,6 @@
 package org.iloni.audio
 
+import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
@@ -7,10 +8,12 @@ import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
 import android.media.AudioManager
 import android.os.Looper
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
@@ -21,6 +24,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -53,14 +57,14 @@ class MainActivityTest {
 
     private fun item(label: String) = compose.onNode(hasText(label) and hasClickAction())
 
-    private val pill get() =
-        compose.onNodeWithContentDescription("Active profile: My profile. Output: No output detected.")
+    private val profileButton get() =
+        compose.onNodeWithContentDescription("Active profile: My profile. Output: No output.")
 
     /** The app shows nothing before its settings are read, on a thread that Compose's tests do not wait for. */
     @Before
     fun awaitSettings() =
         compose.waitUntil(timeoutMillis = 10_000) {
-            compose.onAllNodesWithText("DEV").fetchSemanticsNodes().isNotEmpty()
+            compose.onAllNodesWithText("Tune").fetchSemanticsNodes().isNotEmpty()
         }
 
     private fun awaitTune() =
@@ -81,22 +85,54 @@ class MainActivityTest {
     }
 
     @Test
-    fun `it opens on Tune with the badge, with the first profile and no output`() {
+    fun `it opens on Tune, with the first profile and no output`() {
         item("Tune").assertIsSelected()
-        compose.onNodeWithText("DEV").assertIsDisplayed()
-        pill.assertIsDisplayed()
+        profileButton.assertIsDisplayed()
     }
 
     @Test
-    fun `a profile picked in the sheet is active, also for the next start`() {
-        pill.performClick()
+    fun `a new installation says that the processing is off, and turns it on`() {
+        val settings = (compose.activity.application as AudioApplication).container.settings
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Sound processing is off").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        item("Turn on").performClick()
+
+        compose.waitUntil(timeoutMillis = 10_000) { runBlocking { settings.settings.first() }.isProcessingOn }
+    }
+
+    @Test
+    fun `Settings and Diagnostics open with what the app knows`() {
+        item("Settings").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Sound processing").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose
+            .onNode(
+                hasText("See what Audio detects", substring = true),
+            ).performScrollTo()
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Now").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        item("Sound processing").assertExists()
+        item("Settings").assertIsSelected()
+    }
+
+    @Test
+    fun `a profile picked in the switcher is active, also for the next start`() {
+        profileButton.performClick()
         item("Bypass / Off").performClick()
 
-        awaitPill("Active profile: Bypass / Off. Output: No output detected.")
+        awaitButton("Active profile: Bypass / Off. Output: No output.")
         assertEquals(ProfileId.BYPASS, runBlocking { container.profiles.library.first() }.activeId)
     }
 
-    private fun awaitPill(description: String) =
+    private fun awaitButton(description: String) =
         compose.waitUntil(timeoutMillis = 10_000) {
             shadowOf(Looper.getMainLooper()).idle()
             compose.onAllNodesWithContentDescription(description).fetchSemanticsNodes().isNotEmpty()
@@ -113,19 +149,34 @@ class MainActivityTest {
     @Test
     fun `a new output can be given a profile of its own, which is active at once`() {
         play(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
-        awaitPill("Active profile: My profile. Output: Wired audio, not recognized.")
+        awaitButton("Active profile: My profile. Output: Wired audio, no profile assigned.")
 
         compose.onNodeWithContentDescription("Active profile", substring = true).performClick()
         item("Create profile").performClick()
 
-        awaitPill("Active profile: Wired audio. Output: Wired audio.")
+        awaitButton("Active profile: Wired audio. Output: Wired audio.")
         val library = runBlocking { container.profiles.library.first() }
         assertEquals(library.activeId, library.boundTo(Connection.Wired))
     }
 
     @Test
+    fun `the switcher keeps its step and moves along when the phone is unfolded`() {
+        play(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+        awaitButton("Active profile: My profile. Output: Wired audio, no profile assigned.")
+        compose.onNodeWithContentDescription("Active profile", substring = true).performClick()
+        item("Assign to profile").performClick()
+
+        RuntimeEnvironment.setQualifiers("w750dp-h830dp")
+        compose.waitForIdle()
+
+        compose.onNodeWithText("Assign Wired audio to").assertIsDisplayed()
+        item("My profile").performClick()
+        awaitButton("Active profile: My profile. Output: Wired audio.")
+    }
+
+    @Test
     fun `automatic switching can be turned off, and the choice is stored`() {
-        pill.performClick()
+        profileButton.performClick()
         compose.onNodeWithText("Switch automatically").performClick()
 
         compose.waitUntil(timeoutMillis = 10_000) {
@@ -140,13 +191,13 @@ class MainActivityTest {
     @Test
     fun `it stays where it was when the activity is created again from its saved state`() {
         item("Profiles").performClick()
-        pill.performClick()
-        compose.onNodeWithText("Switch profile").assertIsDisplayed()
+        profileButton.performClick()
+        compose.onNode(expectValue(SemanticsProperties.PaneTitle, "Switch profile")).assertIsDisplayed()
 
         compose.activityRule.scenario.recreate()
         awaitSettings()
 
-        compose.onNodeWithText("Switch profile").assertIsDisplayed()
+        compose.onNode(expectValue(SemanticsProperties.PaneTitle, "Switch profile")).assertIsDisplayed()
         item("Profiles").assertIsSelected()
     }
 
@@ -165,7 +216,7 @@ class MainActivityTest {
     @Test
     fun `what is open on Tune outlasts unfolding and a new activity`() {
         awaitTune()
-        item("Limiter").performScrollTo().performClick()
+        item("Limiter").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         item("Dynamics").performClick()
 
         RuntimeEnvironment.setQualifiers("w750dp-h830dp")
@@ -178,15 +229,15 @@ class MainActivityTest {
     }
 
     private fun assertPlaceOnTune() {
-        item("Dynamics").assertIsSelected()
-        item("Limiter").assert(expectValue(SemanticsProperties.StateDescription, "Controls shown"))
-        item("Bass Tuner").assert(expectValue(SemanticsProperties.StateDescription, "Controls hidden"))
+        item("Dynamics").assertIsOn()
+        item("Limiter").assert(expectValue(SemanticsProperties.StateDescription, "Expanded"))
+        item("Bass Tuner").assert(expectValue(SemanticsProperties.StateDescription, "Collapsed"))
     }
 
     @Test
     fun `Tune changes the active profile, and what is stored`() {
         awaitTune()
-        item("Bass boost").performScrollTo().performClick()
+        item("Bass boost").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
         val profiles = (compose.activity.application as AudioApplication).container.profiles
         compose.waitUntil(timeoutMillis = 10_000) {

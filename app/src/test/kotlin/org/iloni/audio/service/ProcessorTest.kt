@@ -23,6 +23,7 @@ import org.iloni.audio.routing.MediaOutput
 import org.iloni.audio.routing.Playback
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -249,6 +250,19 @@ class ProcessorTest {
 
             val gains = effect.writes.filterIsInstance<EffectParameter.InputGain>().distinct()
             assertEquals(1, gains.size)
+        }
+
+    @Test
+    fun `the device is described once, off the main thread, and without a player`() =
+        runTest {
+            val processor = processor()
+
+            val found = processor.describeDevice()
+            val tried = effects.created.size
+
+            assertTrue(tried > 0 && effects.alive.isEmpty())
+            assertEquals(found, processor.describeDevice())
+            assertEquals(tried, effects.created.size)
         }
 
     private companion object {

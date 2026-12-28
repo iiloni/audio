@@ -95,6 +95,10 @@ Read in `Effects.cpp` and `AudioEffect.cpp`, `android-16.0.0_r4`.
   its successor.
 - `hasControl()` turns false when another app takes over, and also when the audio server has died. When that app lets go, control comes back **with that app's values**, and `hasControl()` is true
   again. So remember that it was lost (`setControlStatusListener`) and create a new effect.
+- **An effect outlives its app.** When Android ends the process, the effect stays on the player's session and goes on, and the next `DynamicsProcessing` there is a second handle on it. Its constructor sets the
+  engine up again, which resets the volume that the effect applies, and the audio server sends that only when it changes: the player got 32.5 dB louder, at 5 of 15 steps, and stayed so until the volume was
+  changed. Releasing that handle takes the effect off, and the next one is new. Measured on the emulator with Android 16; why it happens is inferred. An effect that another app holds on the same
+  session is not covered by this, and not tested.
 - Session 0 needs `MODIFY_AUDIO_SETTINGS` (`AudioFlinger::createEffect`). A player's session needs no permission.
 - **A constructor that throws leaks.** The Java constructor attaches the effect first and sets it up after. If the setup is refused, there is no object to release, and the native effect stays until it is garbage
   collected. On a player's session it then keeps the engine in place. So nothing is tried out on a player's session: `findEffectLimits` uses new sessions of its own.

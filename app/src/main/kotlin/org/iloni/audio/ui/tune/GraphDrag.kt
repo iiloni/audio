@@ -114,7 +114,8 @@ internal class GraphDrags(
 
 internal suspend fun PointerInputScope.detectGraphDrags(current: () -> GraphDrags) =
     awaitEachGesture {
-        val down = awaitFirstDown()
+        // Also on what lies over the graph, which only takes taps.
+        val down = awaitFirstDown(requireUnconsumed = false)
         val drags = current()
         val start = drags.settings ?: return@awaitEachGesture
         val layout = drags.layout(size.toSize())
@@ -138,15 +139,30 @@ internal suspend fun PointerInputScope.detectGraphDrags(current: () -> GraphDrag
         drags.onHold(held)
         try {
             // From here and not from where the finger went down, so that nothing jumps.
+            var from = start
+            var origin = first.position
+            var scale = layout.scale
+            var measured = size
             drag(first.id) { change ->
                 change.consume()
-                drags.actions.onChange(dragged(start, held, change.position - first.position, layout.scale))
+                if (size != measured) {
+                    // The graph has moved under the finger: it goes on from the value of now, by the new scale.
+                    val now = current()
+                    from = now.settings?.takeIf { it.hasRangesLike(start) } ?: from
+                    origin = change.previousPosition
+                    scale = now.layout(size.toSize()).scale
+                    measured = size
+                }
+                drags.actions.onChange(dragged(from, held, change.position - origin, scale))
             }
         } finally {
             drags.onHold(null)
             drags.actions.onDone()
         }
     }
+
+private fun ProcessingSettings.hasRangesLike(other: ProcessingSettings) =
+    bandDynamics.ranges.size == other.bandDynamics.ranges.size
 
 /** Half a touch target. */
 private val REACH = 24.dp

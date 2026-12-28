@@ -51,6 +51,8 @@ class RoomProfileRepositoryTest {
 
         override suspend fun setUseDynamicColor(on: Boolean) = error("unused")
 
+        override suspend fun setSpectrumNormalized(on: Boolean) = error("unused")
+
         override suspend fun replaceAll(settings: AppSettings) {
             beforeReplacing()
             yield()

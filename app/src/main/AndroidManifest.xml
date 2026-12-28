@@ -27,6 +27,14 @@
         android:name="android.hardware.microphone"
         android:required="false" />
 
+    <!-- To offer unrestricted battery use in one tap. Without it, Android can refuse to start the service again. -->
+    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
+
+    <!-- Only to see whether it is installed, as it can change the same sound. -->
+    <queries>
+        <package android:name="com.samsung.android.soundassistant" />
+    </queries>
+
     <!-- Not backed up: device bindings hold Bluetooth addresses. Profiles move between devices as JSON (docs/spec.md). -->
     <application
         android:name=".AudioApplication"

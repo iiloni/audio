@@ -1,13 +1,16 @@
 package org.iloni.audio.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -16,19 +19,22 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FloatingToolbarDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ShortNavigationBarDefaults
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.ScaffoldDefaults
+import androidx.compose.material3.ShortNavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuite
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteItem
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffoldLayout
-import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
+import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -37,9 +43,6 @@ import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import org.iloni.audio.ui.profiles.ProfilePill
-import org.iloni.audio.ui.profiles.ProfileRailPill
-import org.iloni.audio.ui.profiles.ProfileSwitcherState
 
 /** From this width on, the navigation is a rail (docs/spec.md, 5.1). */
 private val RAIL_FROM = 600.dp
@@ -47,95 +50,130 @@ private val RAIL_FROM = 600.dp
 /** Below this height, the rail starts right at the top, so that everything fits a phone on its side. */
 private val SHORT_BELOW = 480.dp
 
+@Composable
+internal fun hasRail(): Boolean = LocalWindowInfo.current.containerDpSize.width >= RAIL_FROM
+
 /**
- * The navigation and the profile pill around a destination: the pill above a bottom bar on compact windows, and at
- * the foot of a rail from [RAIL_FROM] on. [content] is the same composition in both, so it keeps its state.
+ * How much the floating toolbar covers at the bottom, system bar included. [PageScaffold] keeps the end of a page clear of it.
+ * As with window insets, what lies between the two has nothing to do with it.
+ */
+internal val LocalToolbarSpace = compositionLocalOf { 0.dp }
+
+/**
+ * The navigation and the [profileButton] around a destination: a floating toolbar on compact windows, which the content scrolls
+ * behind, and a rail from [RAIL_FROM] on. [content] is the same composition in both, so it keeps its state.
  */
 @Composable
 fun AppShell(
     destination: Destination,
     onDestinationChange: (Destination) -> Unit,
-    switcher: ProfileSwitcherState,
-    onOpenSwitcher: () -> Unit,
+    profileButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable () -> Unit,
 ) {
-    val hasRail = LocalWindowInfo.current.containerDpSize.width >= RAIL_FROM
-    val type =
-        if (hasRail) NavigationSuiteType.WideNavigationRailCollapsed else NavigationSuiteType.ShortNavigationBarCompact
-    val items = @Composable { DestinationItems(destination, onDestinationChange, type) }
+    val hasRail = hasRail()
     Surface(modifier = modifier, color = MaterialTheme.colorScheme.background) {
-        NavigationSuiteScaffoldLayout(
-            navigationSuite = {
-                if (hasRail) {
-                    Rail(items) { ProfileRailPill(switcher, onOpenSwitcher, it) }
-                } else {
-                    BottomDock(items) { ProfilePill(switcher, onOpenSwitcher, it) }
+        Row {
+            if (hasRail) Rail(destination, onDestinationChange, profileButton)
+            Scaffold(
+                modifier = Modifier.weight(1f),
+                bottomBar = { if (!hasRail) FloatingNavigation(destination, onDestinationChange, profileButton) },
+                contentWindowInsets = WindowInsets(),
+            ) { covered ->
+                // What the rail covers of the system bars is no longer the content's to avoid.
+                val rail = WideNavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
+                val taken = if (hasRail) rail else WindowInsets()
+                Box(Modifier.consumeWindowInsets(taken)) {
+                    CompositionLocalProvider(
+                        LocalToolbarSpace provides covered.calculateBottomPadding(),
+                        content = content,
+                    )
                 }
-            },
-            navigationSuiteType = type,
-        ) {
-            // What the navigation covers of the system bars is no longer the content's to avoid.
-            Box(Modifier.consumeWindowInsets(navigationInsets(hasRail))) { content() }
-        }
-    }
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun navigationInsets(hasRail: Boolean): WindowInsets =
-    if (hasRail) {
-        WideNavigationRailDefaults.windowInsets.only(WindowInsetsSides.Start)
-    } else {
-        ShortNavigationBarDefaults.windowInsets.only(WindowInsetsSides.Bottom)
-    }
-
-@Composable
-private fun DestinationItems(
-    current: Destination,
-    onChange: (Destination) -> Unit,
-    type: NavigationSuiteType,
-) {
-    Destination.entries.forEach { destination ->
-        NavigationSuiteItem(
-            selected = destination == current,
-            onClick = { onChange(destination) },
-            icon = { Icon(painterResource(destination.icon), contentDescription = null) },
-            label = { Text(stringResource(destination.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
-            navigationSuiteType = type,
-        )
-    }
-}
-
-/** One surface for the pill and the bar below it. */
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-private fun BottomDock(
-    items: @Composable () -> Unit,
-    pill: @Composable (Modifier) -> Unit,
-) {
-    Surface(color = ShortNavigationBarDefaults.containerColor) {
-        Column {
-            pill(
-                Modifier
-                    .windowInsetsPadding(ShortNavigationBarDefaults.windowInsets.only(WindowInsetsSides.Horizontal))
-                    .padding(start = 12.dp, top = 12.dp, end = 12.dp)
-                    .fillMaxWidth(),
-            )
-            NavigationSuite(NavigationSuiteType.ShortNavigationBarCompact, content = items)
+            }
         }
     }
 }
 
 /**
- * Material's collapsed rail, with a foot for the pill, which Material's own has no place for. The destinations
- * scroll if large text leaves too little height for them, and the pill always stays in place.
+ * Material's floating toolbar with a button beside it. Its own composable lets TalkBack collapse it, and this one is the only
+ * way to the other destinations. It never hides either. Touches beside it reach the content.
+ */
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun FloatingNavigation(
+    current: Destination,
+    onChange: (Destination) -> Unit,
+    profileButton: @Composable () -> Unit,
+) {
+    val offset = FloatingToolbarDefaults.ScreenOffset
+    // Labels that do not fit would only be cut off. TalkBack has the names in either case.
+    val labelled = ITEM_WIDTH * LocalDensity.current.fontScale.coerceAtLeast(1f)
+    val room = LocalWindowInfo.current.containerDpSize.width - offset * 2 - BESIDE_ITEMS
+    val hasLabels = labelled * Destination.entries.size <= room
+    // Content that scrolls behind fades out, so that it does not compete with the toolbar.
+    val background = MaterialTheme.colorScheme.background
+    val fade = Brush.verticalGradient(listOf(background.copy(alpha = 0f), background.copy(alpha = 0.9f)))
+    Box(
+        modifier =
+            Modifier
+                .fillMaxWidth()
+                .background(fade)
+                .windowInsetsPadding(
+                    ScaffoldDefaults.contentWindowInsets.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom),
+                ).padding(start = offset, top = 8.dp, end = offset, bottom = offset),
+        contentAlignment = Alignment.Center,
+    ) {
+        Row(
+            modifier = Modifier.semantics { isTraversalGroup = true },
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Surface(
+                shape = FloatingToolbarDefaults.ContainerShape,
+                // The cards behind it have the toolbar's usual color.
+                color = MaterialTheme.colorScheme.surfaceBright,
+                shadowElevation = 6.dp,
+            ) {
+                Row(
+                    modifier =
+                        Modifier
+                            .heightIn(min = FloatingToolbarDefaults.ContainerSize)
+                            .padding(horizontal = 8.dp)
+                            .selectableGroup(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Destination.entries.forEach { destination ->
+                        val name = stringResource(destination.label)
+                        ShortNavigationBarItem(
+                            selected = destination == current,
+                            onClick = { onChange(destination) },
+                            icon = {
+                                Icon(
+                                    painterResource(destination.icon),
+                                    contentDescription = name.takeUnless { hasLabels },
+                                )
+                            },
+                            label = if (hasLabels) ({ Text(name, maxLines = 1) }) else null,
+                            modifier = Modifier.width(if (hasLabels) labelled else ITEM_WIDTH),
+                        )
+                    }
+                }
+            }
+            profileButton()
+        }
+    }
+}
+
+/**
+ * Material's collapsed rail, with a foot for the profile button, which Material's own has no place for. The destinations
+ * scroll if large text leaves too little height for them, and the button always stays in place.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Rail(
-    items: @Composable () -> Unit,
-    pill: @Composable (Modifier) -> Unit,
+    current: Destination,
+    onChange: (Destination) -> Unit,
+    profileButton: @Composable () -> Unit,
 ) {
     val isShort = LocalWindowInfo.current.containerDpSize.height < SHORT_BELOW
     // Material's 96 dp, and more where large text would not fit it.
@@ -147,6 +185,7 @@ private fun Rail(
                     .windowInsetsPadding(WideNavigationRailDefaults.windowInsets)
                     .width(width)
                     .fillMaxHeight(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 modifier =
@@ -160,9 +199,25 @@ private fun Rail(
                 verticalArrangement = Arrangement.spacedBy(4.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                items()
+                Destination.entries.forEach { destination ->
+                    WideNavigationRailItem(
+                        selected = destination == current,
+                        onClick = { onChange(destination) },
+                        icon = { Icon(painterResource(destination.icon), contentDescription = null) },
+                        label = {
+                            Text(stringResource(destination.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        },
+                        railExpanded = false,
+                    )
+                }
             }
-            pill(Modifier.padding(start = 4.dp, end = 4.dp, bottom = if (isShort) 8.dp else 16.dp).fillMaxWidth())
+            Box(Modifier.padding(bottom = if (isShort) 8.dp else 16.dp)) { profileButton() }
         }
     }
 }
+
+/** Of a destination in the toolbar, for text of the usual size. */
+private val ITEM_WIDTH = 72.dp
+
+/** What the toolbar's ends, the profile button and the gap before it take. */
+private val BESIDE_ITEMS = 80.dp

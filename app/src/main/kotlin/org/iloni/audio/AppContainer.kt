@@ -31,6 +31,8 @@ import org.iloni.audio.data.BackupFiles
 import org.iloni.audio.data.DataStoreLastOutputRepository
 import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
+import org.iloni.audio.data.DismissedBanners
+import org.iloni.audio.data.GraphWidth
 import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.data.RoomProfileRepository
@@ -38,6 +40,7 @@ import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.data.UserDatabase
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.diagnostics.EventLog
+import org.iloni.audio.diagnostics.Surroundings
 import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.routing.AndroidPairedDevices
@@ -69,7 +72,11 @@ import org.iloni.audio.service.allSessions
 import org.iloni.audio.service.effectTargets
 import org.iloni.audio.service.logTo
 import org.iloni.audio.service.toSpectrumTargets
+import org.iloni.audio.ui.backup.BackupSources
+import org.iloni.audio.ui.banners.NoticeSources
+import org.iloni.audio.ui.settings.SettingsSources
 import org.iloni.audio.ui.tune.TuneSources
+import org.iloni.audio.visualizer.SpectrumScaling
 import org.iloni.audio.visualizer.VisualizerCaptures
 import org.iloni.audio.visualizer.VisualizerSpectrum
 
@@ -106,12 +113,17 @@ class AppContainer(
 
     val tuneSources: TuneSources by lazy {
         val targets = effectTargets.map(EffectTargets::toSpectrumTargets)
+        val scaling =
+            settings.settings.map {
+                if (it.isSpectrumNormalized) SpectrumScaling.Normalized else SpectrumScaling.AsPlayed
+            }
         TuneSources(
             editor = profileEditor,
             catalog = autoEqCatalog,
             importCurve = graphicEqImporter::import,
-            spectrum = VisualizerSpectrum(VisualizerCaptures, targets),
+            spectrum = VisualizerSpectrum(VisualizerCaptures, targets, scaling),
             effects = effectController.state,
+            graphWidth = GraphWidth(preferences("tune"), scope),
         )
     }
 
@@ -169,6 +181,27 @@ class AppContainer(
         val host = AndroidServiceHost(appContext, notifications)
         Processing(settings, activeProfile, processor.input, effectController.state, host, scope)
             .also { scope.launch { it.state.logTo(eventLog) } }
+    }
+
+    val backupSources: BackupSources by lazy { BackupSources(profiles, settings, pairedDevices, backupFiles) }
+
+    val noticeSources: NoticeSources by lazy {
+        NoticeSources(settings, processing, DismissedBanners(preferences("banners"))) { Surroundings.of(appContext) }
+    }
+
+    val settingsSources: SettingsSources by lazy {
+        SettingsSources(
+            appInfo = appInfo,
+            notices = noticeSources,
+            backups = backupSources,
+            dumpPermission = dumpPermission,
+            enhancedSessions = enhancedSessions,
+            missingAccess = ::missingAccess,
+            controller = effectController.state,
+            describeDevice = processor::describeDevice,
+            output = router.output,
+            eventLog = eventLog,
+        )
     }
 
     /** Ends all work, and waits for what is under way. Only for tests: on a device it ends with the process. */

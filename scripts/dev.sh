@@ -5,6 +5,10 @@ set -euo pipefail
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 export ANDROID_HOME="${ANDROID_HOME:-$HOME/Android/Sdk}"
 
+# Foundation's, for `android` (docs/rules/ci-releases.md).
+# shellcheck source=scripts/android-device.sh
+source "$repo_root/scripts/android-device.sh"
+
 # From the checkout, whatever directory this was called from: Gradle's daemon notes that one as whose
 # build it is, which build-memory.py goes by.
 gradle() {
@@ -165,10 +169,22 @@ lock_build() {
 }
 
 # --- check ---------------------------------------------------------------------------------
+shellcheck_scripts() {
+    local script own=()
+    for script in "$repo_root"/scripts/*.sh; do
+        [[ $script == */android-device.sh ]] || own+=("$script")
+    done
+    shellcheck --external-sources --source-path="$repo_root" "${own[@]}"
+    # Foundation's file cannot be changed here. Its emulator half, which Audio does not use, sources two
+    # files that are not here (SC1091) and shares variables with them (SC2034, SC2154). SC2013 is a matter
+    # of style there.
+    shellcheck --exclude=SC1091,SC2013,SC2034,SC2154 "$repo_root/scripts/android-device.sh"
+}
+
 static_checks() {
     python3 -I -B -m unittest discover --start-directory "$repo_root/scripts/tests"
     if command -v shellcheck >/dev/null; then
-        shellcheck "$repo_root"/scripts/*.sh
+        shellcheck_scripts
     else
         echo "shellcheck not found; skipping shell script lint." >&2
     fi
@@ -176,37 +192,11 @@ static_checks() {
 
 # --- android -------------------------------------------------------------------------------
 # Always the separate Audio Dev app: a debug-signed build under the released id would make the
-# installer remove that app and its data. And always through adb with the device's serial: Gradle's
-# install and connected tasks act on every attached device, and uninstall the app after.
-
-# Prints the serial of the device to use: the one named, or the only one if a person is asking. The
-# phone that is connected is usually the owner's, so an agent has to name its device.
-select_device() {
-    local wanted=$1 devices
-    command -v adb >/dev/null || {
-        echo "adb not found; install Android platform-tools." >&2
-        return 1
-    }
-    mapfile -t devices < <(adb devices | awk 'NR > 1 && $2 == "device" {print $1}')
-    if ((${#devices[@]} == 0)); then
-        echo "No Android device connected. Plug one in over USB or run 'adb connect <ip>:<port>'." >&2
-        return 1
-    fi
-    if [[ -z $wanted ]]; then
-        if ((${#devices[@]} > 1)) || [[ ! -t 0 ]]; then
-            echo "Name the device with --target <serial> or ANDROID_SERIAL; connected: ${devices[*]}." >&2
-            return 1
-        fi
-        wanted=${devices[0]}
-    elif ! printf '%s\n' "${devices[@]}" | grep -qxF -- "$wanted"; then
-        echo "Device $wanted is not connected; connected: ${devices[*]}." >&2
-        return 1
-    fi
-    echo "$wanted"
-}
-
+# installer remove that app and its data. And always through adb with the device's serial, which
+# android_select_device exports as ANDROID_SERIAL: Gradle's install and connected tasks act on every
+# attached device, and uninstall the app after.
 android() {
-    local target=${ANDROID_SERIAL:-} type=debug serial apk output gradle_args=()
+    local target='' type=debug gradle_args=()
     while (($#)); do
         case $1 in
             --static) type=release ;;
@@ -218,7 +208,7 @@ android() {
                     target=${1#--target=}
                 fi
                 if [[ -z $target ]]; then
-                    echo "--target needs a device serial; see adb devices." >&2
+                    echo "--target needs a serial, the start of one, or part of a model's name; see adb devices -l." >&2
                     return 2
                 fi
                 ;;
@@ -227,7 +217,7 @@ android() {
         (($# == 0)) || shift
     done
     require_toolchain
-    serial=$(select_device "$target")
+    android_select_device "$target"
 
     # Takes no slot and waits for no memory: whoever runs this is waiting to try the app. The subshell
     # gives the build lock back before the install.
@@ -235,15 +225,9 @@ android() {
         lock_build
         gradle ":app:assembleDev${type^}" "${gradle_args[@]}"
     )
-    apk="$repo_root/app/build/outputs/apk/dev/$type/app-dev-$type.apk"
-    echo "Installing Audio Dev ($type) on $serial."
-    adb -s "$serial" install -r "$apk"
-    # am can also report a failure only in what it prints.
-    if ! output=$(adb -s "$serial" shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity 2>&1) ||
-        [[ $output == *Error* ]]; then
-        printf '%s\n' "$output" >&2
-        return 1
-    fi
+    echo "Installing Audio Dev ($type)."
+    android_install "$repo_root/app/build/outputs/apk/dev/$type/app-dev-$type.apk"
+    android_launch
 }
 
 # -------------------------------------------------------------------------------------------
@@ -322,11 +306,14 @@ Usage: ./scripts/dev.sh <command>
                        key. stableRelease is unsigned unless ANDROID_KEYSTORE_PATH,
                        ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
                        AUDIO_VERSION_CODE and AUDIO_VERSION_NAME are set
-  android [--target <serial>] [--static] [gradle args]
+  android [--target <device>] [--static] [gradle args]
                        Build Audio Dev, install it on the device named by --target or
-                       ANDROID_SERIAL, and open it. --static builds the optimized devRelease,
-                       which replaces devDebug and keeps its data. Without a name, it takes the
-                       only device connected, and only when run from a terminal
+                       ANDROID_SERIAL, and open it. A name is a serial, the start of one, or
+                       part of the model's name. Without one, a person at a terminal gets the
+                       only phone or is asked, and an agent an error. It sends only what
+                       changed if it can, and shows the progress for a serial like <ip>:<port>.
+                       --static builds the optimized devRelease, which replaces devDebug and
+                       keeps its data
 
 ANDROID_HOME defaults to ~/Android/Sdk. JDK 21 or newer is required.
 

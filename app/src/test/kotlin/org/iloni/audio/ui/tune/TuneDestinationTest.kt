@@ -7,9 +7,14 @@ import android.content.Intent
 import android.net.Uri
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.Lifecycle
@@ -34,7 +39,9 @@ import org.iloni.audio.autoeq.AutoEqSource
 import org.iloni.audio.autoeq.GraphicEqError
 import org.iloni.audio.autoeq.GraphicEqImport
 import org.iloni.audio.autoeq.GraphicEqResult
+import org.iloni.audio.data.FakePreferences
 import org.iloni.audio.data.FakeProfiles
+import org.iloni.audio.data.GraphWidth
 import org.iloni.audio.data.Profile
 import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileId
@@ -70,6 +77,7 @@ class TuneDestinationTest {
     private val profiles = FakeProfiles(home, car)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Unconfined)
     private val listeners = MutableStateFlow(0)
+    private var starts = 0
     private var file: GraphicEqResult = GraphicEqResult.Failure(GraphicEqError.NoGraphicEq)
 
     private val spectrum =
@@ -77,6 +85,7 @@ class TuneDestinationTest {
             override val frames: Flow<SpectrumFrame?> =
                 flow {
                     listeners.update { it + 1 }
+                    starts++
                     try {
                         val spectrum = SpectrumSmoother().add(powersOf(tone(1_000.0, -20.0)), 500.0)
                         emit(SpectrumFrame(spectrum, SpectrumTap.Player, SpectrumScaling.AsPlayed))
@@ -94,9 +103,10 @@ class TuneDestinationTest {
             importCurve = { GraphicEqImport("my-curve.txt", file) },
             spectrum = spectrum,
             effects = MutableStateFlow(ControllerState()),
+            graphWidth = GraphWidth(FakePreferences(), scope),
         )
 
-    private fun show() = compose.setContent { AudioTheme { TuneDestination(sources, isDev = true, {}, {}) } }
+    private fun show() = compose.setContent { AudioTheme { TuneDestination(sources, {}, {}) } }
 
     private fun allowMicrophone() =
         shadowOf(ApplicationProvider.getApplicationContext<Application>())
@@ -106,7 +116,7 @@ class TuneDestinationTest {
 
     /** Picks a file, with [meanwhile] while Android's picker is open. */
     private fun importFile(meanwhile: () -> Unit = {}) {
-        button("Import a .txt file").performClick()
+        button("Import .txt").performClick()
         val request = shadowOf(compose.activity).nextStartedActivityForResult
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, request.intent.action)
         compose.runOnUiThread(meanwhile)
@@ -138,7 +148,7 @@ class TuneDestinationTest {
     fun `the spectrum is there only while the screen is in front`() {
         allowMicrophone()
         show()
-        compose.onNodeWithText("Spectrum:", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Spectrum:", substring = true).assertIsDisplayed()
         assertEquals(1, listeners.value)
 
         // Still visible, as behind a dialog of another app.
@@ -152,11 +162,25 @@ class TuneDestinationTest {
     }
 
     @Test
+    @Config(qualifiers = "w750dp-h830dp")
+    fun `the width of the graph is stored, and the spectrum goes on when it changes`() {
+        allowMicrophone()
+        show()
+        val toggle = compose.onNode(hasContentDescription("Full-width graph") and isToggleable())
+        toggle.assertIsOff().performClick()
+        compose.waitUntil { sources.graphWidth.isWide.value == true }
+
+        toggle.assertIsOn()
+        compose.onNodeWithContentDescription("Spectrum:", substring = true).assertIsDisplayed()
+        assertEquals(1, starts)
+    }
+
+    @Test
     fun `without the permission nothing listens, and it explains before Android asks`() {
         show()
         assertEquals(0, listeners.value)
-        button("Show the live spectrum").performClick()
-        compose.onNodeWithText("records nothing", substring = true).assertIsDisplayed()
+        button("Show live spectrum").performClick()
+        compose.onNodeWithText("records anything", substring = true).assertIsDisplayed()
         assertNull(shadowOf(compose.activity).lastRequestedPermission)
 
         button("Continue").performClick()
@@ -214,11 +238,11 @@ class TuneDestinationTest {
         show()
         importFile()
         assertNull(profiles.settings(home.id)?.autoEq?.curve)
-        compose.onNodeWithText("The file has no", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No \"GraphicEQ:\" line found", substring = true).assertIsDisplayed()
 
         file = GraphicEqResult.Success(AutoEqCurve(listOf(AutoEqPoint(20f, -3f), AutoEqPoint(20_000f, 2f))))
         importFile()
-        compose.onNodeWithText("The file has no", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No \"GraphicEQ:\" line found", substring = true).assertDoesNotExist()
     }
 
     @Test

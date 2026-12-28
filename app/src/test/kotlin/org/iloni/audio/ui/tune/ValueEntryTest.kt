@@ -51,11 +51,11 @@ class ValueEntryTest {
     @Test
     fun `it says what is possible, and when what was typed is not`() {
         show(90f, ValueSpec.BassCutoff)
-        compose.onNodeWithText("From 30 Hz to 300 Hz").assertIsDisplayed()
+        compose.onNodeWithText("30 Hz to 300 Hz").assertIsDisplayed()
 
         compose.onNode(hasSetTextAction()).performTextReplacement("900")
         assertEquals("900", text)
-        compose.onNodeWithText("Enter a number from 30 Hz to 300 Hz").assertIsDisplayed()
+        compose.onNodeWithText("Enter a value from 30 Hz to 300 Hz").assertIsDisplayed()
         compose.onNode(hasSetTextAction()).performImeAction()
         assertEquals(1, done)
     }
@@ -63,23 +63,23 @@ class ValueEntryTest {
     @Test
     fun `it goes in steps, from the old value if what was typed is not possible`() {
         show(3f, ValueSpec.EqBand)
-        tap("Higher")
+        tap("Increase")
         assertEquals("+3.5", text)
-        tap("Lower")
-        tap("Lower")
+        tap("Decrease")
+        tap("Decrease")
         assertEquals("+2.5", text)
 
         text = "abc"
-        tap("Higher")
+        tap("Increase")
         assertEquals("+3.5", text)
     }
 
     @Test
     fun `a sign can be changed without a minus on the keyboard`() {
         show(3f, ValueSpec.EqBand)
-        tap("Change the sign")
+        tap("Change sign")
         assertEquals("-3.0", text)
-        tap("Change the sign")
+        tap("Change sign")
         assertEquals("3.0", text)
     }
 }
