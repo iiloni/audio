@@ -24,10 +24,14 @@ import org.iloni.audio.routing.BluetoothAccess
 import org.iloni.audio.routing.Connection
 import org.iloni.audio.routing.label
 import org.iloni.audio.ui.AudioApp
+import org.iloni.audio.ui.TunePlaceholder
+import org.iloni.audio.ui.banners.TuneNotice
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
+import org.iloni.audio.ui.profiles.ProfilesDestination
 import org.iloni.audio.ui.profiles.newProfileName
 import org.iloni.audio.ui.profiles.profileIdOf
 import org.iloni.audio.ui.profiles.toSwitcherState
+import org.iloni.audio.ui.settings.SettingsDestination
 import org.iloni.audio.ui.theme.AudioAppTheme
 import java.io.IOException
 
@@ -64,7 +68,30 @@ class MainActivity : ComponentActivity() {
                             isAutoSwitchOn = settings.isAutoSwitchOn,
                             canReadBluetooth = canReadBluetooth,
                         )
-                    AudioAppTheme(settings.appearance) { AudioApp(container.appInfo, switcher, actions) }
+                    AudioAppTheme(settings.appearance) {
+                        AudioApp(
+                            switcher = switcher,
+                            switcherActions = actions,
+                            profiles = {
+                                ProfilesDestination(
+                                    sources = container.backupSources,
+                                    isDev = container.appInfo.isDev,
+                                    onUse = { id -> store(R.string.select_failed) { container.profiles.select(id) } },
+                                    canReadBluetooth = canReadBluetooth,
+                                    onAllowBluetooth = actions.onAllowBluetooth,
+                                )
+                            },
+                            settings = {
+                                SettingsDestination(
+                                    sources = container.settingsSources,
+                                    canReadBluetooth = canReadBluetooth,
+                                    onAllowBluetooth = actions.onAllowBluetooth,
+                                )
+                            },
+                        ) {
+                            TunePlaceholder(container.appInfo.isDev, { TuneNotice(container.noticeSources) })
+                        }
+                    }
                 }
             }
         }

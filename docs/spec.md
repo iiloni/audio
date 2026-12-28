@@ -267,17 +267,24 @@ Under Settings:
 - The HAL, as far as it can be told, and the probed limits of EQ and MBC bands
 - The state of Shizuku and ADB
 - The visualizer's capture size, and whether it taps before or after the effects
-- **Copy debug bundle,** as text or JSON, with addresses and other personal data removed
+- **Copy debug bundle,** as text. Apps, devices, addresses and profiles have only a number in it, the same one throughout. The screen itself shows the real names
 
-**Banners** on Tune and Settings, each dismissible, warn of Dolby Atmos, Samsung's UHQ Upscaler, Sound Assistant, and a battery setting other than Unrestricted.
+**Banners** can each be dismissed for good. Settings shows all that apply. Tune shows one thing at a time: that the processing is off or failed, and otherwise the most important banner.
+
+- **Battery use** other than Unrestricted, first of all, as Android then may not let the service start from the background. A row in Settings stays after the banner is gone.
+- **Sound Assistant** is installed. Whether one of its effects is on cannot be read.
+- **Dolby Atmos and the UHQ upscaler** have no documented way to be read. The app never claims that they are on: every Samsung device gets one hint to check them. The debug bundle has the values of
+  Samsung's undocumented settings for them, marked as not confirmed.
+
+**The main switch** is the first thing in Settings, and in a new installation Tune offers it too. Turning it on asks for the permission for notifications, and goes ahead whatever the answer.
 
 ## 6. Technology
 
 Versions are in `gradle/libs.versions.toml`.
 
-- **UI:** Kotlin, Jetpack Compose, Material 3 Expressive, `NavigationSuiteScaffold` and the adaptive pane scaffolds
+- **UI:** Kotlin, Jetpack Compose, Material 3 Expressive and `NavigationSuiteScaffold`. Two panes are laid out by window width, without the adaptive pane scaffolds
 - **Dependencies:** wired by hand in `AppContainer`, with constructor injection (ADR 0001)
-- **Storage:** Room for profiles and bindings, and in a database of its own for the AutoEq catalog; Preferences DataStore for settings and dismissed banners, and in a file of its own the open sessions
+- **Storage:** Room for profiles and bindings, and in a database of its own for the AutoEq catalog; Preferences DataStore for settings, and in files of their own the open sessions and the dismissed banners, which no backup has
 - **JSON:** `kotlinx.serialization`
 - **State:** coroutines, `StateFlow` and `SharedFlow`
 - **Car:** `androidx.car.app.connection`

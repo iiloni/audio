@@ -42,6 +42,20 @@ class DataStoreSettingsRepositoryTest {
         }
 
     @Test
+    fun `the spectrum shows the real level until it is told otherwise`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("d.preferences_pb") }
+            val repository = DataStoreSettingsRepository(store)
+
+            assertFalse(repository.settings.first().isSpectrumNormalized)
+            repository.setSpectrumNormalized(true)
+            assertTrue(DataStoreSettingsRepository(store).settings.first().isSpectrumNormalized)
+        }
+
+    @Test
     fun `the processing is off until it is turned on, and that and the last profile are stored`() =
         runTest {
             val store =
@@ -99,8 +113,9 @@ class DataStoreSettingsRepositoryTest {
             val settings =
                 AppSettings(
                     legacyMode = true,
-                    Appearance(ThemeMode.Light, useDynamicColor = false),
+                    appearance = Appearance(ThemeMode.Light, useDynamicColor = false),
                     isAutoSwitchOn = false,
+                    isSpectrumNormalized = true,
                 )
 
             repository.replaceAll(settings)

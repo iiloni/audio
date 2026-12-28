@@ -76,7 +76,7 @@ private fun SessionEffects.takes(bands: EffectLimits): Boolean =
     }
 
 /** Flat, with cutoffs that no device should have a reason to change. */
-private fun trialSpec(bands: EffectLimits): EffectSpec {
+internal fun trialSpec(bands: EffectLimits): EffectSpec {
     fun cutoffsHz(count: Int) = List(count) { TRIAL_TOP_HZ * (it + 1) / count }
     return EffectSpec(
         rateHz = OutputRate.ASSUMED.hz,

@@ -1,6 +1,7 @@
 package org.iloni.audio.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.ui.profiles.OutputItem
 import org.iloni.audio.ui.profiles.OutputKind
 import org.iloni.audio.ui.profiles.ProfileItem
@@ -70,10 +70,13 @@ class AudioAppTest {
         CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
             AudioTheme {
                 AudioApp(
-                    appInfo = AppInfo("Audio", "org.iloni.audio", "1.2.3", 1_300_000_007, isDev),
                     switcher = state,
                     switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
-                )
+                    profiles = { DestinationScaffold(Destination.Profiles, isDev) { Text("All profiles") } },
+                    settings = { DestinationScaffold(Destination.Settings, isDev) { Text("All settings") } },
+                ) {
+                    TunePlaceholder(isDev, { Text("A notice") })
+                }
             }
         }
     }
@@ -202,7 +205,7 @@ class AudioAppTest {
 
         item("Settings").performClick()
         item("Settings").assertIsSelected()
-        compose.onNodeWithText("Version 1.2.3 (1300000007)").assertIsDisplayed()
+        compose.onNodeWithText("All settings").assertIsDisplayed()
 
         compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
         item("Tune").assertIsSelected()

@@ -25,7 +25,11 @@ class BackupJsonTest {
                     BackupBinding(Connection.Wired, null),
                     BackupBinding(Connection.Speaker, "Car"),
                 ),
-            settings = BackupSettings("Car", AppSettings(legacyMode = true, Appearance(ThemeMode.Dark, false), false)),
+            settings =
+                BackupSettings(
+                    "Car",
+                    AppSettings(true, Appearance(ThemeMode.Dark, false), false, isSpectrumNormalized = true),
+                ),
         )
     private val text = json.encode(everything)
 
@@ -43,7 +47,7 @@ class BackupJsonTest {
     fun `everything comes back`() {
         assertEquals(BackupResult.Success(everything), json.decode(text))
         assertEquals(BackupResult.Success(everything), json.decode("\uFEFF$text\n"))
-        assertTrue(text, text.startsWith("{\"schemaVersion\":2,"))
+        assertTrue(text, text.startsWith("{\"schemaVersion\":3,"))
     }
 
     @Test
@@ -89,10 +93,10 @@ class BackupJsonTest {
 
     @Test
     fun `a newer backup says so, whatever else is in it`() {
-        assertEquals(BackupError.NewerVersion(3), errorIn("{\"schemaVersion\":3,\"new\":[{\"a\":null}]}"))
+        assertEquals(BackupError.NewerVersion(4), errorIn("{\"schemaVersion\":4,\"new\":[{\"a\":null}]}"))
         assertEquals(
             BackupError.NewerVersion(9),
-            errorIn(text.replaceFirst("\"schemaVersion\":2", "\"schemaVersion\":9")),
+            errorIn(text.replaceFirst("\"schemaVersion\":3", "\"schemaVersion\":9")),
         )
     }
 
@@ -161,16 +165,24 @@ class BackupJsonTest {
     }
 
     @Test
-    fun `automatic switching is on in backups from before there was a switch for it`() {
-        val old = text.replaceFirst("\"schemaVersion\":2", "\"schemaVersion\":1").replace(",\"autoSwitch\":false", "")
-        assertFalse("autoSwitch" in old)
+    fun `a backup from before a setting gets its default`() {
+        val second = text.replaceFirst("\"schemaVersion\":3", "\"schemaVersion\":2")
+        val first = second.replaceFirst("\"schemaVersion\":2", "\"schemaVersion\":1")
+        val withoutSpectrum = second.replaceFirst(",\"spectrumNormalized\":true", "")
+        val withoutBoth =
+            first.replaceFirst(",\"spectrumNormalized\":true", "").replaceFirst(",\"autoSwitch\":false", "")
 
-        val backup = (json.decode(old) as BackupResult.Success).backup
+        val settings = everything.settings!!
 
-        val app = everything.settings!!.app.copy(isAutoSwitchOn = true)
-        assertEquals(everything.copy(settings = everything.settings.copy(app = app)), backup)
-        val shared = json.encode(Backup(everything.profiles)).replaceFirst("\"schemaVersion\":2", "\"schemaVersion\":1")
-        assertEquals(BackupResult.Success(Backup(everything.profiles)), json.decode(shared))
+        fun expect(app: AppSettings) = BackupResult.Success(everything.copy(settings = settings.copy(app = app)))
+        assertEquals(expect(settings.app.copy(isSpectrumNormalized = false)), json.decode(withoutSpectrum))
+        assertEquals(
+            expect(settings.app.copy(isSpectrumNormalized = false, isAutoSwitchOn = true)),
+            json.decode(withoutBoth),
+        )
+        val shared = json.encode(Backup(listOf(BackupProfile("Car", tuned))))
+        val old = shared.replaceFirst("\"schemaVersion\":3", "\"schemaVersion\":1")
+        assertEquals(json.decode(shared), json.decode(old))
     }
 
     @Test
@@ -186,7 +198,7 @@ class BackupJsonTest {
                     JsonObject(old + ("settings" to JsonObject(settings + ("legacyMode" to JsonPrimitive(false)))))
                 },
             )
-        val later = BackupJson(StoredFormat(listOf(FormatUpgrade(), upgrade)))
+        val later = BackupJson(StoredFormat(listOf(FormatUpgrade(), FormatUpgrade(), upgrade)))
         val backup = (later.decode(text) as BackupResult.Success).backup
 
         assertEquals(listOf(200f, 200f), backup.profiles.map { it.settings.bassTuner.cutoffHz })

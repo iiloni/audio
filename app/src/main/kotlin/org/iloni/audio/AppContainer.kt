@@ -32,12 +32,14 @@ import org.iloni.audio.data.BackupFiles
 import org.iloni.audio.data.DataStoreLastOutputRepository
 import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
+import org.iloni.audio.data.DismissedBanners
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.data.RoomProfileRepository
 import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.data.UserDatabase
 import org.iloni.audio.diagnostics.AppInfo
 import org.iloni.audio.diagnostics.EventLog
+import org.iloni.audio.diagnostics.Surroundings
 import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.routing.AndroidPairedDevices
@@ -67,6 +69,9 @@ import org.iloni.audio.service.ShizukuApp
 import org.iloni.audio.service.allSessions
 import org.iloni.audio.service.effectTargets
 import org.iloni.audio.service.logTo
+import org.iloni.audio.ui.backup.BackupSources
+import org.iloni.audio.ui.banners.NoticeSources
+import org.iloni.audio.ui.settings.SettingsSources
 
 /**
  * What lives as long as the process, wired by hand (docs/decisions/0001-architecture.md).
@@ -155,6 +160,26 @@ class AppContainer(
         val host = AndroidServiceHost(appContext, notifications)
         Processing(settings, activeProfile, processor.input, effectController.state, host, scope)
             .also { scope.launch { it.state.logTo(eventLog) } }
+    }
+
+    val backupSources: BackupSources by lazy { BackupSources(profiles, settings, pairedDevices, backupFiles) }
+
+    val noticeSources: NoticeSources by lazy {
+        NoticeSources(settings, processing, DismissedBanners(preferences("banners"))) { Surroundings.of(appContext) }
+    }
+
+    val settingsSources: SettingsSources by lazy {
+        SettingsSources(
+            appInfo = appInfo,
+            notices = noticeSources,
+            backups = backupSources,
+            dumpPermission = dumpPermission,
+            enhancedSessions = enhancedSessions,
+            missingAccess = ::missingAccess,
+            effects = effectController,
+            output = router.output,
+            eventLog = eventLog,
+        )
     }
 
     /** Ends all work, and waits for what is under way. Only for tests: on a device it ends with the process. */

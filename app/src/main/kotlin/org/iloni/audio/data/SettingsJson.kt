@@ -91,15 +91,19 @@ internal class StoredFormat(
         private val UPGRADES =
             listOf(
                 // 2: automatic switching. Only backups have it.
-                FormatUpgrade(backup = { old ->
-                    val settings = old["settings"] as? JsonObject
-                    if (settings == null) {
-                        old
-                    } else {
-                        JsonObject(old + ("settings" to JsonObject(settings + ("autoSwitch" to JsonPrimitive(true)))))
-                    }
-                }),
+                newAppSetting("autoSwitch", JsonPrimitive(true)),
+                // 3: the scaling of the spectrum. Only backups have it.
+                newAppSetting("spectrumNormalized", JsonPrimitive(false)),
             )
+
+        /** An older backup gets [value], the default, for a setting it does not know. */
+        private fun newAppSetting(
+            name: String,
+            value: JsonPrimitive,
+        ) = FormatUpgrade(backup = { old ->
+            val settings = old["settings"] as? JsonObject
+            if (settings == null) old else JsonObject(old + ("settings" to JsonObject(settings + (name to value))))
+        })
 
         val json = Json
     }

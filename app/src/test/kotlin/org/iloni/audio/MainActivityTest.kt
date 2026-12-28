@@ -1,5 +1,6 @@
 package org.iloni.audio
 
+import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
@@ -17,6 +18,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.core.view.WindowCompat
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -75,6 +77,35 @@ class MainActivityTest {
         item("Tune").assertIsSelected()
         compose.onNodeWithText("DEV").assertIsDisplayed()
         pill.assertIsDisplayed()
+    }
+
+    @Test
+    fun `a new installation says that the processing is off, and turns it on`() {
+        val settings = (compose.activity.application as AudioApplication).container.settings
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Sound processing is off").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        item("Turn on").performClick()
+
+        compose.waitUntil(timeoutMillis = 10_000) { runBlocking { settings.settings.first() }.isProcessingOn }
+    }
+
+    @Test
+    fun `Settings and Diagnostics open with what the app knows`() {
+        item("Settings").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Process sound").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("What the app sees and does", substring = true)).performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Now").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        item("Process sound").assertExists()
+        item("Settings").assertIsSelected()
     }
 
     @Test
