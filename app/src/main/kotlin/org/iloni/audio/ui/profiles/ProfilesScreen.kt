@@ -72,7 +72,6 @@ fun ProfilesScreen(
     onOpen: (ProfileId?) -> Unit,
     dialog: ProfileDialog,
     onDialog: (ProfileDialog) -> Unit,
-    isDev: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val isWide = LocalWindowInfo.current.containerDpSize.width >= TWO_PANES_FROM
@@ -86,7 +85,7 @@ fun ProfilesScreen(
     // Out here, as the list is gone while a compact window shows a profile.
     val listScroll = rememberScrollState()
 
-    PageScaffold(title, isDev, modifier, onBack) { insets ->
+    PageScaffold(title, modifier, onBack) { insets ->
         val list = @Composable { listModifier: Modifier ->
             ProfileList(
                 state = state,

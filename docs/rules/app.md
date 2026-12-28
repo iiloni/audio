@@ -60,7 +60,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - Colors, type, shapes and motion come from `MaterialTheme` inside `AudioTheme`: Material 3 Expressive, with dynamic color on by
   default. No raw colors in a screen and no design system of our own.
 - `AudioApp` holds the place in the app, and `AppShell` puts the navigation and the profile pill around it. A destination is a
-  `DestinationScaffold`, which has its title and the dev badge, and `MainActivity` gives it to `AudioApp` with what it works on. A page inside a destination is a `PageScaffold`.
+  `DestinationScaffold`, which has its title, and `MainActivity` gives it to `AudioApp` with what it works on. A page inside a destination is a `PageScaffold`.
 - Rows of settings are a `RowGroup` (`ui/Rows.kt`). What the user changes is stored through `rememberStoring()`, which says so if storage refuses it.
 - Whatever Diagnostics tells about an app, a device or a profile goes through `Names`, or it ends up in the debug bundle.
 - `MainActivity` handles changes of size itself and is recreated for others, so keep what the user would miss in `rememberSaveable`.
@@ -70,7 +70,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 ## Audio Dev
 
 - The light blue (`dev_*` in `res/values/colors.xml`) marks the dev build in all of the owner's apps. It belongs to the launcher
-  icon in `src/dev/res` and to `DevBadge` alone, and never replaces the theme's colors.
+  icon in `src/dev/res` alone, and never replaces the theme's colors.
 - Whatever only the dev flavor has goes in `src/dev`, so that Audio does not ship it.
 
 ## Tests

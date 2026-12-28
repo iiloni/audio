@@ -76,7 +76,6 @@ fun UpdatesScreen(
     modifier: Modifier = Modifier,
 ) = PageScaffold(
     title = stringResource(R.string.updates),
-    isDev = appInfo.isDev,
     modifier = modifier,
     onBack = onBack,
     bottomBar = { NextStep(page, actions) },

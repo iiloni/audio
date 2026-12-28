@@ -73,35 +73,33 @@ class AudioAppTest {
 
     private fun item(label: String): SemanticsNodeInteraction = compose.onNode(hasText(label) and hasClickAction())
 
-    private fun show(
-        isDev: Boolean = true,
-        fontScale: Float = 1f,
-    ) = compose.setContent {
-        CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-            AudioTheme {
-                AudioApp(
-                    switcher = state,
-                    switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
-                    profiles = { DestinationScaffold(Destination.Profiles, isDev) { Text("All profiles") } },
-                    settings = { isAskedForUpdates, onShowUpdates ->
-                        DestinationScaffold(Destination.Settings, isDev) { insets ->
-                            TextButton(onShowUpdates, Modifier.padding(insets)) {
-                                Text(if (isAskedForUpdates) "Updates" else "All settings")
+    private fun show(fontScale: Float = 1f) =
+        compose.setContent {
+            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+                AudioTheme {
+                    AudioApp(
+                        switcher = state,
+                        switcherActions = ProfileSwitcherActions({ selected += it }, {}, { _, _ -> }, {}, {}),
+                        profiles = { DestinationScaffold(Destination.Profiles) { Text("All profiles") } },
+                        settings = { isAskedForUpdates, onShowUpdates ->
+                            DestinationScaffold(Destination.Settings) { insets ->
+                                TextButton(onShowUpdates, Modifier.padding(insets)) {
+                                    Text(if (isAskedForUpdates) "Updates" else "All settings")
+                                }
                             }
+                        },
+                        announcement = { canInterrupt, onView ->
+                            mayInterrupt = canInterrupt
+                            viewUpdate = onView
+                        },
+                    ) { onOpenSwitcher ->
+                        DestinationScaffold(Destination.Tune) { insets ->
+                            TextButton(onOpenSwitcher, Modifier.padding(insets)) { Text("The screen Tune") }
                         }
-                    },
-                    announcement = { canInterrupt, onView ->
-                        mayInterrupt = canInterrupt
-                        viewUpdate = onView
-                    },
-                ) { onOpenSwitcher ->
-                    DestinationScaffold(Destination.Tune, isDev) { insets ->
-                        TextButton(onOpenSwitcher, Modifier.padding(insets)) { Text("The screen Tune") }
                     }
                 }
             }
         }
-    }
 
     @Test
     @Config(qualifiers = COVER)
@@ -284,12 +282,5 @@ class AudioAppTest {
         item("Tune").performClick()
         item("Settings").performClick()
         item("All settings").assertIsDisplayed()
-    }
-
-    @Test
-    fun `stable has no badge`() {
-        show(isDev = false)
-
-        compose.onNodeWithText("DEV").assertDoesNotExist()
     }
 }

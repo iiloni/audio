@@ -15,11 +15,9 @@ fun DiagnosticsScreen(
     sections: List<DiagnosticsSection>,
     onCopy: () -> Unit,
     onBack: () -> Unit,
-    isDev: Boolean,
     modifier: Modifier = Modifier,
 ) = PageScaffold(
     title = stringResource(R.string.diagnostics),
-    isDev = isDev,
     modifier = modifier,
     onBack = onBack,
     bottomBar = {

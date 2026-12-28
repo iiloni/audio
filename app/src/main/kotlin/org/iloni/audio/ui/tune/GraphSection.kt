@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -18,8 +23,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 import org.iloni.audio.visualizer.SpectrumFrame
@@ -28,8 +35,6 @@ import org.iloni.audio.visualizer.SpectrumTap
 
 /**
  * The graph, what a finger changes in it, and in words what it shows.
- *
- * @param graphHeight null for all the height that the rest leaves
  */
 @Composable
 internal fun GraphSection(
@@ -40,23 +45,33 @@ internal fun GraphSection(
     isSpectrumOn: Boolean,
     onTurnSpectrumOn: () -> Unit,
     frame: () -> SpectrumFrame?,
-    canGrabAnywhere: Boolean,
-    graphHeight: Dp?,
+    arrangement: TuneArrangement,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val editable = state as? TuneState.Editable
+    val height = arrangement.graphHeight
     FrequencyGraph(
         settings = editable?.settings,
         plan = editable?.plan,
         mode = mode,
         frame = frame,
         actions = actions,
-        modifier = (if (graphHeight == null) Modifier.weight(1f) else Modifier.height(graphHeight)).fillMaxWidth(),
-        canGrabAnywhere = canGrabAnywhere,
+        modifier = (if (height == null) Modifier.weight(1f) else Modifier.height(height)).fillMaxWidth(),
+        canGrabAnywhere = arrangement.graphStays,
     )
     if (editable != null) {
-        ModeSwitch(mode, onModeChange)
-        DragHint(editable, mode, actions)
+        if (arrangement.hasControlsInOneRow) {
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                ModeSwitch(mode, onModeChange, Modifier.width(MODE_SWITCH_WIDTH * LocalDensity.current.fontScale))
+                DragHint(editable, mode, actions)
+            }
+        } else {
+            ModeSwitch(mode, onModeChange, Modifier.fillMaxWidth())
+            DragHint(editable, mode, actions)
+        }
     }
     if (isSpectrumOn) {
         SpectrumNote(frame)
@@ -69,8 +84,9 @@ internal fun GraphSection(
 private fun ModeSwitch(
     mode: GraphMode,
     onChange: (GraphMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
         GraphMode.entries.forEachIndexed { index, option ->
             SegmentedButton(
                 selected = option == mode,
@@ -88,6 +104,31 @@ private fun ModeSwitch(
                 )
             }
         }
+    }
+}
+
+/** Lays out Tune in the other way, which its icon shows. Nothing on a compact window, which has only one. */
+@Composable
+internal fun GraphWidthToggle(
+    isWide: Boolean,
+    onChange: (isWide: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    if (!canChooseLayout(LocalWindowInfo.current.containerDpSize.width)) return
+    IconToggleButton(
+        checked = isWide,
+        onCheckedChange = onChange,
+        modifier = modifier.size(48.dp),
+        colors =
+            IconButtonDefaults.iconToggleButtonColors(
+                contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                checkedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            ),
+    ) {
+        Icon(
+            painter = painterResource(if (isWide) R.drawable.ic_graph_beside else R.drawable.ic_graph_wide),
+            contentDescription = stringResource(R.string.graph_full_width),
+        )
     }
 }
 
@@ -171,3 +212,5 @@ private fun SmallText(
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     style = MaterialTheme.typography.bodySmall,
 )
+
+private val MODE_SWITCH_WIDTH = 280.dp

@@ -2,6 +2,7 @@ package org.iloni.audio.ui
 
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.only
@@ -29,27 +30,33 @@ import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 
 /**
- * What every destination has: its title, and the badge of Audio Dev. Controls belong further down, by the thumb. A [notice] is
- * what the user should see before anything else there.
+ * What every destination has: its title. Controls belong further down, by the thumb, and [actions] beside the title are only for
+ * what is seldom used. A [notice] is what the user should see before anything else there.
  */
 @Composable
 fun DestinationScaffold(
     destination: Destination,
-    isDev: Boolean,
     modifier: Modifier = Modifier,
     notice: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
-) = PageScaffold(stringResource(destination.label), isDev, modifier, notice = notice, content = content)
+) = PageScaffold(
+    title = stringResource(destination.label),
+    modifier = modifier,
+    notice = notice,
+    actions = actions,
+    content = content,
+)
 
 /** A destination, or with [onBack] a page inside one. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun PageScaffold(
     title: String,
-    isDev: Boolean,
     modifier: Modifier = Modifier,
     onBack: (() -> Unit)? = null,
     notice: (@Composable () -> Unit)? = null,
+    actions: @Composable RowScope.() -> Unit = {},
     bottomBar: @Composable () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
@@ -73,7 +80,7 @@ fun PageScaffold(
                             }
                         }
                     },
-                    actions = { if (isDev) DevBadge(Modifier.padding(end = 12.dp)) },
+                    actions = actions,
                 )
                 if (notice != null) {
                     // With large text or in a low window it scrolls, rather than cover what it is about.

@@ -32,7 +32,6 @@ import org.iloni.audio.ui.rememberStoring
 @Composable
 fun ProfilesDestination(
     sources: BackupSources,
-    isDev: Boolean,
     onUse: (ProfileId) -> Unit,
     canReadBluetooth: Boolean,
     onAllowBluetooth: () -> Unit,
@@ -72,7 +71,6 @@ fun ProfilesDestination(
         onOpen = { opened = it?.value },
         dialog = dialog,
         onDialog = { dialog = it },
-        isDev = isDev,
         modifier = modifier,
     )
     // It can be deleted meanwhile, and then there is nothing to bind to.
