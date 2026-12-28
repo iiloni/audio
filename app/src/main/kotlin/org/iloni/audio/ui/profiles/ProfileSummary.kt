@@ -23,6 +23,9 @@ fun ProcessingSettings.summary(resources: Resources): List<SummaryLine> =
         ) = add(SummaryLine(resources.getString(module), value))
 
         fun db(value: Float) = resources.getString(R.string.summary_db, value)
+
+        fun gainDb(value: Float) =
+            if (value >= 0.05f) resources.getString(R.string.summary_gain_db, value) else db(value)
         if (autoEq.isOn && autoEq.curve != null) {
             line(R.string.summary_autoeq, autoEq.reference?.name ?: resources.getString(R.string.summary_curve))
         }
@@ -39,7 +42,7 @@ fun ProcessingSettings.summary(resources: Resources): List<SummaryLine> =
         if (bassTuner.isOn && bassTuner.gainDb != 0f) {
             line(
                 R.string.summary_bass,
-                resources.getString(R.string.summary_below, db(bassTuner.gainDb), bassTuner.cutoffHz),
+                resources.getString(R.string.summary_below, gainDb(bassTuner.gainDb), bassTuner.cutoffHz),
             )
         }
         if (bandDynamics.isOn && bandDynamics.ranges.isNotEmpty()) {

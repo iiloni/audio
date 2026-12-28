@@ -93,7 +93,7 @@ class ProfileSwitcherTest {
             .assertHeightIsAtLeast(48.dp)
             .performClick()
         assertEquals(listOf("auto false"), events)
-        compose.onNodeWithText("The profile you pick stays, whatever the output.").assertIsDisplayed()
+        compose.onNodeWithText("Keeps your chosen profile on all outputs.").assertIsDisplayed()
 
         compose.onNode(isToggleable()).performClick()
         assertEquals(listOf("auto false", "auto true"), events)
@@ -103,7 +103,7 @@ class ProfileSwitcherTest {
     fun `a recognized output needs nothing`() {
         show()
 
-        compose.onNodeWithText("Bind to a profile").assertDoesNotExist()
+        compose.onNodeWithText("Assign to profile").assertDoesNotExist()
         compose.onNodeWithText("Create profile").assertDoesNotExist()
     }
 
@@ -112,9 +112,9 @@ class ProfileSwitcherTest {
         state = state.copy(output = newOutput)
         show()
 
-        compose.onNodeWithText("Momentum 4 isn't recognized").assertIsDisplayed()
-        compose.onNodeWithText("Bind to a profile").performClick()
-        compose.onNodeWithText("Bind Momentum 4 to").assertIsDisplayed()
+        compose.onNodeWithText("No profile for Momentum 4").assertIsDisplayed()
+        compose.onNodeWithText("Assign to profile").performClick()
+        compose.onNodeWithText("Assign Momentum 4 to").assertIsDisplayed()
         compose.onNodeWithText("Car").performClick()
 
         assertEquals(listOf("bind a to 2", "done"), events)
@@ -126,13 +126,13 @@ class ProfileSwitcherTest {
         state = state.copy(output = car, hint = OutputHint.CarNeedsPermission)
         show()
 
-        compose.onNodeWithText("This car isn't recognized").assertIsDisplayed()
-        compose.onNodeWithText("Bind to a profile").assertDoesNotExist()
+        compose.onNodeWithText("Car not recognized").assertIsDisplayed()
+        compose.onNodeWithText("Assign to profile").assertDoesNotExist()
         compose.onNodeWithText("Allow").assertHeightIsAtLeast(48.dp).performClick()
         assertEquals(listOf("allow"), events)
 
         state = state.copy(hint = OutputHint.CarNotFound)
-        compose.onNodeWithText("No car was found", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No car found", substring = true).assertIsDisplayed()
         compose.onNodeWithText("Allow").assertDoesNotExist()
     }
 
@@ -141,8 +141,8 @@ class ProfileSwitcherTest {
         state = state.copy(output = newOutput, isAutoSwitchOn = false)
         show()
 
-        compose.onNodeWithText("Momentum 4 isn't recognized").assertDoesNotExist()
-        compose.onNodeWithText("Bind to a profile").assertDoesNotExist()
+        compose.onNodeWithText("No profile for Momentum 4").assertDoesNotExist()
+        compose.onNodeWithText("Assign to profile").assertDoesNotExist()
     }
 
     @Test
@@ -150,7 +150,7 @@ class ProfileSwitcherTest {
         state = state.copy(output = newOutput)
         show()
 
-        compose.onNodeWithText("Bind to a profile").performClick()
+        compose.onNodeWithText("Assign to profile").performClick()
         compose.onNodeWithText("Cancel").performClick()
 
         compose.onNodeWithText("Switch profile").assertIsDisplayed()
@@ -161,12 +161,12 @@ class ProfileSwitcherTest {
     fun `another output ends the binding of the one before`() {
         state = state.copy(output = newOutput)
         show()
-        compose.onNodeWithText("Bind to a profile").performClick()
+        compose.onNodeWithText("Assign to profile").performClick()
 
         state = state.copy(output = newOutput.copy(id = "b", name = "Kitchen"))
 
-        compose.onNodeWithText("Kitchen isn't recognized").assertIsDisplayed()
-        compose.onNodeWithText("Bind Kitchen to").assertDoesNotExist()
+        compose.onNodeWithText("No profile for Kitchen").assertIsDisplayed()
+        compose.onNodeWithText("Assign Kitchen to").assertDoesNotExist()
     }
 
     @Test
@@ -185,9 +185,9 @@ class ProfileSwitcherTest {
         show()
 
         compose.onNodeWithText("Create profile").assertHasClickAction().assertIsEnabled()
-        compose.onNodeWithText("Bind to a profile").assertDoesNotExist()
+        compose.onNodeWithText("Assign to profile").assertDoesNotExist()
         compose.onNode(isToggleable()).assertIsNotEnabled()
-        compose.onNodeWithText("There are no profiles yet.").assertIsDisplayed()
+        compose.onNodeWithText("No profiles yet.").assertIsDisplayed()
     }
 
     @Test

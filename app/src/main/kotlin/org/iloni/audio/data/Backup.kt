@@ -12,11 +12,13 @@ data class Backup(
 ) {
     init {
         val names = profiles.mapTo(mutableSetOf()) { it.name }
-        require(names.size == profiles.size) { "Two profiles with the same name" }
-        require(names.all(Profile::isValidName)) { "A profile's name is empty, too long or has unusual characters" }
+        require(names.size == profiles.size) { "Duplicate profile name" }
+        require(names.all(Profile::isValidName)) { "Profile name is empty, too long, or has unsupported characters" }
         val used = bindings.map { it.profile } + settings?.defaultProfile
-        require(used.all { it == null || it in names }) { "A profile is used but missing" }
-        require(bindings.distinctBy { it.connection.key }.size == bindings.size) { "A connection is bound twice" }
+        require(used.all { it == null || it in names }) { "Referenced profile is missing" }
+        require(bindings.distinctBy { it.connection.key }.size == bindings.size) {
+            "Connection is assigned more than once"
+        }
     }
 
     companion object {

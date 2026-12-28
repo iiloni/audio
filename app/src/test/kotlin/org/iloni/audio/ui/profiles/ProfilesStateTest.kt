@@ -99,7 +99,7 @@ class ProfilesStateTest {
         assertEquals(emptyList<SummaryLine>(), manual.summary(resources))
         // Every module of this one is off, but for the limiter, the headroom and the balance, which do not depend on a switch.
         assertEquals(
-            listOf("Limiter: Above -3.3 dB", "Input gain: -7.3 dB", "Balance: Left -1.5 dB, right -0.1 dB"),
+            listOf("Limiter: Above -3.3 dB", "Headroom: -7.3 dB", "Balance: Left -1.5 dB, right -0.1 dB"),
             tuned.summary(resources).map { "${it.module}: ${it.value}" },
         )
         val on =
@@ -113,10 +113,15 @@ class ProfilesStateTest {
             listOf(
                 "AutoEq: Sony WF-1000XM4",
                 "Graphic EQ: Custom",
-                "Bass Tuner: 4.4 dB below 111 Hz",
+                "Bass Tuner: +4.4 dB below 111 Hz",
                 "Band Dynamics: 2 ranges",
             ),
             on.summary(resources).take(4).map { "${it.module}: ${it.value}" },
+        )
+        val cut = ProcessingSettings(bassTuner = BassTunerSettings(cutoffHz = 90f, gainDb = -3.5f))
+        assertEquals(
+            listOf("Bass Tuner: -3.5 dB below 90 Hz"),
+            cut.summary(resources).map { "${it.module}: ${it.value}" },
         )
     }
 

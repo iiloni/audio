@@ -77,7 +77,7 @@ class NoticesTest {
         showBanner()
         compose
             .onNodeWithText(
-                "With unrestricted battery use it starts by itself.",
+                "Set battery use to Unrestricted so it starts automatically.",
                 substring = true,
             ).assertIsDisplayed()
 
@@ -123,7 +123,7 @@ class NoticesTest {
         compose.onNodeWithText("Sound processing is off").assertIsDisplayed()
         button("Turn on").performClick()
         switch = MainSwitch(isOn = true, ServiceFailure.ERROR)
-        compose.onNodeWithText("It stopped because of an error.").assertIsDisplayed()
+        compose.onNodeWithText("Stopped due to an error.").assertIsDisplayed()
         button("Try again").performClick()
 
         assertEquals(2, taps)

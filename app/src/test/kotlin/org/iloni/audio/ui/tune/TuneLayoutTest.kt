@@ -126,7 +126,7 @@ class TuneLayoutTest {
         }
     }
 
-    private val graph get() = compose.onNodeWithContentDescription("Graph from 20 Hz", substring = true)
+    private val graph get() = compose.onNodeWithContentDescription("Frequency graph, 20 Hz", substring = true)
     private val toggle get() = compose.onNode(hasContentDescription("Full-width graph") and isToggleable())
 
     private fun title(text: String) = compose.onNode(hasText(text) and hasClickAction())
@@ -347,7 +347,7 @@ class TuneLayoutTest {
 
         toggle.assertIsOn().performClick()
         toggle.assertIsOff()
-        title("Choose a profile").assertIsDisplayed()
+        title("Choose profile").assertIsDisplayed()
     }
 
     @Test

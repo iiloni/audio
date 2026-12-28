@@ -100,7 +100,7 @@ fun SettingsScreen(
                         title = stringResource(R.string.nearby_title),
                         onClick = actions.onAllowBluetooth,
                         shapes = shapes,
-                        text = stringResource(R.string.known_by_name),
+                        text = stringResource(R.string.nearby_text),
                     )
                 }
             }
