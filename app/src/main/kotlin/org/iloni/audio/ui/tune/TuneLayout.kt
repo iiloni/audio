@@ -108,7 +108,7 @@ internal fun TuneLayout(
     val pageScroll = rememberScrollState()
     val places = remember { CardPlaces(cardScroll, pageScroll) }
     // Before the new arrangement is measured, while the places are still those of the old one.
-    remember(arrangement) { places.keepFor(arrangement) }
+    places.keepFor(arrangement)
     val viewport = constraints.maxHeight
 
     Layout(
@@ -218,8 +218,10 @@ private class CardPlaces(
 
     private val scroll get() = if (arrangement?.graphStays == true) cardScroll else pageScroll
 
+    /** Does nothing while the arrangement stays the same. */
     fun keepFor(next: TuneArrangement) {
         val before = arrangement
+        if (next == before) return
         if (before != null && kept == null) {
             val scrolled = Snapshot.withoutReadObservation { scroll.value }
             val y = scrolled - cardsTop
