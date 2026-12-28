@@ -45,7 +45,8 @@ settle only what it can rely on.
 
 ## Consequences
 
-- Whoever can write to the repository can release. The key is a repository secret, so a tag ruleset and a review of changes to the workflows matter.
+- `main` takes only squash merges of pull requests with `validation` passed, and the workflows never push to it. Still, whoever can write to the repository
+  can release: they can push a tag, and the key is a repository secret. So a tag ruleset and a review of changes to the workflows matter.
 - The names of the assets and the fields of the description cannot change without locking out installed apps.
 - The first release will be the first real run. Until then the scripts are covered by tests, and the build and the checks were tried with a throwaway key.
 - If Audio goes to a store, that store's updates replace its own there.

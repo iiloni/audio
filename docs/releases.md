@@ -82,7 +82,7 @@ These steps are the owner's. An agent does none of them without specific approva
    | `ANDROID_KEY_PASSWORD` | The same password again: a PKCS12 file has only one |
 
 4. **Protect the tags:** *Settings › Rules › Rulesets › New tag ruleset*, active, for the pattern `v*`, with *Restrict updates* and *Restrict deletions*. Leave
-   *Restrict creations* off, or the workflow cannot tag.
+   *Restrict creations* off, or the workflow cannot tag. The ruleset that protects `main` does not cover tags.
 5. **Turn publishing on:** `gh variable set RELEASES_ENABLED -R iiloni/audio --body true`. Any other value, `TRUE` included, turns it off again.
 
 The repository has to stay public, as the updater and Obtainium download without an account. No access token is needed: the workflows use the one that GitHub gives each run.
