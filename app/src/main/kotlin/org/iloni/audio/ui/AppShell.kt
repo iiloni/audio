@@ -31,11 +31,11 @@ import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.WideNavigationRailDefaults
-import androidx.compose.material3.WideNavigationRailItem
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,6 +50,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
 /** From this width on, the navigation is a rail (docs/spec.md, 5.1). */
@@ -157,7 +159,7 @@ private fun FloatingNavigation(
                 ) {
                     Row(Modifier.selectableGroup(), verticalAlignment = Alignment.CenterVertically) {
                         Destination.entries.forEachIndexed { index, destination ->
-                            ToolbarItem(
+                            NavigationItem(
                                 destination = destination,
                                 isSelected = destination == current,
                                 onClick = { onChange(destination) },
@@ -175,10 +177,10 @@ private fun FloatingNavigation(
     }
 }
 
-/** Like Material's, but the selected one's background is behind the label too, and its [shape] fits its place in the toolbar. */
+/** Like Material's, but the selected one's background is behind the label too, and its [shape] can fit its place. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ToolbarItem(
+private fun NavigationItem(
     destination: Destination,
     isSelected: Boolean,
     onClick: () -> Unit,
@@ -213,14 +215,20 @@ private fun ToolbarItem(
             tint = content,
         )
         if (hasLabel) {
-            Text(name, color = content, maxLines = 1, style = MaterialTheme.typography.labelMedium)
+            Text(
+                text = name,
+                color = content,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = 1,
+                style = MaterialTheme.typography.labelMedium,
+            )
         }
     }
 }
 
 /**
- * Material's collapsed rail, with a foot for the two buttons, which Material's own has no place for. The destinations scroll if
- * large text leaves too little height for them, and the buttons always stay in place. A low window has them side by side.
+ * Material's collapsed rail, with a foot for the two buttons, which Material's own has no place for. The destinations are in the
+ * middle of its height, and scroll if large text leaves too little height for them, and the buttons always stay in place. A low window has them side by side.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -248,21 +256,20 @@ private fun Rail(
                         .weight(1f)
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(top = if (isShort) 8.dp else 44.dp, bottom = 8.dp)
+                        .padding(vertical = 8.dp)
                         .selectableGroup()
                         .semantics { isTraversalGroup = true },
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                verticalArrangement = remember(isShort) { CenteredAbove(if (isShort) 64.dp else 132.dp) },
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 Destination.entries.forEach { destination ->
-                    WideNavigationRailItem(
-                        selected = destination == current,
+                    NavigationItem(
+                        destination = destination,
+                        isSelected = destination == current,
                         onClick = { onChange(destination) },
-                        icon = { Icon(painterResource(destination.icon), contentDescription = null) },
-                        label = {
-                            Text(stringResource(destination.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        },
-                        railExpanded = false,
+                        hasLabel = true,
+                        shape = ItemShape,
+                        modifier = Modifier.width(width - 16.dp).heightIn(min = 56.dp),
                     )
                 }
             }
@@ -282,6 +289,27 @@ private fun Rail(
 
 /** Of a destination in the toolbar if there is room, for text of the usual size. */
 private val ITEM_WIDTH = 72.dp
+
+/** In the middle of the height that includes a [foot] below, or as close to it as there is room above that. */
+private class CenteredAbove(
+    private val foot: Dp,
+) : Arrangement.Vertical {
+    override val spacing = 4.dp
+
+    override fun Density.arrange(
+        totalSize: Int,
+        sizes: IntArray,
+        outPositions: IntArray,
+    ) {
+        val gap = spacing.roundToPx()
+        val room = totalSize - sizes.sum() - gap * (sizes.size - 1)
+        var y = ((room + foot.roundToPx()) / 2).coerceAtMost(room).coerceAtLeast(0)
+        sizes.forEachIndexed { index, size ->
+            outPositions[index] = y
+            y += size + gap
+        }
+    }
+}
 
 private val ItemShape = RoundedCornerShape(12.dp)
 

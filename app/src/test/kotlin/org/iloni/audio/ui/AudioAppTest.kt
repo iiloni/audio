@@ -185,7 +185,9 @@ class AudioAppTest {
         assertTrue("$last above $power, $bounds", last.bottom <= power.top && last.bottom <= bounds.top)
         assertTrue("$power, $bounds", power.bottom <= bounds.top || power.right <= bounds.left)
         assertTrue("$bounds", bounds.right <= 124.dp && window.bottom - bounds.bottom < 24.dp)
-        assertEquals(item("Tune").getBoundsInRoot().left, last.left)
+        val first = item("Tune").getBoundsInRoot()
+        assertEquals(first.left, last.left)
+        assertEquals("In the middle", window.height.value / 2, (first.top + last.bottom).value / 2, 1f)
     }
 
     @Test
