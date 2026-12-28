@@ -34,6 +34,9 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
   window insets handled.
 - Colors, type, shapes and motion come from `MaterialTheme` inside `AudioTheme`: Material 3 Expressive, with dynamic color on by
   default. No raw colors in a screen and no design system of our own.
+- `AudioApp` holds the place in the app, and `AppShell` puts the navigation and the profile pill around it. A destination is a
+  `DestinationScaffold`, which has its title and the dev badge, and replaces its `PlaceholderScreen` in `AudioApp`.
+- `MainActivity` handles changes of size itself and is recreated for others, so keep what the user would miss in `rememberSaveable`.
 - Never lock the orientation or the aspect ratio: Android 17 ignores both on large screens. Lay out by window size.
 - Public composables take a `modifier: Modifier = Modifier` parameter, and state is hoisted.
 

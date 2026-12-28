@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.preferencesOf
+import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.first
@@ -38,6 +39,33 @@ class DataStoreSettingsRepositoryTest {
             assertTrue(DataStoreSettingsRepository(store).settings.first().legacyMode)
             repository.setLegacyMode(false)
             assertFalse(repository.settings.first().legacyMode)
+        }
+
+    @Test
+    fun `the look follows the device and the wallpaper until it is chosen, and the choice is stored`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("b.preferences_pb") }
+            val repository = DataStoreSettingsRepository(store)
+
+            assertEquals(Appearance(ThemeMode.System, useDynamicColor = true), repository.settings.first().appearance)
+            repository.setThemeMode(ThemeMode.Dark)
+            repository.setUseDynamicColor(false)
+            assertEquals(
+                AppSettings(appearance = Appearance(ThemeMode.Dark, useDynamicColor = false)),
+                DataStoreSettingsRepository(store).settings.first(),
+            )
+        }
+
+    @Test
+    fun `a stored theme that this version does not know is the default`() =
+        runTest {
+            val unknown = preferencesOf(stringPreferencesKey("theme_mode") to "Sepia")
+            val settings = DataStoreSettingsRepository(storeReading({ emit(unknown) })).settings.first()
+
+            assertEquals(ThemeMode.System, settings.appearance.themeMode)
         }
 
     /** A store whose reads do these one after the other, and then nothing more. */
