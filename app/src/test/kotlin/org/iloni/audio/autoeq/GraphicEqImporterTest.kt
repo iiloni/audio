@@ -106,7 +106,10 @@ class GraphicEqImporterTest {
             assertEquals(null, file.name)
             assertTrue(file.result is GraphicEqResult.Success)
         }
-        val named = MatrixCursor(arrayOf("_id", OpenableColumns.DISPLAY_NAME)).apply { addRow(arrayOf<Any>(1234, "a.txt")) }
+        val named =
+            MatrixCursor(
+                arrayOf("_id", OpenableColumns.DISPLAY_NAME),
+            ).apply { addRow(arrayOf<Any>(1234, "a.txt")) }
         assertEquals("a", import(query = { named }, open = curve).name)
     }
 
