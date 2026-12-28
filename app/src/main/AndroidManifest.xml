@@ -21,6 +21,19 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!--
+            Players send these themselves, so no permission can be asked of them, and what they say is not trusted. Both
+            actions reach a manifest receiver in the background: AOSP's framework-sysconfig.xml exempts them from the limit.
+        -->
+        <receiver
+            android:name=".service.SessionReceiver"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.media.action.OPEN_AUDIO_EFFECT_CONTROL_SESSION" />
+                <action android:name="android.media.action.CLOSE_AUDIO_EFFECT_CONTROL_SESSION" />
+            </intent-filter>
+        </receiver>
     </application>
 
 </manifest>

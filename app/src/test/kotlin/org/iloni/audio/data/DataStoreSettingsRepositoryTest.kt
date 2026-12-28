@@ -1,0 +1,80 @@
+package org.iloni.audio.data
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.core.IOException
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.preferencesOf
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.FlowCollector
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.toList
+import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+
+class DataStoreSettingsRepositoryTest {
+    @get:Rule
+    val folder = TemporaryFolder()
+
+    @Test
+    fun `Legacy Mode is off until it is turned on, and can be turned off again`() =
+        runTest {
+            val store =
+                PreferenceDataStoreFactory.create(
+                    scope = backgroundScope,
+                ) { folder.root.resolve("a.preferences_pb") }
+            val repository = DataStoreSettingsRepository(store)
+
+            assertFalse(repository.settings.first().legacyMode)
+            repository.setLegacyMode(true)
+            assertTrue(repository.settings.first().legacyMode)
+            assertTrue(DataStoreSettingsRepository(store).settings.first().legacyMode)
+            repository.setLegacyMode(false)
+            assertFalse(repository.settings.first().legacyMode)
+        }
+
+    /** A store whose reads do these one after the other, and then nothing more. */
+    private fun storeReading(vararg reads: suspend FlowCollector<Preferences>.() -> Unit) =
+        object : DataStore<Preferences> {
+            private val next = reads.iterator()
+            override val data: Flow<Preferences> = flow { if (next.hasNext()) next.next()() }
+
+            override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences) = error("unused")
+        }
+
+    private val on = preferencesOf(booleanPreferencesKey("legacy_mode") to true)
+    private val fail: suspend FlowCollector<Preferences>.() -> Unit = { throw IOException("busy") }
+
+    private suspend fun seen(store: DataStore<Preferences>) =
+        DataStoreSettingsRepository(store).settings.toList().map { it.legacyMode }
+
+    @Test
+    fun `a read that fails for a moment does not look like Legacy Mode being off`() =
+        runTest {
+            assertEquals(listOf(true), seen(storeReading(fail, fail, { emit(on) })))
+        }
+
+    @Test
+    fun `settings that stay unreadable are the defaults until they can be read`() =
+        runTest {
+            assertEquals(listOf(false, true), seen(storeReading(fail, fail, fail, fail, fail, { emit(on) })))
+        }
+
+    @Test
+    fun `known settings stay when a later read fails`() =
+        runTest {
+            val failLater: suspend FlowCollector<Preferences>.() -> Unit = {
+                emit(on)
+                throw IOException("busy")
+            }
+
+            assertEquals(listOf(true), seen(storeReading(failLater, fail, fail, fail, fail)))
+        }
+}
