@@ -23,6 +23,9 @@ All processing uses `DynamicsProcessing`, and the spectrum comes from `Visualize
 - Capturing playback with `MediaProjection` and playing it back processed adds delay, asks for consent again and again, and fails for apps
   that forbid capture.
 - An engine of our own would need that capture, or root.
+- Two bare `AudioEffect`s, which process nothing, protect the ears when another app has an effect on the same player: one looks who has
+  control, the other makes the audio server send the volume again. Their constructor is hidden and open to apps ("unsupported"). Without it
+  the app still works, but cannot go on by itself.
 - The price: the stages and their order are Android's, each device limits the number of bands, and dynamics go by RMS. `docs/spec.md`
   designs around these, and hardware probes come before the features that depend on them.
 

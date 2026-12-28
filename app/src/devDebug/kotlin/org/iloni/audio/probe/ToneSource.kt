@@ -87,6 +87,9 @@ class ToneSource(
         wanted = signal.copy(levelDb = minOf(signal.levelDb, MAX_PEAK_DB))
     }
 
+    /** As a player pauses: the track stays, and nothing is written until it goes on. */
+    fun setPaused(isPaused: Boolean) = if (isPaused) track.pause() else track.play()
+
     private fun write() {
         val chunk = FloatArray(CHUNK_FRAMES * 2)
         val smoothing = (1 - exp(-1.0 / (FADE_SECONDS * sampleRate))).toFloat()

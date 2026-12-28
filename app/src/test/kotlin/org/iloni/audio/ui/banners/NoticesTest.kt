@@ -23,6 +23,8 @@ import org.iloni.audio.diagnostics.BatteryUse
 import org.iloni.audio.diagnostics.Conflict
 import org.iloni.audio.diagnostics.SOUND_ASSISTANT
 import org.iloni.audio.diagnostics.Surroundings
+import org.iloni.audio.dsp.SessionState
+import org.iloni.audio.service.ProcessedSession
 import org.iloni.audio.service.ProcessingState
 import org.iloni.audio.service.ProcessingStatus
 import org.iloni.audio.service.ServiceFailure
@@ -112,6 +114,34 @@ class NoticesTest {
 
         assertNull(started)
         assertEquals(app.getString(R.string.no_such_screen), ShadowToast.getTextOfLatestToast())
+    }
+
+    private val spotify = ProcessedSession(7, "com.example.player", SessionState.HeldByOther("no control"))
+
+    @Test
+    fun `a player that another app controls counts while something plays`() {
+        val working = ProcessedSession(9, null, SessionState.Processing())
+        val state = ProcessingState(ProcessingStatus.Running, sessions = listOf(spotify, working), isPlaying = true)
+
+        assertEquals(spotify, state.heldByOther)
+        assertNull(state.copy(isPlaying = false).heldByOther)
+        assertNull(state.copy(sessions = listOf(working)).heldByOther)
+    }
+
+    @Test
+    fun `Tune names the player that another app controls, if it can, and says what to do`() {
+        var player by mutableStateOf<String?>("Spotify")
+        var session by mutableStateOf(spotify)
+        compose.setContent { AudioTheme { HeldByOtherNotice(session, player) } }
+
+        compose.onNodeWithText("Another app controls the sound of Spotify").assertIsDisplayed()
+        compose.onNodeWithText("force stop it", substring = true).assertIsDisplayed()
+        compose.onNode(hasClickAction()).assertDoesNotExist()
+
+        player = null
+        compose.onNodeWithText("Another app controls the sound of this player").assertIsDisplayed()
+        session = spotify.copy(id = 0, packageName = null)
+        compose.onNodeWithText("Another app controls the sound of all players").assertIsDisplayed()
     }
 
     @Test

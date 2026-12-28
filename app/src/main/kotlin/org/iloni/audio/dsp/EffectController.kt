@@ -1,8 +1,11 @@
 package org.iloni.audio.dsp
 
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
 
 /** What the [EffectController] is doing, for the screens and Diagnostics. */
 data class ControllerState(
@@ -21,6 +24,12 @@ sealed interface SessionState {
     /** With an effect that is on. [adjustments] is what it did not take as asked, and empty if all is well. */
     data class Processing(
         val adjustments: List<Adjustment> = emptyList(),
+    ) : SessionState
+
+    /** Another app controls the sound of this session. Ours leaves it alone until that app has let go. */
+    data class HeldByOther(
+        /** What Android said, for Diagnostics. */
+        val reason: String,
     ) : SessionState
 
     /** The device refused the effect. The sound passes unprocessed. */
@@ -60,6 +69,11 @@ class EffectController(
     private val mutableState = MutableStateFlow(ControllerState())
     val state: StateFlow<ControllerState> = mutableState.asStateFlow()
 
+    private val losses = Channel<Unit>(Channel.CONFLATED)
+
+    /** Another app has taken an effect over. Call [lookAgain] soon, for one collector. */
+    val controlLosses: Flow<Unit> = losses.receiveAsFlow()
+
     /**
      * Processes exactly these sessions from now on. Those that are no longer among them are released first, so that a
      * player and the global mix it is part of never have an effect at the same time.
@@ -77,6 +91,32 @@ class EffectController(
             waiting.forEach { it.release() }
             if (waiting.isNotEmpty() && !rate.isCertain) rate = reportedRate()
             update()
+        }
+
+    /**
+     * Gives up effects that another app has taken over, and goes on where one has let go. Nothing tells that it has, so call
+     * this now and then while a session is [SessionState.HeldByOther]. It changes nothing about sessions that are in order.
+     *
+     * A session has to be free [FREE_LOOKS] times in a row: an app that only replaces its effect is gone for a moment, and would
+     * then set up ours, which makes the player forget its volume (docs/dsp-reference.md).
+     */
+    fun lookAgain() =
+        synchronized(lock) {
+            val changed = sessions.values.filter { it.isLost || it.isFreeAgain() }
+            changed.forEach { it.release() }
+            if (changed.isNotEmpty()) update()
+        }
+
+    /**
+     * For players whose effect another app has taken over. That app sets up the engine that ours left running, which then
+     * forgets the volume: the player is as loud as it can be, until the engine is told again (docs/dsp-reference.md). Call it
+     * at once, and once more when that app has had time to finish. Also when a player starts, as one that is paused hears of
+     * nothing.
+     */
+    fun restoreVolumes() =
+        synchronized(lock) {
+            val taken = sessions.filterValues { it.isLost || it.wasTaken }.keys
+            if (taken.isNotEmpty()) effects.restoreVolume(taken)
         }
 
     /** Applies [settings] to all sessions, or takes the effects off them if it is null, which is Bypass. */
@@ -168,6 +208,27 @@ class EffectController(
         /** What the effect was last told, or what it was refused with. */
         private var spec: EffectSpec? = null
 
+        private var freeLooks = 0
+
+        val isLost get() = effect?.hasControl == false
+
+        /** Whether the engine that another app holds was ours before. */
+        var wasTaken = false
+            private set
+
+        /** Looks once, if another app holds the session. */
+        fun isFreeAgain(): Boolean {
+            if (state !is SessionState.HeldByOther) return false
+            val isFree =
+                try {
+                    effects.isHeldByOther(id) == false
+                } catch (_: EffectException) {
+                    false
+                }
+            freeLooks = if (isFree) freeLooks + 1 else 0
+            return freeLooks >= FREE_LOOKS
+        }
+
         fun needsNewEffectFor(next: EffectSpec): Boolean = spec?.needsNewEffectFor(next) ?: true
 
         fun follow(next: EffectSpec?) {
@@ -188,8 +249,10 @@ class EffectController(
 
         fun release() {
             val released = effect
+            if (isLost) wasTaken = true
             effect = null
             spec = null
+            freeLooks = 0
             state = SessionState.Bypassed
             released?.release()
         }
@@ -199,7 +262,7 @@ class EffectController(
             spec = next
             state =
                 try {
-                    val created = effects.create(id, next)
+                    val created = effects.create(id, next) { losses.trySend(Unit) }
                     try {
                         created.enable()
                     } catch (e: EffectException) {
@@ -207,7 +270,10 @@ class EffectController(
                         throw e
                     }
                     effect = created
+                    wasTaken = false
                     SessionState.Processing(created.adjustmentsOf(next.parameters))
+                } catch (e: NoControlException) {
+                    SessionState.HeldByOther(e.message ?: e.toString())
                 } catch (e: EffectException) {
                     SessionState.Failed(e.message ?: e.toString())
                 }
@@ -233,6 +299,8 @@ class EffectController(
         }
     }
 }
+
+private const val FREE_LOOKS = 2
 
 private fun SessionEffect.adjustmentsOf(asked: List<EffectParameter>): List<Adjustment> =
     asked.mapNotNull { parameter ->

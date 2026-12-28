@@ -7,12 +7,29 @@ interface SessionEffects {
      *
      * Release an earlier one on the same session first: both would share one engine, and the new one could not set it up.
      *
+     * @param onControlLost another app has taken the effect over. It can come from any thread, so it must not block.
+     * @throws NoControlException if another app has an effect on the session. Its sound is not touched.
      * @throws EffectException if the device refuses it
      */
     fun create(
         sessionId: Int,
         spec: EffectSpec,
+        onControlLost: () -> Unit = {},
     ): SessionEffect
+
+    /**
+     * Whether another app has an effect on this session, on or off, without changing anything about it. An effect of our own
+     * there counts too, so ask only about a session without one. Null if this device lets nobody look.
+     *
+     * @throws EffectException if that failed
+     */
+    fun isHeldByOther(sessionId: Int): Boolean?
+
+    /**
+     * Brings players back to their volume that forgot it when another app set up our effect. It blocks for a tenth of a second
+     * and changes nothing about those that are in order.
+     */
+    fun restoreVolume(sessionIds: Set<Int>)
 
     /** A new session of our own that nothing plays on, to try something without touching any sound. */
     fun newSilentSession(): Int
@@ -39,7 +56,13 @@ interface SessionEffect {
     fun release()
 }
 
-class EffectException(
+open class EffectException(
     message: String,
     cause: Throwable? = null,
 ) : Exception(message, cause)
+
+/** Another app controls the effect on this session, so Android takes nothing from us. */
+class NoControlException(
+    message: String,
+    cause: Throwable? = null,
+) : EffectException(message, cause)

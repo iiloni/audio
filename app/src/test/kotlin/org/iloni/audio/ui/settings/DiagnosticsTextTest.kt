@@ -97,6 +97,7 @@ class DiagnosticsTextTest {
             LogEvent.EffectChanged(41, SessionState.Processing()),
             LogEvent.EffectChanged(41, SessionState.Bypassed),
             LogEvent.EffectChanged(41, SessionState.Failed("error -3")),
+            LogEvent.EffectChanged(41, SessionState.HeldByOther("no control")),
         ) +
             CarLink.entries.map { LogEvent.CarLinkSeen(it) } +
             CarEvidence.entries.map { LogEvent.CarDecided(inCar, it, 900.milliseconds) } +

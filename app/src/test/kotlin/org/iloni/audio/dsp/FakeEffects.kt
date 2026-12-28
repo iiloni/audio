@@ -16,6 +16,11 @@ class FakeEffects : SessionEffects {
 
     /** Sessions on which nothing can be created. */
     val refused = mutableSetOf<Int>()
+
+    /** Sessions with an effect of another app. */
+    val held = mutableSetOf<Int>()
+    var isLookingPossible = true
+    var failsToLook = false
     var refusesSilentSessions = false
     var refusesEnable = false
     var reported: Int? = 48_000
@@ -31,10 +36,12 @@ class FakeEffects : SessionEffects {
     override fun create(
         sessionId: Int,
         spec: EffectSpec,
+        onControlLost: () -> Unit,
     ): SessionEffect {
         val isSilent = sessionId in silentSessions
         if (!isSilent) log += "create $sessionId"
         if (sessionId in refused || (isSilent && refusesSilentSessions)) throw EffectException("refused")
+        if (sessionId in held) throw NoControlException("no control")
         check(alive.none { it.sessionId == sessionId }) { "Two effects on session $sessionId" }
         val bands = spec.bands
         val fits =
@@ -43,7 +50,14 @@ class FakeEffects : SessionEffects {
                 bands.postEqBands <= limits.postEqBands &&
                 bands.run { preEqBands + mbcBands + postEqBands } <= mostBandsTogether
         if (!fits && !dropsBandsSilently) throw EffectException("too many bands")
-        return FakeEffect(sessionId, spec.parameters.filter(::isKept)).also { created += it }
+        return FakeEffect(sessionId, spec.parameters.filter(::isKept), onControlLost).also { created += it }
+    }
+
+    override fun isHeldByOther(sessionId: Int): Boolean? =
+        if (failsToLook) throw EffectException("cannot look") else (sessionId in held).takeIf { isLookingPossible }
+
+    override fun restoreVolume(sessionIds: Set<Int>) {
+        log += "restore ${sessionIds.joinToString()}"
     }
 
     override fun newSilentSession(): Int = (1_000 + silentSessions.size).also { silentSessions += it }
@@ -61,6 +75,7 @@ class FakeEffects : SessionEffects {
     inner class FakeEffect(
         val sessionId: Int,
         parameters: List<EffectParameter>,
+        private val onControlLost: () -> Unit,
     ) : SessionEffect {
         private val kept = parameters.associate { it.place to clamp(it) }.toMutableMap()
         val writes = mutableListOf<EffectParameter>()
@@ -72,6 +87,13 @@ class FakeEffects : SessionEffects {
         /** Set to false for an effect that another app has had, even if it takes values again. */
         override var hasControl = true
         var refusesWrites = false
+
+        /** Another app creates one on the same session, which has a higher priority. */
+        fun takeOver() {
+            held += sessionId
+            hasControl = false
+            onControlLost()
+        }
 
         override fun enable() {
             if (refusesEnable) throw EffectException("not enabled")

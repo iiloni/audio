@@ -418,6 +418,91 @@ class EffectControllerTest {
         )
     }
 
+    private val held = SessionState.HeldByOther("no control")
+
+    @Test
+    fun `a session that another app holds is left alone and says so, and the others go on`() {
+        effects.held += 7
+        controller.apply(settings)
+        controller.setSessions(setOf(7, 8))
+        startLog()
+        repeat(5) { controller.lookAgain() }
+
+        assertEquals(mapOf(7 to held, 8 to SessionState.Processing()), state.sessions)
+        assertEquals("Only looked", emptyList<String>(), effects.log)
+    }
+
+    @Test
+    fun `it goes on once the other app has let go, and not in the moment that one replaces its effect`() {
+        effects.held += 7
+        controller.apply(settings)
+        attach(7)
+        startLog()
+
+        effects.held -= 7
+        controller.lookAgain()
+        effects.held += 7
+        controller.lookAgain()
+        effects.held -= 7
+        controller.lookAgain()
+        assertEquals(held, sessionState(7))
+        assertEquals(emptyList<String>(), effects.log)
+
+        controller.lookAgain()
+        assertEquals(SessionState.Processing(), sessionState(7))
+        assertEquals(listOf("create 7", "enable 7"), effects.log)
+    }
+
+    @Test
+    fun `it does not go on by itself where nobody can tell whether the session is free`() {
+        effects.held += 7
+        controller.apply(settings)
+        attach(7)
+        effects.held.clear()
+
+        effects.isLookingPossible = false
+        repeat(3) { controller.lookAgain() }
+        effects.failsToLook = true
+        repeat(3) { controller.lookAgain() }
+
+        assertEquals(held, sessionState(7))
+    }
+
+    @Test
+    fun `an effect that is taken over is given up, and its player gets its volume back until ours is there again`() {
+        controller.apply(settings)
+        attach(7)
+        attach(8)
+        controller.restoreVolumes()
+        startLog()
+
+        effects.alive.first { it.sessionId == 7 }.takeOver()
+        controller.restoreVolumes()
+        controller.lookAgain()
+        controller.restoreVolumes()
+        assertEquals(held, sessionState(7))
+        assertEquals(listOf("restore 7", "release 7", "create 7", "restore 7"), effects.log)
+
+        effects.held.clear()
+        repeat(2) { controller.lookAgain() }
+        startLog()
+        controller.restoreVolumes()
+        assertEquals(SessionState.Processing(), sessionState(7))
+        assertEquals("Nothing to bring back", emptyList<String>(), effects.log)
+    }
+
+    @Test
+    fun `a loss that is noticed another way first still brings the volume back`() {
+        controller.apply(settings)
+        attach(7)
+        effects.alive.single().takeOver()
+        attach(7)
+        startLog()
+        controller.restoreVolumes()
+
+        assertEquals(listOf("restore 7"), effects.log)
+    }
+
     private fun SessionState.withoutGain() =
         (this as SessionState.Processing).copy(
             adjustments = adjustments.filterNot { it.asked is EffectParameter.InputGain },
