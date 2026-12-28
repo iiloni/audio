@@ -29,6 +29,7 @@ class ProcessingService : Service() {
     private var lastStartId = 0
     private var work: Job? = null
     private var stopWhenOff: Job? = null
+    private var notificationUpdates: Job? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -49,7 +50,7 @@ class ProcessingService : Service() {
         stopWhenOff?.cancel()
         stopWhenOff =
             scope.launch {
-                container.settings.settings.first { !it.isProcessingOn }
+                container.settings.settings.first { it.isRead && !it.isProcessingOn }
                 stop()
             }
         return START_STICKY
@@ -57,13 +58,15 @@ class ProcessingService : Service() {
 
     override fun onDestroy() {
         scope.cancel()
+        container.notifications.hideRunning()
         processing.onServiceDestroyed()
         super.onDestroy()
     }
 
     /** Not stopSelf(): a start that is on its way would be lost with it, and Android would end the app for that. */
     private fun stop() {
-        stopSelfResult(lastStartId)
+        // Android takes the notification away, and an update after that would bring it back for good.
+        if (stopSelfResult(lastStartId)) notificationUpdates?.cancel()
     }
 
     private fun enterForeground(): Boolean =
@@ -87,7 +90,8 @@ class ProcessingService : Service() {
     }
 
     private suspend fun process() {
-        val notification =
+        notificationUpdates?.cancel()
+        notificationUpdates =
             scope.launch {
                 processing.state
                     // It does not show them, and an update brings back a notification that the user has swiped away.
@@ -106,7 +110,7 @@ class ProcessingService : Service() {
             processing.onServiceFailed(ServiceFailure.ERROR, e)
             stop()
         } finally {
-            notification.cancel()
+            notificationUpdates?.cancel()
         }
     }
 

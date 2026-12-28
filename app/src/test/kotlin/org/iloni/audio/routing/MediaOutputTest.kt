@@ -57,6 +57,6 @@ class MediaOutputTest {
         shadowOf(Looper.getMainLooper()).idle()
 
         assertEquals(MediaOutput.Kind.BLUETOOTH, first.output?.kind)
-        assertEquals(0, first.revision)
+        assertEquals(0, first.outputChanges)
     }
 }

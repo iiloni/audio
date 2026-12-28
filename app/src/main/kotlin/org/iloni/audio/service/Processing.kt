@@ -51,8 +51,19 @@ class Processing(
 
     private val isRunning get() = service.value == ProcessingStatus.Running
 
-    /** For a tap on the tile: off if it runs, and on in every other case, also after a failure. */
-    fun toggle(): Job = inOrder { if (isRunning) switchOff() else switchOn() }
+    /** From a start that Android has accepted until the service runs, or cannot. */
+    @Volatile
+    private var isStarting = false
+
+    /**
+     * For a tap on the tile: off if it runs or is about to, and on in every other case, also after a failure. By the setting
+     * too, as the service follows it a moment later, and a second tap can come before that.
+     */
+    fun toggle(): Job =
+        inOrder {
+            val isOn = settings.settings.first().isProcessingOn
+            if (isOn && (isRunning || isStarting)) switchOff() else switchOn()
+        }
 
     fun turnOn(): Job = inOrder { switchOn() }
 
@@ -67,10 +78,11 @@ class Processing(
      */
     fun startIfOn(): Job =
         inOrder {
-            if (!isRunning && settings.settings.first().isProcessingOn) start()
+            if (!isRunning && settings.settings.first().isProcessingOn) start(isAskedByUser = false)
         }
 
     internal fun onServiceRunning() {
+        isStarting = false
         service.value = ProcessingStatus.Running
         host.hideFailure()
     }
@@ -80,6 +92,7 @@ class Processing(
         cause: Exception,
     ) {
         Log.w(TAG, "The service is not running: $failure", cause)
+        isStarting = false
         service.value = ProcessingStatus.Failed(failure, cause.message ?: cause.toString())
         host.showFailure(failure)
     }
@@ -94,19 +107,23 @@ class Processing(
         if (!settings.settings.first().isProcessingOn) profile.setBypassed(false)
         settings.setProcessingOn(true)
         // Even if it seems to run: it can be about to stop, and a start then keeps it.
-        start()
+        start(isAskedByUser = true)
     }
 
     private suspend fun switchOff() {
         settings.setProcessingOn(false)
+        isStarting = false
         if (!isRunning) service.value = ProcessingStatus.Off
         host.hideFailure()
     }
 
-    private fun start() {
+    private fun start(isAskedByUser: Boolean) {
         try {
             host.start()
+            isStarting = true
         } catch (e: IllegalStateException) {
+            // Players can cause any number of these. The user knows already, and the first failure says more.
+            if (!isAskedByUser && service.value is ProcessingStatus.Failed) return
             onServiceFailed(ServiceFailure.START_REFUSED, e)
         }
     }

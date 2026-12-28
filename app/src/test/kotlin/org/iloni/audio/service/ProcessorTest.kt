@@ -36,7 +36,7 @@ class ProcessorTest {
     private val controller = EffectController(effects)
     private val targets = MutableStateFlow(players(7))
     private val profile = FakeProfile()
-    private val playback = MutableStateFlow(Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, revision = 0))
+    private val playback = MutableStateFlow(Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0, 0))
 
     private fun players(vararg ids: Int): EffectTargets = EffectTargets.Players(ids.map { AudioSession(it) })
 
@@ -117,11 +117,57 @@ class ProcessorTest {
             runCurrent()
             assertEquals(emptyList<String>(), effects.log)
             effects.reported = 44_100
-            playback.value = playback.value.copy(revision = 1)
+            playback.value = playback.value.copy(outputChanges = 1)
             runCurrent()
 
             assertEquals(listOf("release 7", "create 7", "enable 7"), effects.log)
             assertEquals(44_100, controller.state.value.rate.hz)
+        }
+
+    private fun TestScope.newPlayer() {
+        playback.value = playback.value.let { it.copy(newPlayers = it.newPlayers + 1) }
+        runCurrent()
+    }
+
+    @Test
+    fun `an effect is created again for the first players after it, and not for a game's every sound`() =
+        runTest {
+            start()
+            startLog()
+
+            repeat(3) { newPlayer() }
+            assertEquals(3, effects.log.count { it == "create 7" })
+            repeat(20) { newPlayer() }
+            assertEquals(3, effects.log.count { it == "create 7" })
+        }
+
+    @Test
+    fun `new players count again after another output, a new session and Resume`() =
+        runTest {
+            start()
+            repeat(5) { newPlayer() }
+
+            playback.value = playback.value.copy(outputChanges = 1)
+            runCurrent()
+            startLog()
+            newPlayer()
+            assertEquals(1, effects.log.count { it == "create 7" })
+
+            repeat(5) { newPlayer() }
+            targets.value = players(7, 9)
+            runCurrent()
+            startLog()
+            newPlayer()
+            assertEquals(1, effects.log.count { it == "create 9" })
+
+            repeat(5) { newPlayer() }
+            profile.setBypassed(true)
+            runCurrent()
+            profile.setBypassed(false)
+            runCurrent()
+            startLog()
+            newPlayer()
+            assertEquals(1, effects.log.count { it == "create 7" })
         }
 
     @Test
@@ -132,7 +178,7 @@ class ProcessorTest {
             runCurrent()
 
             effects.reported = 44_100
-            playback.value = playback.value.copy(revision = 1)
+            playback.value = playback.value.copy(outputChanges = 1)
             runCurrent()
             profile.setBypassed(false)
             runCurrent()

@@ -19,19 +19,17 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.TimeSource
 
 /** What the effects have to know about the sound that players make. */
 data class Playback(
     val output: MediaOutput?,
     /** How many players of media make sound now, of any app. */
     val activePlayers: Int,
-    /**
-     * Rises when an effect may be set up for another output than its sound has, and has to be created again:
-     * - Media has moved to another output. It rises once the move is over, so a little after [output] changes.
-     * - A player has started for the first time. An effect that was on its session before it had a track is set up for no
-     *   real output (docs/dsp-reference.md). Which session the player has is not known.
-     */
-    val revision: Int,
+    /** How often media has moved to another output. It rises once the move is over, so a little after [output] changes. */
+    val outputChanges: Int,
+    /** How many players have started for the first time since this is followed. Which session one has is not known. */
+    val newPlayers: Int,
 )
 
 /** Follows the devices and players of this device. It needs no permission. */
@@ -52,36 +50,57 @@ internal fun playback(
     changes: Flow<Unit>,
     output: () -> MediaOutput?,
     players: () -> Set<Any>,
+    time: TimeSource = TimeSource.Monotonic,
 ): Flow<Playback> =
     flow {
-        val known = HashSet<Any>()
+        val known = LinkedHashSet<Any>()
         var settled: MediaOutput? = null
+        var since = time.markNow()
         var last: Playback? = null
         changes
             .transformLatest {
-                emit(false)
+                emit(Unit)
                 // A device is announced before media has moved to it, and nothing announces the move itself.
                 for (wait in CHECK_AGAIN_AFTER) {
                     delay(wait)
-                    emit(true)
+                    emit(Unit)
                 }
-            }.collect { isSettled ->
+            }.collect {
                 val now = output()
                 val playing = players()
-                val hasNewPlayer = known.addAll(playing)
+                val new = playing - known
+                known += new
+                known.keepLatest(MAX_KNOWN_PLAYERS)
                 val before = last
-                val revision =
-                    when {
-                        before == null -> 0
-                        hasNewPlayer || (isSettled && now != settled) -> before.revision + 1
-                        else -> before.revision
+                val next =
+                    if (before == null) {
+                        settled = now
+                        Playback(now, playing.size, outputChanges = 0, newPlayers = 0)
+                    } else {
+                        if (now != before.output) since = time.markNow()
+                        // By the clock, and not by the checks above, which start over whenever a player starts or stops.
+                        val hasMoved = now != settled && since.elapsedNow() >= SETTLED_AFTER
+                        if (hasMoved) settled = now
+                        Playback(
+                            output = now,
+                            activePlayers = playing.size,
+                            outputChanges = before.outputChanges + if (hasMoved) 1 else 0,
+                            newPlayers = before.newPlayers + new.size,
+                        )
                     }
-                if (before == null || isSettled) settled = now
-                val next = Playback(now, playing.size, revision)
                 last = next
                 emit(next)
             }
     }.distinctUntilChanged()
+
+/** One that is forgotten only counts as new once more. */
+private fun MutableSet<Any>.keepLatest(count: Int) {
+    val oldest = iterator()
+    while (size > count) {
+        oldest.next()
+        oldest.remove()
+    }
+}
 
 private fun AudioManager.changes(): Flow<Unit> =
     callbackFlow {
@@ -115,4 +134,6 @@ private fun AudioManager.changes(): Flow<Unit> =
 /** Those that play on the output of media. A player that does not say what it is for counts as media. */
 private val MEDIA_USAGES = setOf(AudioAttributes.USAGE_MEDIA, AudioAttributes.USAGE_GAME, AudioAttributes.USAGE_UNKNOWN)
 
-private val CHECK_AGAIN_AFTER = listOf(1.seconds, 2.seconds)
+private val SETTLED_AFTER = 1.seconds
+private val CHECK_AGAIN_AFTER = listOf(SETTLED_AFTER, 2.seconds)
+private const val MAX_KNOWN_PLAYERS = 1_000

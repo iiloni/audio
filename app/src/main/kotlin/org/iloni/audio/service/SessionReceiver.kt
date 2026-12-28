@@ -13,8 +13,8 @@ class SessionReceiver : BroadcastReceiver() {
     ) {
         val announcement = intent.toSessionAnnouncement() ?: return
         val container = (context.applicationContext as AudioApplication).container
-        // Keeps the process until the change is saved and the service was asked for. The system also holds back the next broadcast until then, so
-        // a flood of them cannot pile up here.
+        // Keeps the process until the change is saved and the service was asked for. The system also holds back the next
+        // broadcast until then, so a flood of them cannot pile up here.
         val pending = goAsync()
         val saved = container.announcedSessions.announce(announcement)
         if (announcement is SessionAnnouncement.Opened) {

@@ -27,9 +27,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    /** Android always allows it while the app is on the screen, so a start that was refused is made up for here. */
-    override fun onStart() {
-        super.onStart()
+    /**
+     * Android always allows it while the app is on the screen, so a start that was refused is made up for here. Not in
+     * onStart, which a tap on the notification does not lead to while the app is open.
+     */
+    override fun onResume() {
+        super.onResume()
         (application as AudioApplication).container.processing.startIfOn()
     }
 

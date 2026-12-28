@@ -56,7 +56,7 @@ A start that is refused is caught, shown in a notification and on the tile, and 
 ### Players and outputs are followed without a permission
 
 `AudioDeviceCallback` and `AudioPlaybackCallback` say that something has changed, and `getAudioDevicesForAttributes` where media goes. The listener for exactly that is
-only for system apps. Nothing says when sound has moved to a new device, so the output is read again after one and three seconds, and the effects are created again once it has changed.
+only for system apps. Nothing says when sound has moved to a new device, so the output is read again after one and three seconds, and the effects are created again once another one has lasted a second. They are also created again for the first few players that start after an effect was created.
 
 ## Sources
 

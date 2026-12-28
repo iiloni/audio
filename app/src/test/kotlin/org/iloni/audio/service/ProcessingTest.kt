@@ -56,7 +56,7 @@ class ProcessingTest {
         ProcessingInput(
             EffectTargets.Players(listOf(AudioSession(7, "com.example.player"), AudioSession(9))),
             ActiveProcessing("Headphones", NeutralProfile.NEUTRAL, isBypassed),
-            Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0),
+            Playback(MediaOutput(MediaOutput.Kind.SPEAKER), 1, 0, 0),
         )
 
     @Test
@@ -125,6 +125,41 @@ class ProcessingTest {
             runCurrent()
             assertNull(host.shown)
             assertEquals(ProcessingStatus.Running, processing.state.value.status)
+        }
+
+    @Test
+    fun `a second tap undoes the first, even before the service has followed`() =
+        runTest {
+            val processing = processing()
+            processing.toggle()
+            processing.toggle()
+            assertFalse("Off again while it is starting", isOn)
+
+            processing.toggle()
+            processing.onServiceRunning()
+            processing.toggle()
+            assertFalse(isOn)
+            processing.toggle()
+            assertTrue("On again while it is stopping", isOn)
+            assertEquals(3, host.starts)
+        }
+
+    @Test
+    fun `players do not bring back a failure that the user has seen, or hide what it was`() =
+        runTest {
+            settings.setProcessingOn(true)
+            val processing = processing()
+            processing.onServiceFailed(ServiceFailure.ERROR, IllegalStateException("broken"))
+            host.shown = null
+            host.isRefusing = true
+
+            processing.startIfOn()
+            runCurrent()
+            assertNull(host.shown)
+            assertEquals(ProcessingStatus.Failed(ServiceFailure.ERROR, "broken"), processing.state.value.status)
+
+            processing.toggle()
+            assertEquals("A tap gets an answer", ServiceFailure.START_REFUSED, host.shown)
         }
 
     @Test

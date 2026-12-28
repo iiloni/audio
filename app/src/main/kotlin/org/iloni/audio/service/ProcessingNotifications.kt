@@ -38,6 +38,8 @@ class ProcessingNotifications(
 
     fun updateRunning(state: ProcessingState) = manager.notify(RUNNING_ID, running(state))
 
+    fun hideRunning() = manager.cancel(RUNNING_ID)
+
     /** Opening the app starts the service, so a tap is all it needs. */
     fun showFailure(failure: ServiceFailure) {
         val text =

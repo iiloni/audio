@@ -21,7 +21,7 @@ class PlaybackTest {
     private val seen = mutableListOf<Playback>()
 
     private fun TestScope.follow() {
-        backgroundScope.launch { playback(changes, { output }, { players }).collect { seen += it } }
+        backgroundScope.launch { playback(changes, { output }, { players }, testScheduler.timeSource).collect { seen += it } }
         runCurrent()
     }
 
@@ -35,27 +35,27 @@ class PlaybackTest {
     }
 
     @Test
-    fun `it starts with what is there, and nothing has to be created again for it`() =
+    fun `it starts with what is there, which is no change`() =
         runTest {
             players = setOf("music")
             follow()
             settle()
 
-            assertEquals(listOf(Playback(speaker, activePlayers = 1, revision = 0)), seen)
+            assertEquals(listOf(Playback(speaker, activePlayers = 1, outputChanges = 0, newPlayers = 0)), seen)
         }
 
     @Test
-    fun `another output is told at once, and the effects follow when the move is over`() =
+    fun `another output is told at once, and counts as a change when the move is over`() =
         runTest {
             follow()
             settle()
 
             change { output = headphones }
-            assertEquals(Playback(headphones, 0, revision = 0), seen.last())
+            assertEquals(Playback(headphones, 0, outputChanges = 0, newPlayers = 0), seen.last())
             advanceTimeBy(1_100)
-            assertEquals(Playback(headphones, 0, revision = 1), seen.last())
+            assertEquals(Playback(headphones, 0, outputChanges = 1, newPlayers = 0), seen.last())
             settle()
-            assertEquals(1, seen.last().revision)
+            assertEquals(1, seen.last().outputChanges)
         }
 
     @Test
@@ -68,7 +68,22 @@ class PlaybackTest {
             output = headphones
             settle()
 
-            assertEquals(Playback(headphones, 0, revision = 1), seen.last())
+            assertEquals(Playback(headphones, 0, outputChanges = 1, newPlayers = 0), seen.last())
+        }
+
+    @Test
+    fun `players that start and stop all the time do not hold a change of output back`() =
+        runTest {
+            follow()
+            settle()
+
+            change { output = headphones }
+            repeat(10) {
+                advanceTimeBy(200)
+                change { players = if (players.isEmpty()) setOf("game") else emptySet() }
+            }
+
+            assertEquals(1, seen.last().outputChanges)
         }
 
     @Test
@@ -81,7 +96,7 @@ class PlaybackTest {
             change { output = headphones.copy(deviceIds = setOf(41)) }
             settle()
 
-            assertEquals(1, seen.last().revision)
+            assertEquals(1, seen.last().outputChanges)
         }
 
     @Test
@@ -95,21 +110,21 @@ class PlaybackTest {
             change { output = speaker }
             settle()
 
-            assertEquals(Playback(speaker, 0, revision = 0), seen.last())
+            assertEquals(Playback(speaker, 0, outputChanges = 0, newPlayers = 0), seen.last())
         }
 
     @Test
-    fun `a player's first start counts, and pausing and resuming do not`() =
+    fun `a player is new when it starts for the first time, and not when it resumes`() =
         runTest {
             follow()
 
             change { players = setOf("music") }
-            assertEquals(Playback(speaker, 1, revision = 1), seen.last())
+            assertEquals(Playback(speaker, 1, outputChanges = 0, newPlayers = 1), seen.last())
             change { players = emptySet() }
-            assertEquals(Playback(speaker, 0, revision = 1), seen.last())
+            assertEquals(Playback(speaker, 0, outputChanges = 0, newPlayers = 1), seen.last())
             change { players = setOf("music") }
-            assertEquals(Playback(speaker, 1, revision = 1), seen.last())
+            assertEquals(Playback(speaker, 1, outputChanges = 0, newPlayers = 1), seen.last())
             change { players = setOf("music", "video") }
-            assertEquals(Playback(speaker, 2, revision = 2), seen.last())
+            assertEquals(Playback(speaker, 2, outputChanges = 0, newPlayers = 2), seen.last())
         }
 }

@@ -56,7 +56,7 @@ class Processor(
         }
 
     private suspend fun follow() {
-        var revision: Int? = null
+        val effectsAge = EffectsAge()
         combine(targets, profile.current, playback, ::ProcessingInput)
             .onEach { mutableInput.value = it }
             // Whatever is out of date by the time the controller is free is skipped.
@@ -67,9 +67,42 @@ class Processor(
                     controller.setSessions(input.targets.sessionIds)
                     controller.apply(input.active.settings.takeUnless { input.active.isBypassed })
                     // While bypassed too, as the controller keeps the output's rate for when it goes on.
-                    if (revision != null && revision != input.playback.revision) controller.outputChanged()
-                    revision = input.playback.revision
+                    if (effectsAge.areOutdatedBy(input)) controller.outputChanged()
                 }
             }
+    }
+}
+
+/**
+ * Knows when the effects may be set up for another output than their sound has, and have to be created again: after a
+ * change of output, and when a player starts for the first time after an effect was created. An effect that is on its
+ * session before the player has a track is set up for no real output (docs/dsp-reference.md).
+ *
+ * As nothing says which session a new player has, the first few count for every session. Not all: some games have a new
+ * player for each sound, and each time the processing of all other sound would have a gap.
+ */
+private class EffectsAge {
+    private var last: ProcessingInput? = null
+
+    /** For each session with an effect, how many new players may still be its own. */
+    private val awaited = HashMap<Int, Int>()
+
+    fun areOutdatedBy(input: ProcessingInput): Boolean {
+        val before = last
+        last = input
+        val hasMoved = before != null && before.playback.outputChanges != input.playback.outputChanges
+        val hasNewPlayer = before != null && before.playback.newPlayers != input.playback.newPlayers
+        val hasAllNew = hasMoved || input.active.isBypassed
+        if (hasAllNew) awaited.clear()
+        awaited.keys.retainAll(input.targets.sessionIds)
+
+        val isAwaited = hasNewPlayer && awaited.values.any { it > 0 }
+        if (hasNewPlayer) awaited.replaceAll { _, left -> maxOf(left - 1, 0) }
+        input.targets.sessionIds.forEach { awaited.putIfAbsent(it, AWAITED_PLAYERS) }
+        return hasMoved || isAwaited
+    }
+
+    private companion object {
+        const val AWAITED_PLAYERS = 3
     }
 }

@@ -5,7 +5,6 @@ import androidx.datastore.core.IOException
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
@@ -20,6 +19,8 @@ import kotlin.time.Duration.Companion.seconds
 
 /** What the user has set for the whole app, rather than in a profile. A new setting is a field with its default here. */
 data class AppSettings(
+    /** False for the defaults that stand in for settings that cannot be read, which say nothing about what the user wants. */
+    val isRead: Boolean = true,
     /** Whether the service should run. Off until the user turns it on. */
     val isProcessingOn: Boolean = false,
     /** Whether the running service leaves the sound alone. */
@@ -57,18 +58,18 @@ class DataStoreSettingsRepository(
             var known = false
             emitAll(
                 store.data
+                    .map(::toSettings)
                     .onEach { known = true }
                     .retryWhen { cause, attempt ->
                         if (cause !is IOException) return@retryWhen false
                         // A default can switch what gets an effect, so it is the last resort and never replaces a known value.
-                        if (attempt == QUICK_RETRIES && !known) emit(emptyPreferences())
+                        if (attempt == QUICK_RETRIES && !known) emit(AppSettings(isRead = false))
                         // Go on trying: whoever collects this does so for as long as the process lives.
                         delay(if (attempt < QUICK_RETRIES) QUICK_RETRY_AFTER else RETRY_AFTER)
                         true
                     },
             )
-        }.map(::toSettings)
-            .distinctUntilChanged()
+        }.distinctUntilChanged()
 
     override suspend fun setProcessingOn(on: Boolean) {
         store.edit { it[PROCESSING_ON] = on }

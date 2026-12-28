@@ -110,7 +110,12 @@ class DataStoreSettingsRepositoryTest {
     @Test
     fun `settings that stay unreadable are the defaults until they can be read`() =
         runTest {
-            assertEquals(listOf(false, true), seen(storeReading(fail, fail, fail, fail, fail, { emit(on) })))
+            val store = storeReading(fail, fail, fail, fail, fail, { emit(on) })
+
+            assertEquals(
+                listOf(AppSettings(isRead = false), AppSettings(legacyMode = true)),
+                DataStoreSettingsRepository(store).settings.toList(),
+            )
         }
 
     @Test

@@ -136,6 +136,7 @@ class ProcessingServiceTest {
         await("It stops itself") { shadowOf(controller.get()).isStoppedBySelf }
         controller.destroy()
         service = null
+        assertNull(shown())
 
         await("The effect is released") {
             container.effectController.state.value.sessions
