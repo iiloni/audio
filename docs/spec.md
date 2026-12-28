@@ -114,7 +114,10 @@ app creates 0–60, 60–150 and 150 Hz upwards, all enabled, and makes the fill
 ### 3.5 Finding sessions
 
 1. **Without ADB, for everyone:** the broadcasts `ACTION_OPEN_AUDIO_EFFECT_CONTROL_SESSION` and `ACTION_CLOSE_AUDIO_EFFECT_CONTROL_SESSION`. For apps that send
-   none, an optional legacy mode attaches to the global mix (session 0).
+   none, an optional legacy mode attaches to the global mix (session 0) **(probe)**. It is off by default and replaces the players' own sessions rather
+   than joining them, as their sound would otherwise be processed twice.
+   - Any app can send these broadcasts, so the package in them is only a label, session 0 is refused, and at most 16 sessions are kept.
+   - Open sessions are saved until the device restarts, because a player announces each only once and the app's process can end while it plays.
 2. **Enhanced, with Shizuku or one ADB command:** a `NotificationListenerService` and `android.permission.DUMP` to read the active sessions from `dumpsys
    media.audio_flinger`. The parser is a module of its own and returns nothing for what it does not recognize, as the format changes between
    versions.
