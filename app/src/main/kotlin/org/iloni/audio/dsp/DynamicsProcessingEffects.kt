@@ -13,9 +13,8 @@ class DynamicsProcessingEffects(
         sessionId: Int,
         spec: EffectSpec,
     ): SessionEffect {
-        // If this throws, the native effect is released only by the garbage collector: there is no object to call.
-        val effect = refusable("create") { DynamicsProcessing(PRIORITY, sessionId, spec.toConfig()) }
-        val created = DynamicsProcessingEffect(effect)
+        val created = DynamicsProcessingEffect(createNew(sessionId, spec.toConfig()))
+        val effect = created.effect
         try {
             // Channels beyond the two in the config are copies of the right one, with its balance.
             if (refusable("count channels") { effect.channelCount } != CHANNELS) created.write(spec.inputGain)
@@ -24,6 +23,30 @@ class DynamicsProcessingEffects(
             throw e
         }
         return created
+    }
+
+    /**
+     * When Android ends this app, its effect stays on the player's session, and the first one created there afterwards is that
+     * same one again, still on. Setting it up anew makes it forget the volume, which it applies itself, and nobody tells it
+     * again until the volume changes: the player is at full volume until then (measured on Android 16's emulator). Releasing
+     * it takes it off the session, so that the next one is really new.
+     */
+    private fun createNew(
+        sessionId: Int,
+        config: DynamicsProcessing.Config,
+    ): DynamicsProcessing {
+        // If this throws, the native effect is released only by the garbage collector: there is no object to call.
+        val first = refusable("create") { DynamicsProcessing(PRIORITY, sessionId, config) }
+        // A new one is off until it is enabled.
+        val isLeftOver =
+            try {
+                first.enabled
+            } catch (_: IllegalStateException) {
+                false
+            }
+        if (!isLeftOver) return first
+        first.release()
+        return refusable("create again") { DynamicsProcessing(PRIORITY, sessionId, config) }
     }
 
     override fun newSilentSession(): Int = audioManager.generateAudioSessionId()
