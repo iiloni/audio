@@ -166,8 +166,10 @@ private class AppSettingsDto(
     val legacyMode: Boolean,
     val theme: ThemeMode,
     val dynamicColor: Boolean,
+    val autoSwitch: Boolean,
 ) {
-    fun toSettings() = BackupSettings(defaultProfile, AppSettings(legacyMode, Appearance(theme, dynamicColor)))
+    fun toSettings() =
+        BackupSettings(defaultProfile, AppSettings(legacyMode, Appearance(theme, dynamicColor), autoSwitch))
 
     companion object {
         fun of(settings: BackupSettings) =
@@ -177,6 +179,7 @@ private class AppSettingsDto(
                     legacyMode = legacyMode,
                     theme = appearance.themeMode,
                     dynamicColor = appearance.useDynamicColor,
+                    autoSwitch = isAutoSwitchOn,
                 )
             }
     }

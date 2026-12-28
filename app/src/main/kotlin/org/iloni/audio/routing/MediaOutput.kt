@@ -1,6 +1,8 @@
 package org.iloni.audio.routing
 
+import android.media.AudioAttributes
 import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.os.Build
 
 /** Where media plays now, as far as the audio system tells. It does not know cars, or which profile belongs to it. */
@@ -10,13 +12,24 @@ data class MediaOutput(
     val name: String? = null,
     /** The system's numbers for the devices. They are new after each connection, so they tell a change and no identity. */
     val deviceIds: Set<Int> = emptySet(),
+    /** Only for Bluetooth, and only with the permission: Android hides a part of it otherwise. */
+    val address: BluetoothAddress? = null,
 ) {
-    enum class Kind { SPEAKER, WIRED, BLUETOOTH, OTHER }
+    /** The one that counts first, if there are several at once (docs/spec.md, 4.2). */
+    enum class Kind { WIRED, BLUETOOTH, SPEAKER, OTHER }
 }
 
-/** The output these devices are together, or null if there are none. The first one gives it its name. */
+/** The devices that media plays on now. If Android names none, it is the most likely kind of those that are connected. */
+internal fun AudioManager.mediaOutput(media: AudioAttributes): MediaOutput? {
+    val named = getAudioDevicesForAttributes(media)
+    if (named.isNotEmpty()) return named.toMediaOutput()
+    val connected = getDevices(AudioManager.GET_DEVICES_OUTPUTS).groupBy { it.kind }
+    return connected.minByOrNull { (kind) -> kind }?.value?.toMediaOutput()
+}
+
+/** The output these devices are together, or null if there are none. The one whose kind counts first gives it its name. */
 internal fun List<AudioDeviceInfo>.toMediaOutput(): MediaOutput? {
-    val main = firstOrNull() ?: return null
+    val main = minByOrNull { it.kind } ?: return null
     val kind = main.kind
     val canHaveName = kind == MediaOutput.Kind.BLUETOOTH || main.type in USB_TYPES
     return MediaOutput(
@@ -24,6 +37,7 @@ internal fun List<AudioDeviceInfo>.toMediaOutput(): MediaOutput? {
         // The platform gives the phone's model to a device without a name.
         name = main.productName?.toString()?.takeIf { canHaveName && it.isNotBlank() && it != Build.MODEL },
         deviceIds = mapTo(LinkedHashSet()) { it.id },
+        address = if (kind == MediaOutput.Kind.BLUETOOTH) BluetoothAddress.parse(main.address) else null,
     )
 }
 

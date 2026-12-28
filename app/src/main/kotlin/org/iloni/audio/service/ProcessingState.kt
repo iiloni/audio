@@ -1,7 +1,7 @@
 package org.iloni.audio.service
 
 import org.iloni.audio.dsp.SessionState
-import org.iloni.audio.routing.MediaOutput
+import org.iloni.audio.routing.DetectedOutput
 
 /** What happens to the sound now, for the screens, the notification, the tile and Diagnostics. */
 data class ProcessingState(
@@ -11,7 +11,7 @@ data class ProcessingState(
     /** Whether Resume has a profile to go back to. */
     val canResume: Boolean = false,
     /** Null while it is unknown, which it always is without the service. */
-    val output: MediaOutput? = null,
+    val output: DetectedOutput? = null,
     /** The sessions the service follows, with what became of the effect on each. */
     val sessions: List<ProcessedSession> = emptyList(),
 )

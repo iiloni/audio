@@ -23,6 +23,8 @@ data class AppSettings(
     /** One effect on the global mix, for players that announce no session (docs/spec.md, 3.5). */
     val legacyMode: Boolean = false,
     val appearance: Appearance = Appearance(),
+    /** Whether the output chooses the profile. */
+    val isAutoSwitchOn: Boolean = true,
     /** Whether the service should run. Off until the user turns it on. This is not in backups, like all below. */
     val isProcessingOn: Boolean = false,
     /** The last active profile that was not Bypass, which Resume goes back to. */
@@ -43,6 +45,9 @@ interface SettingsRepository {
 
     /** Throws like [setProcessingOn]. */
     suspend fun setLegacyMode(on: Boolean)
+
+    /** Throws like [setProcessingOn]. */
+    suspend fun setAutoSwitchOn(on: Boolean)
 
     /** Throws like [setProcessingOn]. */
     suspend fun setThemeMode(mode: ThemeMode)
@@ -87,6 +92,10 @@ class DataStoreSettingsRepository(
         store.edit { it[LEGACY_MODE] = on }
     }
 
+    override suspend fun setAutoSwitchOn(on: Boolean) {
+        store.edit { it[AUTO_SWITCH] = on }
+    }
+
     override suspend fun setThemeMode(mode: ThemeMode) {
         store.edit { it[THEME_MODE] = mode.name }
     }
@@ -100,6 +109,7 @@ class DataStoreSettingsRepository(
             it[LEGACY_MODE] = settings.legacyMode
             it[THEME_MODE] = settings.appearance.themeMode.name
             it[DYNAMIC_COLOR] = settings.appearance.useDynamicColor
+            it[AUTO_SWITCH] = settings.isAutoSwitchOn
         }
     }
 
@@ -112,6 +122,7 @@ class DataStoreSettingsRepository(
                     themeMode = ThemeMode.entries.find { it.name == stored[THEME_MODE] } ?: defaults.themeMode,
                     useDynamicColor = stored[DYNAMIC_COLOR] ?: defaults.useDynamicColor,
                 ),
+            isAutoSwitchOn = stored[AUTO_SWITCH] ?: true,
             isProcessingOn = stored[PROCESSING_ON] ?: false,
             lastProfile = stored[LAST_PROFILE]?.let(::ProfileId),
         )
@@ -121,6 +132,7 @@ class DataStoreSettingsRepository(
         val PROCESSING_ON = booleanPreferencesKey("processing_on")
         val LAST_PROFILE = longPreferencesKey("last_profile")
         val LEGACY_MODE = booleanPreferencesKey("legacy_mode")
+        val AUTO_SWITCH = booleanPreferencesKey("auto_switch")
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val DYNAMIC_COLOR = booleanPreferencesKey("dynamic_color")
         const val QUICK_RETRIES = 3L

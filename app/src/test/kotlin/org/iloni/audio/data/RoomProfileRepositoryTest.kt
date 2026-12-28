@@ -44,6 +44,8 @@ class RoomProfileRepositoryTest {
 
         override suspend fun setLegacyMode(on: Boolean) = error("unused")
 
+        override suspend fun setAutoSwitchOn(on: Boolean) = error("unused")
+
         override suspend fun setThemeMode(mode: ThemeMode) = error("unused")
 
         override suspend fun setUseDynamicColor(on: Boolean) = error("unused")

@@ -25,6 +25,8 @@ class FakeSettings(
 
     override suspend fun setLegacyMode(on: Boolean) = change { it.copy(legacyMode = on) }
 
+    override suspend fun setAutoSwitchOn(on: Boolean) = change { it.copy(isAutoSwitchOn = on) }
+
     override suspend fun setThemeMode(mode: ThemeMode) =
         change { it.copy(appearance = it.appearance.copy(themeMode = mode)) }
 
@@ -32,5 +34,11 @@ class FakeSettings(
         change { it.copy(appearance = it.appearance.copy(useDynamicColor = on)) }
 
     override suspend fun replaceAll(settings: AppSettings) =
-        change { it.copy(legacyMode = settings.legacyMode, appearance = settings.appearance) }
+        change {
+            it.copy(
+                legacyMode = settings.legacyMode,
+                appearance = settings.appearance,
+                isAutoSwitchOn = settings.isAutoSwitchOn,
+            )
+        }
 }

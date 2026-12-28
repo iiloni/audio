@@ -41,7 +41,7 @@ fun ProfilePill(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            OutputIcon(state.output)
+            OutputIcon(state)
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = state.profileName(),
@@ -74,7 +74,7 @@ fun ProfileRailPill(
             verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            OutputIcon(state.output)
+            OutputIcon(state)
             Text(
                 text = state.profileName(),
                 textAlign = TextAlign.Center,
@@ -103,10 +103,10 @@ private fun PillSurface(
 ) {
     val description =
         stringResource(
-            if (state.newOutput == null) {
-                R.string.profile_pill_description
-            } else {
+            if (state.needsAttention) {
                 R.string.profile_pill_description_new_output
+            } else {
+                R.string.profile_pill_description
             },
             state.profileName(),
             state.outputName(),
@@ -130,15 +130,9 @@ private fun PillSurface(
 
 /** The kind of output, with a dot on one that isn't recognized. */
 @Composable
-private fun OutputIcon(output: OutputItem?) {
-    BadgedBox(badge = {
-        if (output?.isRecognized ==
-            false
-        ) {
-            Badge(containerColor = MaterialTheme.colorScheme.tertiary)
-        }
-    }) {
-        Icon(painterResource(output?.kind?.icon ?: R.drawable.ic_output_none), contentDescription = null)
+private fun OutputIcon(state: ProfileSwitcherState) {
+    BadgedBox(badge = { if (state.needsAttention) Badge(containerColor = MaterialTheme.colorScheme.tertiary) }) {
+        Icon(painterResource(state.output?.kind?.icon ?: R.drawable.ic_output_none), contentDescription = null)
     }
 }
 

@@ -15,8 +15,11 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.transformLatest
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.TimeSource
@@ -32,12 +35,16 @@ data class Playback(
     val newPlayers: Int,
 )
 
-/** Follows the devices and players of this device. It needs no permission. */
-fun AudioManager.playback(): Flow<Playback> {
+/**
+ * Follows the devices and players of this device. It needs no permission, and without one for Bluetooth there are no addresses.
+ *
+ * @param alsoAfter anything else that can change what Android tells, such as that permission.
+ */
+fun AudioManager.playback(alsoAfter: Flow<*> = emptyFlow<Unit>()): Flow<Playback> {
     val media = AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA).build()
     return playback(
-        changes = changes(),
-        output = { getAudioDevicesForAttributes(media).toMediaOutput() },
+        changes = merge(changes(), alsoAfter.map {}),
+        output = { mediaOutput(media) },
         // For an app without privileges the system lists only those that are playing, without saying whose they are.
         // Two such entries are equal if they are the same player (AOSP: AudioPlaybackConfiguration.java).
         players = { activePlaybackConfigurations.filterTo(HashSet()) { it.audioAttributes.usage in MEDIA_USAGES } },

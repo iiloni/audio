@@ -111,13 +111,12 @@ internal fun ProfileSwitcher(
                     },
                 )
             }
-            if (state.canAutoSwitch) {
-                AutoSwitchRow(
-                    isOn = state.isAutoSwitchOn,
-                    onChange = actions.onAutoSwitchChange,
-                    enabled = state.profiles.isNotEmpty(),
-                )
-            }
+            state.hint?.let { HintCard(it, onAllowBluetooth = actions.onAllowBluetooth) }
+            AutoSwitchRow(
+                isOn = state.isAutoSwitchOn,
+                onChange = actions.onAutoSwitchChange,
+                enabled = state.profiles.isNotEmpty(),
+            )
             if (state.profiles.isEmpty()) {
                 Text(
                     text = stringResource(R.string.switcher_empty),
@@ -198,6 +197,23 @@ private fun NewOutputCard(
                 ) {
                     Text(stringResource(R.string.create_profile))
                 }
+            }
+        }
+    }
+}
+
+/** What would help to recognize the output. */
+@Composable
+private fun HintCard(
+    hint: OutputHint,
+    onAllowBluetooth: () -> Unit,
+) {
+    Card(shape = MaterialTheme.shapes.large) {
+        Column(modifier = Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(stringResource(hint.title), style = MaterialTheme.typography.titleMedium)
+            Text(stringResource(hint.text), style = MaterialTheme.typography.bodyMedium)
+            if (hint.asksForBluetooth) {
+                Button(onClick = onAllowBluetooth) { Text(stringResource(R.string.allow_bluetooth)) }
             }
         }
     }

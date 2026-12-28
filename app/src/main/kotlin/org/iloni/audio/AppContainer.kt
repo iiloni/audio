@@ -19,14 +19,17 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.shareIn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.job
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import org.iloni.audio.autoeq.AutoEqCatalog
 import org.iloni.audio.autoeq.AutoEqDatabase
 import org.iloni.audio.autoeq.GraphicEqImporter
 import org.iloni.audio.autoeq.RoomAutoEqCatalog
 import org.iloni.audio.data.BackupFiles
+import org.iloni.audio.data.DataStoreLastOutputRepository
 import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
 import org.iloni.audio.data.ProfileRepository
@@ -34,10 +37,18 @@ import org.iloni.audio.data.RoomProfileRepository
 import org.iloni.audio.data.SettingsRepository
 import org.iloni.audio.data.UserDatabase
 import org.iloni.audio.diagnostics.AppInfo
+import org.iloni.audio.diagnostics.EventLog
 import org.iloni.audio.dsp.DynamicsProcessingEffects
 import org.iloni.audio.dsp.EffectController
 import org.iloni.audio.routing.AndroidPairedDevices
+import org.iloni.audio.routing.BluetoothAccess
+import org.iloni.audio.routing.CarSearch
+import org.iloni.audio.routing.OutputDetector
 import org.iloni.audio.routing.PairedDevices
+import org.iloni.audio.routing.Router
+import org.iloni.audio.routing.boundCars
+import org.iloni.audio.routing.carLink
+import org.iloni.audio.routing.connectedDevices
 import org.iloni.audio.routing.playback
 import org.iloni.audio.service.ActiveProfile
 import org.iloni.audio.service.AndroidServiceHost
@@ -55,6 +66,7 @@ import org.iloni.audio.service.SelectedProfile
 import org.iloni.audio.service.ShizukuApp
 import org.iloni.audio.service.allSessions
 import org.iloni.audio.service.effectTargets
+import org.iloni.audio.service.logTo
 
 /**
  * What lives as long as the process, wired by hand (docs/decisions/0001-architecture.md).
@@ -68,6 +80,9 @@ class AppContainer(
     private val appContext = context.applicationContext
     private val audioManager by lazy { appContext.getSystemService(AudioManager::class.java) }
     private val scope by lazy { CoroutineScope(SupervisorJob() + Dispatchers.Default) }
+
+    /** What happened to outputs, profiles and sessions, for Diagnostics. */
+    val eventLog: EventLog by lazy { EventLog() }
 
     val appInfo: AppInfo by lazy { AppInfo.of(appContext) }
 
@@ -84,6 +99,24 @@ class AppContainer(
     val backupFiles: BackupFiles by lazy { BackupFiles(appContext.contentResolver) }
 
     val pairedDevices: PairedDevices by lazy { AndroidPairedDevices(appContext) }
+
+    val bluetoothAccess: BluetoothAccess by lazy { BluetoothAccess(appContext) }
+
+    /** Shared, but starts anew when nobody has followed it for a while: an old output must not count as the present one. */
+    private val playback by lazy {
+        audioManager
+            .playback(alsoAfter = bluetoothAccess.isGranted)
+            .shareIn(scope, SharingStarted.WhileSubscribed(replayExpirationMillis = 0), replay = 1)
+    }
+
+    /** Knows the output and selects its profile, while the service or the app on the screen follows it. */
+    val router: Router by lazy {
+        val devices = connectedDevices(appContext, bluetoothAccess.isGranted)
+        val carSearch = CarSearch(devices, profiles.library.map { it.boundCars }, eventLog)
+        val detector = OutputDetector(playback.map { it.output }, carLink(appContext), carSearch, eventLog)
+        val lastOutput = DataStoreLastOutputRepository(preferences("routing"))
+        Router(detector.detections, profiles, settings, lastOutput, eventLog, scope)
+    }
 
     val announcedSessions: AnnouncedSessions by lazy {
         AnnouncedSessions(DataStoreSessionRepository(preferences("sessions"), ::bootCount), scope)
@@ -112,7 +145,7 @@ class AppContainer(
     val effectController: EffectController by lazy { EffectController(DynamicsProcessingEffects(audioManager)) }
 
     val processor: Processor by lazy {
-        Processor(effectController, effectTargets, activeProfile, audioManager.playback())
+        Processor(effectController, effectTargets, activeProfile, playback, router.output)
     }
 
     val notifications: ProcessingNotifications by lazy { ProcessingNotifications(appContext) }
@@ -121,6 +154,7 @@ class AppContainer(
     val processing: Processing by lazy {
         val host = AndroidServiceHost(appContext, notifications)
         Processing(settings, activeProfile, processor.input, effectController.state, host, scope)
+            .also { scope.launch { it.state.logTo(eventLog) } }
     }
 
     /** Ends all work, and waits for what is under way. Only for tests: on a device it ends with the process. */

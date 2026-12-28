@@ -4,6 +4,7 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.iloni.audio.dsp.AutoEqSettings
@@ -87,7 +88,18 @@ internal class StoredFormat(
         /** Android cannot read a row of 2 MB back. The longest `GraphicEQ:` file that can be imported makes half of this. */
         const val MAX_SETTINGS_BYTES = 1_000_000
 
-        private val UPGRADES = emptyList<FormatUpgrade>()
+        private val UPGRADES =
+            listOf(
+                // 2: automatic switching. Only backups have it.
+                FormatUpgrade(backup = { old ->
+                    val settings = old["settings"] as? JsonObject
+                    if (settings == null) {
+                        old
+                    } else {
+                        JsonObject(old + ("settings" to JsonObject(settings + ("autoSwitch" to JsonPrimitive(true)))))
+                    }
+                }),
+            )
 
         val json = Json
     }
