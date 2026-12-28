@@ -109,6 +109,13 @@ class ValueSpecTest {
         }
 
     @Test
+    fun `a drag comes back to a start that is less round than its steps`() {
+        assertEquals(3.3f, ValueSpec.EqBand.roundInDrag(3.4f, start = 3.3f))
+        assertEquals(4f, ValueSpec.EqBand.roundInDrag(3.8f, start = 3.3f))
+        assertEquals(3f, ValueSpec.EqBand.roundInDrag(3.1f, start = 3.3f))
+    }
+
+    @Test
     fun `only gains have a plus, and zero has no sign`() {
         assertEquals("+3.5", ValueUnit.Gain.number(3.5f, Locale.US))
         assertEquals("0.0", ValueUnit.Gain.number(-0.01f, Locale.US))

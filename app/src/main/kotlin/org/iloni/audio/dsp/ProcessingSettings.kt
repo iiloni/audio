@@ -164,19 +164,65 @@ enum class DynamicsPreset(
     ),
 }
 
-/** Ten bands an octave apart, joined into one smooth curve. */
+/**
+ * Ten bands an octave apart, joined into one smooth curve. Either a preset is chosen or Custom, the user's own gains, which are
+ * kept while a preset is. Gains without a word about that are the preset that has them, or else Custom.
+ */
 data class GraphicEqSettings(
     val isOn: Boolean = true,
-    /** One gain for each of [CENTERS_HZ]. */
+    /** What is heard: one gain for each of [CENTERS_HZ]. */
     val gainsDb: List<Float> = GraphicEqPreset.FLAT.gainsDb,
+    /** The preset chosen last, also once its gains [were edited][isEdited]. Null while Custom is chosen. */
+    val preset: GraphicEqPreset? = GraphicEqPreset.entries.find { it.gainsDb == gainsDb },
+    /** The user's own gains, or null until there are any. */
+    val customDb: List<Float>? = if (preset == null) gainsDb else null,
 ) {
     init {
-        require(gainsDb.size == CENTERS_HZ.size) { "${gainsDb.size} gains for ${CENTERS_HZ.size} bands" }
-        require(gainsDb.all { it in GAIN_RANGE_DB }) { "Gain out of range: $gainsDb dB" }
+        for (gains in listOfNotNull(gainsDb, customDb)) {
+            require(gains.size == CENTERS_HZ.size) { "${gains.size} gains for ${CENTERS_HZ.size} bands" }
+            require(gains.all { it in GAIN_RANGE_DB }) { "Gain out of range: $gains dB" }
+        }
+        require(preset != null || gainsDb == customDb) { "Custom is chosen but has other gains" }
     }
 
-    val preset: GraphicEqPreset?
-        get() = GraphicEqPreset.entries.find { it.gainsDb == gainsDb }
+    /** Whether the gains are no longer the [preset]'s: edited, or from a version of the app that had others for it. */
+    val isEdited: Boolean
+        get() = preset != null && preset.gainsDb != gainsDb
+
+    /** Whether there are edited gains that are not saved, and a Custom that they would replace. */
+    val canReplaceCustom: Boolean
+        get() = isEdited && customDb != null
+
+    /** Drops edits that were not saved as Custom. */
+    fun withPreset(preset: GraphicEqPreset): GraphicEqSettings = copy(gainsDb = preset.gainsDb, preset = preset)
+
+    /** Brings the user's own gains back. Without any, they begin as what is heard now. */
+    fun withCustom(): GraphicEqSettings {
+        val own = customDb ?: gainsDb
+        return copy(gainsDb = own, preset = null, customDb = own)
+    }
+
+    /** Makes what is heard now the user's own gains. */
+    fun replacingCustom(): GraphicEqSettings = copy(preset = null, customDb = gainsDb)
+
+    /**
+     * One band edited. That changes Custom while it is chosen, and creates it if there is none, but never touches one while a
+     * preset is chosen.
+     *
+     * [began] is what a drag began with: when it is back there, nothing was edited.
+     */
+    fun withBand(
+        band: Int,
+        gainDb: Float,
+        began: GraphicEqSettings = this,
+    ): GraphicEqSettings {
+        val gains = gainsDb.mapIndexed { i, old -> if (i == band) gainDb.coerceIn(GAIN_RANGE_DB) else old }
+        return when {
+            gains == began.gainsDb -> copy(gainsDb = gains, preset = began.preset, customDb = began.customDb)
+            preset != null && customDb != null -> copy(gainsDb = gains)
+            else -> copy(gainsDb = gains, preset = null, customDb = gains)
+        }
+    }
 
     /** Meets every band's gain at its center. */
     val curve: EqCurve
@@ -188,6 +234,10 @@ data class GraphicEqSettings(
     }
 }
 
+/**
+ * Profiles keep the gains they have. So one with a preset that gets other values here sounds as before, and shows it as edited
+ * until it is chosen again. How presets are stored is in `SettingsJson.kt`.
+ */
 enum class GraphicEqPreset(
     val gainsDb: List<Float>,
 ) {

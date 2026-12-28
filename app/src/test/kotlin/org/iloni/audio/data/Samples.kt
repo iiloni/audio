@@ -6,6 +6,7 @@ import org.iloni.audio.dsp.BassTunerSettings
 import org.iloni.audio.dsp.ChannelBalance
 import org.iloni.audio.dsp.CurveReference
 import org.iloni.audio.dsp.DynamicsRange
+import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.HeadroomSettings
 import org.iloni.audio.dsp.LimiterSettings
@@ -35,7 +36,13 @@ val tuned =
                         DynamicsRange(150f, 4_000.7f, RangeDynamics(-30f, 1.1f, 0f, 5_000f, 24f, -24f, 24f)),
                     ),
             ),
-        graphicEq = GraphicEqSettings(isOn = false, gainsDb = List(10) { it - 4.7f }),
+        graphicEq =
+            GraphicEqSettings(
+                isOn = false,
+                gainsDb = List(10) { it - 4.7f },
+                preset = GraphicEqPreset.VOCAL_BOOST,
+                customDb = List(10) { 5.3f - it },
+            ),
         bassTuner = BassTunerSettings(isOn = false, cutoffHz = 111.1f, gainDb = 4.4f),
         limiter =
             LimiterSettings(

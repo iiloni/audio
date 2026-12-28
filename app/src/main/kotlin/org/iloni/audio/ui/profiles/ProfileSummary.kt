@@ -29,16 +29,20 @@ fun ProcessingSettings.summary(resources: Resources): List<SummaryLine> =
         if (autoEq.isOn && autoEq.curve != null) {
             line(R.string.summary_autoeq, autoEq.reference?.name ?: resources.getString(R.string.summary_curve))
         }
-        if (graphicEq.isOn && graphicEq.preset != GraphicEqPreset.FLAT) {
+        if (graphicEq.isOn && graphicEq.gainsDb.any { it != 0f }) {
             val name =
                 when (graphicEq.preset) {
                     GraphicEqPreset.BASS_BOOST -> R.string.summary_bass_boost
                     GraphicEqPreset.TREBLE_BOOST -> R.string.summary_treble_boost
                     GraphicEqPreset.VOCAL_BOOST -> R.string.summary_vocal_boost
                     GraphicEqPreset.CLEAR -> R.string.summary_clear
-                    GraphicEqPreset.FLAT, null -> R.string.summary_custom
-                }
-            line(R.string.summary_graphic_eq, resources.getString(name))
+                    GraphicEqPreset.FLAT -> R.string.preset_flat
+                    null -> R.string.summary_custom
+                }.let(resources::getString)
+            line(
+                R.string.summary_graphic_eq,
+                if (graphicEq.isEdited) resources.getString(R.string.preset_edited, name) else name,
+            )
         }
         if (bassTuner.isOn && bassTuner.gainDb != 0f) {
             line(

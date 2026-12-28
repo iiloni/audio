@@ -1,5 +1,6 @@
 package org.iloni.audio.data
 
+import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
@@ -7,8 +8,11 @@ import org.iloni.audio.dsp.AutoEqSettings
 import org.iloni.audio.dsp.CurveReference
 import org.iloni.audio.dsp.EqCurve
 import org.iloni.audio.dsp.EqPoint
+import org.iloni.audio.dsp.GraphicEqPreset
+import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -65,6 +69,82 @@ class SettingsJsonTest {
                 .highHz,
         )
         if (format.version == 1) assertEquals(text, format.encode(settings))
+    }
+
+    /** The settings of version 3, whose graphic equalizer had only gains. */
+    private fun version3(gainsDb: String): String {
+        val now = Json.parseToJsonElement(format.encode(tuned)).jsonObject
+        val equalizer = Json.parseToJsonElement("""{"on":true,"gainsDb":$gainsDb}""")
+        return JsonObject(now + ("graphicEq" to equalizer)).toString()
+    }
+
+    @Test
+    fun `gains from before Custom are the preset that has them, or else Custom`() {
+        val presets =
+            mapOf(
+                "[0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0,0.0]" to GraphicEqPreset.FLAT,
+                "[6.0,5.0,3.5,1.5,0.0,0.0,0.0,0.0,0.0,0.0]" to GraphicEqPreset.BASS_BOOST,
+                "[0.0,0.0,0.0,0.0,0.0,0.0,1.5,3.5,5.0,6.0]" to GraphicEqPreset.TREBLE_BOOST,
+                "[-3.0,-2.0,-1.0,0.0,1.5,3.0,3.5,2.5,0.5,-1.0]" to GraphicEqPreset.VOCAL_BOOST,
+                "[1.0,3.5,5.0,3.0,0.5,-1.0,1.5,4.0,6.0,5.0]" to GraphicEqPreset.CLEAR,
+            )
+        presets.forEach { (gainsDb, preset) ->
+            val settings = format.decode(version3(gainsDb), 3)
+            assertEquals(preset, settings.graphicEq.preset)
+            assertNull(settings.graphicEq.customDb)
+            assertEquals(tuned.bassTuner, settings.bassTuner)
+        }
+
+        val own = format.decode(version3("[1.0,2.0,3.0,4.0,5.0,6.0,7.0,8.0,9.0,10.0]"), 3).graphicEq
+        assertNull(own.preset)
+        assertEquals(List(10) { it + 1f }, own.gainsDb)
+        assertEquals(own.gainsDb, own.customDb)
+    }
+
+    @Test
+    fun `gains from before Custom that are not valid are still refused`() {
+        listOf("[1.0]", "[]", "null", "{}", "[0,0,0,0,0,0,0,0,0,13]", "[0,0,0,0,0,0,0,0,0,\"loud\"]").forEach {
+            assertRefused(version3(it), version = 3)
+        }
+    }
+
+    /** Profiles on devices are in this format. If this fails, raise the version instead of changing the text. */
+    @Test
+    fun `version 4 writes the preset, the gains and Custom`() {
+        fun written(settings: GraphicEqSettings) =
+            Json
+                .parseToJsonElement(StoredFormat().encode(ProcessingSettings(graphicEq = settings)))
+                .jsonObject
+                .getValue("graphicEq")
+                .toString()
+        val ones = List(10) { 1f }
+        val onesText = "[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0]"
+
+        assertEquals(
+            """{"on":true,"gainsDb":$onesText,"preset":null,"customDb":$onesText}""",
+            written(GraphicEqSettings(gainsDb = ones)),
+        )
+        val names =
+            GraphicEqPreset.entries.map {
+                Json
+                    .parseToJsonElement(written(GraphicEqSettings(gainsDb = ones, preset = it, customDb = null)))
+                    .jsonObject
+                    .getValue("preset")
+                    .toString()
+            }
+        assertEquals(listOf("flat", "bassBoost", "trebleBoost", "vocalBoost", "clear").map { "\"$it\"" }, names)
+    }
+
+    @Test
+    fun `an unknown preset and a Custom with other gains than are heard are refused`() {
+        val text = format.encode(tuned)
+        listOf(
+            text.replace("\"vocalBoost\"", "\"loudness\""),
+            text.replace("\"vocalBoost\"", "null"),
+        ).forEach {
+            assertTrue(it != text)
+            assertRefused(it)
+        }
     }
 
     @Test

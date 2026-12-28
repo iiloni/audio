@@ -94,6 +94,15 @@ data class ValueSpec(
     /** The value closest to [value] that is round enough for a slider, and in range. */
     fun round(value: Float): Float = rounded(value.coerceIn(range)).coerceIn(range)
 
+    /**
+     * [round], in a drag that began at [start]. Near there it is [start] itself, which can be less round, as when it was typed: a
+     * drag that ends where it began changes nothing.
+     */
+    fun roundInDrag(
+        value: Float,
+        start: Float,
+    ): Float = round(value).let { if (it == round(start)) start else it }
+
     /** One step up or down from [value], which always changes it unless it is at the end. */
     fun next(
         value: Float,
