@@ -147,6 +147,7 @@
     <string name="summary_balance">Balance</string>
     <string name="summary_left_right">Left %1$s, right %2$s</string>
     <string name="summary_db">%1$.1f dB</string>
+    <string name="summary_gain_db">+%1$.1f dB</string>
 
     <!-- Backups -->
     <!-- %1$s is a date such as 2026-12-31. -->
@@ -178,7 +179,7 @@
     <string name="import_replace_bindings_off">Keep current profiles for: %1$s</string>
     <string name="import_replace_bindings_on">Reassign to profiles from this file: %1$s</string>
     <string name="import_replace_settings">Replace app settings</string>
-    <string name="import_replace_settings_text">Theme, automatic switching, Legacy Mode, spectrum scaling, and default profile</string>
+    <string name="import_replace_settings_text">Theme, automatic switching, Legacy Mode, spectrum, and default profile</string>
     <string name="import_unpaired">Not paired on this device (won\'t apply until paired): %1$s</string>
 
     <!-- The main switch and the banners -->
@@ -199,7 +200,7 @@
     <string name="battery_optimized">Optimized. Android may block background startup.</string>
     <string name="battery_restricted">Restricted. Android stops processing in the background.</string>
     <string name="battery_title">Battery limits may stop processing</string>
-    <string name="battery_text">If Audio is closed, Android may block it from restarting when playback begins. Set battery use to Unrestricted so it starts automatically.</string>
+    <string name="battery_text">If Audio is closed, Android may block it from starting when audio plays. Set battery use to Unrestricted so it starts automatically.</string>
     <string name="battery_text_restricted">Battery use is restricted, so Android stops processing in the background. Open App info, tap Battery, and choose Unrestricted.</string>
     <string name="battery_action">Change battery use</string>
     <string name="assistant_title">Sound Assistant is installed</string>
@@ -215,7 +216,8 @@
     <string name="legacy_mode">Legacy Mode</string>
     <string name="legacy_mode_text">Processes all device audio together instead of per app. Use only if an app isn\'t processed even with enhanced detection.</string>
     <string name="connections_group">Connections</string>
-    <string name="nearby_title">Nearby devices access</string>
+    <string name="nearby_title">Allow Nearby devices</string>
+    <string name="nearby_text">Tells Bluetooth devices with the same name apart and recognizes your car.</string>
     <string name="theme_group">Appearance</string>
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>
@@ -224,8 +226,8 @@
     <string name="dynamic_color_text">Match your wallpaper, or use neutral colors when off.</string>
     <string name="spectrum_group">Spectrum</string>
     <string name="spectrum_fill">Fill graph height</string>
-    <string name="spectrum_fill_off">Shows actual audio levels.</string>
-    <string name="spectrum_fill_on">Makes quiet audio easier to see, showing shape only rather than true level.</string>
+    <string name="spectrum_fill_off">Shows how loud the sound really is.</string>
+    <string name="spectrum_fill_on">Makes quiet sound easier to see, showing shape only, not how loud it is.</string>
     <string name="backup_group">Backup</string>
     <string name="backup_save">Save backup</string>
     <string name="backup_save_text">Saves all profiles, connections, and settings. Includes device names and Bluetooth addresses.</string>
@@ -233,7 +235,7 @@
     <string name="backup_restore_text">Preview contents before importing. Nothing is replaced unless you choose it.</string>
     <string name="help_group">Help</string>
     <string name="diagnostics">Diagnostics</string>
-    <string name="diagnostics_text">Inspect active sessions, device limits, and logs</string>
+    <string name="diagnostics_text">See what Audio detects, device limits, and recent events</string>
 
     <!-- Enhanced detection -->
     <string name="detection">Enhanced detection</string>
@@ -247,11 +249,11 @@
         <item quantity="one">Active. %1$d app found.</item>
         <item quantity="other">Active. %1$d apps found.</item>
     </plurals>
-    <string name="detection_not_read">Couldn\'t read active sessions. Will retry on next playback.</string>
+    <string name="detection_not_read">Couldn\'t read what\'s playing. Will retry next time audio plays.</string>
     <string name="detection_not_understood">This Android version uses an unrecognized format. Only apps that announce playback are found.</string>
     <string name="detection_step_done">Done</string>
-    <string name="detection_step_permission">Allow session access (DUMP)</string>
-    <string name="detection_permission_text">Grant the DUMP permission once using Shizuku or a computer. It persists across restarts until you uninstall Audio.</string>
+    <string name="detection_step_permission">Allow reading audio sessions (DUMP)</string>
+    <string name="detection_permission_text">Grant the DUMP permission once using Shizuku or a computer. Stays granted after restarts until you uninstall Audio.</string>
     <string name="shizuku_not_running">Shizuku isn\'t running. Install or start it, then return here.</string>
     <string name="shizuku_will_ask">Shizuku is running and will ask you to approve.</string>
     <string name="shizuku_refused">Denied in Shizuku. Allow Audio in Shizuku, then return here.</string>
@@ -405,8 +407,8 @@
     <string name="graph_gain_unit">dB</string>
     <string name="graph_band_value">%1$s: %2$s</string>
     <string name="graph_range_value">%1$s to %2$s</string>
-    <string name="graph_drag_equalizer">Drag points up or down to adjust each band.</string>
-    <string name="graph_drag_dynamics">Drag a range to move, edges to resize, or the line to set threshold.</string>
+    <string name="graph_drag_equalizer">Drag points up or down to make each band louder or quieter.</string>
+    <string name="graph_drag_dynamics">Drag a range sideways to move, edges to resize, or up and down to set how loud it may get.</string>
     <string name="graph_equalizer_off">Graphic EQ is off.</string>
     <string name="graph_dynamics_off">Band Dynamics is off.</string>
     <string name="graph_no_ranges">No Band Dynamics ranges yet.</string>
@@ -419,10 +421,10 @@
     <string name="spectrum_continue">Continue</string>
     <string name="spectrum_open_settings">Open app info</string>
     <!-- What the spectrum shows, as it could mislead. -->
-    <string name="spectrum_player">Spectrum: audio before equalizer (unaffected by volume).</string>
-    <string name="spectrum_mix">Spectrum: audio before equalizer (at current volume).</string>
-    <string name="spectrum_output">Spectrum: output at current volume. Thresholds use the louder level before volume.</string>
-    <string name="spectrum_normalized">Spectrum: normalized (shape only, not actual level).</string>
+    <string name="spectrum_player">Spectrum: sound before the equalizer (unaffected by volume).</string>
+    <string name="spectrum_mix">Spectrum: sound before the equalizer (at current volume).</string>
+    <string name="spectrum_output">Spectrum: what you hear, at current volume. Thresholds use the louder level before volume.</string>
+    <string name="spectrum_normalized">Spectrum: shape only, not how loud it is.</string>
 
     <string name="module_open">expand</string>
     <string name="module_close">collapse</string>
@@ -455,7 +457,7 @@
     <string name="autoeq_attribution">Curves from AutoEq by Jaakko Pasanen (MIT license)</string>
 
     <string name="graphic_eq_title">Graphic EQ</string>
-    <string name="graphic_eq_summary">Adjusts 10 frequency bands from bass to treble</string>
+    <string name="graphic_eq_summary">Raises or lowers 10 bands from bass to treble</string>
     <string name="graphic_eq_bands_show">Show bands</string>
     <string name="graphic_eq_bands_hide">Hide bands</string>
     <string name="preset_custom">Custom</string>
@@ -465,14 +467,14 @@
     <string name="preset_vocal_boost">Vocal boost</string>
 
     <string name="bass_title">Bass Tuner</string>
-    <string name="bass_summary">Boosts or cuts deep bass</string>
+    <string name="bass_summary">Boosts or reduces deep bass</string>
     <string name="bass_value">%1$s below %2$s</string>
     <string name="bass_gain">Bass</string>
     <string name="bass_cutoff">Cutoff</string>
     <string name="bass_cutoff_text">Frequencies below this point are adjusted. Higher values reach beyond deep bass.</string>
 
     <string name="dynamics_title">Band Dynamics</string>
-    <string name="dynamics_summary">Limits or compresses selected frequency ranges</string>
+    <string name="dynamics_summary">Turns down part of the sound when it gets too loud</string>
     <string name="dynamics_text">Add a frequency range, such as bass, and set a threshold. Sound louder than the threshold is turned down.</string>
     <plurals name="dynamics_ranges">
         <item quantity="one">%1$d range</item>
@@ -493,44 +495,44 @@
     <string name="range_preset_soft">Soft limiter</string>
     <string name="range_preset_punch">Bass punch</string>
     <string name="range_preset_rumble">Bass rumble</string>
-    <string name="range_can_clip">Loud sound in this range can exceed the limit by up to %1$s and distort. Lower output gain or raise the Headroom safety margin.</string>
+    <string name="range_can_clip">Loud sound in this range can be up to %1$s too loud and distort. Lower output gain or raise the Headroom safety margin.</string>
     <string name="range_can_clip_most">Loud sound in this range can distort. Lower output gain.</string>
     <string name="advanced_show">Advanced</string>
     <string name="advanced_hide">Hide advanced</string>
 
     <string name="threshold">Threshold</string>
-    <string name="threshold_text">Level above which sound is turned down.</string>
+    <string name="threshold_text">Only sound louder than this is turned down.</string>
     <string name="ratio">Ratio</string>
     <string name="ratio_text">How strongly loud sound is reduced. 1 : 1 does nothing; 20 : 1 limits firmly.</string>
     <string name="attack">Attack</string>
-    <string name="attack_text">How fast reduction starts. Measured about every 21 ms, so shorter times sound the same.</string>
+    <string name="attack_text">How fast it turns down. Measured about every 21 ms, so shorter times sound the same.</string>
     <string name="release">Release</string>
     <string name="release_text">How fast sound returns to normal.</string>
     <string name="knee">Knee</string>
-    <string name="knee_text">Smooths the transition around the threshold.</string>
+    <string name="knee_text">How gently it starts turning down around the threshold.</string>
     <string name="pre_gain">Detector gain (pre-gain)</string>
-    <string name="pre_gain_text">Adjusts how easily this range triggers without changing audio loudness.</string>
+    <string name="pre_gain_text">Makes this range react sooner or later without making the sound louder.</string>
     <string name="post_gain">Output gain (post-gain)</string>
-    <string name="post_gain_text">Adjusts this range\'s loudness after dynamics are applied.</string>
+    <string name="post_gain_text">Makes this range louder or quieter after it is turned down.</string>
 
     <string name="limiter_title">Limiter</string>
-    <string name="limiter_summary">Limits overall loudness across all frequencies</string>
+    <string name="limiter_summary">Turns down the whole sound when it gets too loud</string>
     <string name="limiter_value">Above %1$s</string>
-    <string name="limiter_post_gain_text">Adjusts final loudness. Raising it can cause distortion.</string>
+    <string name="limiter_post_gain_text">Makes everything louder or quieter at the end. Raising it can distort.</string>
     <string name="limiter_note">Measures average level, so brief peaks still pass through. Use Headroom to prevent distortion.</string>
 
     <string name="headroom_title">Headroom</string>
-    <string name="headroom_summary">Lowers input level so boosts don\'t distort</string>
+    <string name="headroom_summary">Turns down the sound so boosts don\'t distort</string>
     <string name="headroom_automatic">Automatic</string>
-    <string name="headroom_automatic_text">Matches your active boosts plus the safety margin.</string>
+    <string name="headroom_automatic_text">Matches your boosts, plus the safety margin.</string>
     <string name="headroom_margin">Safety margin</string>
     <string name="headroom_manual">Input gain</string>
-    <string name="headroom_manual_text">Fixed reduction applied before all other effects.</string>
+    <string name="headroom_manual_text">Turns down the sound before all other effects.</string>
     <string name="headroom_now">Current: %1$s (%2$s for boosts + %3$s margin).</string>
     <string name="headroom_too_little">Your boosts add up to %1$s, so loud audio can distort. Lower input gain to %2$s or enable Automatic.</string>
 
     <string name="balance_title">Balance</string>
-    <string name="balance_summary">Lowers the left or right channel</string>
+    <string name="balance_summary">Turns down the left or right side</string>
     <string name="balance_left">Left</string>
     <string name="balance_right">Right</string>
     <string name="balance_value">Left %1$s, right %2$s</string>

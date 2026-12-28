@@ -113,10 +113,15 @@ class ProfilesStateTest {
             listOf(
                 "AutoEq: Sony WF-1000XM4",
                 "Graphic EQ: Custom",
-                "Bass Tuner: 4.4 dB below 111 Hz",
+                "Bass Tuner: +4.4 dB below 111 Hz",
                 "Band Dynamics: 2 ranges",
             ),
             on.summary(resources).take(4).map { "${it.module}: ${it.value}" },
+        )
+        val cut = ProcessingSettings(bassTuner = BassTunerSettings(cutoffHz = 90f, gainDb = -3.5f))
+        assertEquals(
+            listOf("Bass Tuner: -3.5 dB below 90 Hz"),
+            cut.summary(resources).map { "${it.module}: ${it.value}" },
         )
     }
 

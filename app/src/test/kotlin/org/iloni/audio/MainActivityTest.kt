@@ -107,7 +107,7 @@ class MainActivityTest {
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithText("Sound processing").fetchSemanticsNodes().isNotEmpty()
         }
-        compose.onNode(hasText("Inspect active sessions", substring = true)).performScrollTo().performClick()
+        compose.onNode(hasText("See what Audio detects", substring = true)).performScrollTo().performClick()
         compose.waitUntil(timeoutMillis = 10_000) {
             compose.onAllNodesWithText("Now").fetchSemanticsNodes().isNotEmpty()
         }

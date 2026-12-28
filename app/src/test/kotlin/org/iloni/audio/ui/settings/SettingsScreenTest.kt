@@ -183,10 +183,11 @@ class SettingsScreenTest {
     @Test
     fun `the permission for nearby devices is only asked for while it is missing`() {
         showSettings()
-        compose.onNodeWithText("Nearby devices access").assertDoesNotExist()
+        compose.onNodeWithText("Allow Nearby devices").assertDoesNotExist()
 
         state = state.copy(canReadBluetooth = false)
-        row("Nearby devices access").performClick()
+        compose.onNodeWithText("Tells Bluetooth devices with the same name apart", substring = true).assertExists()
+        row("Allow Nearby devices").performClick()
         assertEquals(listOf("bluetooth"), log)
     }
 
@@ -205,7 +206,7 @@ class SettingsScreenTest {
         says("1 step remaining", EnhancedDetection.Unavailable(setOf(EnhancedAccess.DUMP_PERMISSION)))
         says("Active. Nothing playing.", EnhancedDetection.Working(emptyList()))
         says(
-            "Couldn't read active sessions",
+            "Couldn't read what's playing",
             EnhancedDetection.Failing(EnhancedDetection.Problem.NOT_READ, emptyList()),
         )
 

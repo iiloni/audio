@@ -188,10 +188,10 @@ class TuneScreenTest {
         button("Choose headphones").assertIsDisplayed()
         button("Bass boost").performScrollTo().assertIsDisplayed()
         listOf(
-            "Boosts or cuts deep bass",
-            "Limits or compresses selected frequency ranges",
-            "Limits overall loudness across all frequencies",
-            "Lowers the left or right channel",
+            "Boosts or reduces deep bass",
+            "Turns down part of the sound when it gets too loud",
+            "Turns down the whole sound when it gets too loud",
+            "Turns down the left or right side",
         ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
     }
 
@@ -318,7 +318,7 @@ class TuneScreenTest {
         )
         compose.onNodeWithText("Detector gain (pre-gain)").assertDoesNotExist()
         button("Advanced").performScrollTo().performClick()
-        compose.onNodeWithText("without changing audio loudness.", substring = true).assertExists()
+        compose.onNodeWithText("without making the sound louder.", substring = true).assertExists()
         slider("Range 1, Attack").performScrollTo().assert(says("5 ms"))
 
         compose.onNodeWithContentDescription("Remove range 1").performScrollTo().performClick()
@@ -332,12 +332,12 @@ class TuneScreenTest {
         show()
 
         compose
-            .onNodeWithText("Loud sound in this range can exceed the limit by up to 5.0 dB", substring = true)
+            .onNodeWithText("Loud sound in this range can be up to 5.0 dB too loud", substring = true)
             .performScrollTo()
             .assertIsDisplayed()
 
         settings = settings.copy(headroom = HeadroomSettings(safetyMarginDb = 6f))
-        compose.onNodeWithText("exceed the limit", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("can be up to", substring = true).assertDoesNotExist()
     }
 
     @Test
@@ -349,7 +349,7 @@ class TuneScreenTest {
         title("Band Dynamics").performScrollTo().performClick()
 
         compose.onNodeWithText("The highest range won't be applied", substring = true).assertExists()
-        compose.onNodeWithText("exceed the limit", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("can be up to", substring = true).assertDoesNotExist()
     }
 
     @Test
