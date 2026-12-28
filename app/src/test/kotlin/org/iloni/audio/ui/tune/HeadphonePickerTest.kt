@@ -68,8 +68,8 @@ class HeadphonePickerTest {
         compose.onNode(hasSetTextAction()).performTextReplacement("nothing like it")
         search = search.copy(results = emptyList())
 
-        compose.onNodeWithText("No headphones match \"nothing like it\"", substring = true).assertIsDisplayed()
-        compose.onNodeWithContentDescription("Clear the search").performClick()
+        compose.onNodeWithText("No matches for \"nothing like it\"", substring = true).assertIsDisplayed()
+        compose.onNodeWithContentDescription("Clear search").performClick()
         assertEquals("", search.query)
     }
 
@@ -100,6 +100,6 @@ class HeadphonePickerTest {
         show()
 
         compose.onNode(hasScrollToIndexAction()).performScrollToIndex(100)
-        compose.onNodeWithText("These are the first 100", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Showing the first 100", substring = true).assertIsDisplayed()
     }
 }

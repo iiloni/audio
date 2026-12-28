@@ -106,7 +106,7 @@ class TuneDestinationTest {
 
     /** Picks a file, with [meanwhile] while Android's picker is open. */
     private fun importFile(meanwhile: () -> Unit = {}) {
-        button("Import a .txt file").performClick()
+        button("Import .txt").performClick()
         val request = shadowOf(compose.activity).nextStartedActivityForResult
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, request.intent.action)
         compose.runOnUiThread(meanwhile)
@@ -155,8 +155,8 @@ class TuneDestinationTest {
     fun `without the permission nothing listens, and it explains before Android asks`() {
         show()
         assertEquals(0, listeners.value)
-        button("Show the live spectrum").performClick()
-        compose.onNodeWithText("records nothing", substring = true).assertIsDisplayed()
+        button("Show live spectrum").performClick()
+        compose.onNodeWithText("records anything", substring = true).assertIsDisplayed()
         assertNull(shadowOf(compose.activity).lastRequestedPermission)
 
         button("Continue").performClick()
@@ -214,11 +214,11 @@ class TuneDestinationTest {
         show()
         importFile()
         assertNull(profiles.settings(home.id)?.autoEq?.curve)
-        compose.onNodeWithText("The file has no", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("No \"GraphicEQ:\" line found", substring = true).assertIsDisplayed()
 
         file = GraphicEqResult.Success(AutoEqCurve(listOf(AutoEqPoint(20f, -3f), AutoEqPoint(20_000f, 2f))))
         importFile()
-        compose.onNodeWithText("The file has no", substring = true).assertDoesNotExist()
+        compose.onNodeWithText("No \"GraphicEQ:\" line found", substring = true).assertDoesNotExist()
     }
 
     @Test

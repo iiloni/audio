@@ -57,7 +57,7 @@ data class AutoEqSettings(
     val reference: CurveReference? = null,
 ) {
     init {
-        require(curve != null || reference == null) { "A reference without its curve" }
+        require(curve != null || reference == null) { "Curve reference is missing its curve" }
     }
 }
 
@@ -75,7 +75,9 @@ data class BandDynamicsSettings(
     val ranges: List<DynamicsRange> = emptyList(),
 ) {
     init {
-        require(ranges.zipWithNext().all { (a, b) -> a.highHz <= b.lowHz }) { "Ranges must rise and not overlap" }
+        require(ranges.zipWithNext().all { (a, b) -> a.highHz <= b.lowHz }) {
+            "Ranges must be in ascending order without overlapping"
+        }
     }
 }
 
@@ -87,7 +89,7 @@ data class DynamicsRange(
 ) {
     init {
         require(lowHz in EDGE_RANGE_HZ && highHz in EDGE_RANGE_HZ) { "Edges out of range: $lowHz to $highHz Hz" }
-        require(lowHz < highHz) { "No range: $lowHz to $highHz Hz" }
+        require(lowHz < highHz) { "Invalid range: $lowHz to $highHz Hz" }
     }
 
     companion object {

@@ -135,7 +135,7 @@ class ProfilesScreenTest {
                 )
             }
         }
-        compose.onNodeWithText("Now bound to Car").assertExists()
+        compose.onNodeWithText("Assigned to Car").assertExists()
         row("Show Bluetooth devices").performClick()
         canRead = true
         compose.onNodeWithText("Show Bluetooth devices").assertDoesNotExist()
@@ -163,12 +163,12 @@ class ProfilesScreenTest {
         opened = ProfileId.BYPASS
         show()
 
-        listOf("Rename", "Duplicate", "Delete", "Save to a file").forEach {
+        listOf("Rename", "Duplicate", "Delete", "Save to file").forEach {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
-        button("Add a connection").performScrollTo().performClick()
+        button("Add connection").performScrollTo().performClick()
         button("Use now").performScrollTo().performClick()
-        row("Make default").performScrollTo().performClick()
+        row("Set as default").performScrollTo().performClick()
         assertEquals(listOf("add to 0", "use 0", "default 0"), log)
     }
 
@@ -179,7 +179,7 @@ class ProfilesScreenTest {
 
         compose.onNodeWithContentDescription("Remove Family car").performScrollTo().performClick()
         button("Duplicate").performScrollTo().performClick()
-        button("Save to a file").performScrollTo().performClick()
+        button("Save to file").performScrollTo().performClick()
         assertEquals(listOf("remove $carScreen", "duplicate 1", "share 1"), log)
     }
 
@@ -210,7 +210,7 @@ class ProfilesScreenTest {
         button("Delete").performScrollTo().performClick()
 
         compose.onNodeWithText("Delete Home?").assertIsDisplayed()
-        compose.onNodeWithText("Bypass becomes the default", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("Bypass will become the default", substring = true).assertIsDisplayed()
         button("Cancel").performClick()
         assertTrue(log.isEmpty())
 
@@ -245,7 +245,7 @@ class ProfilesScreenTest {
     @Config(qualifiers = COVER)
     fun `everything can be touched and reached in the largest text`() {
         show(fontScale = 2f)
-        listOf(button("New profile"), button("Import from a file"), row("Active · 2")).forEach {
+        listOf(button("New profile"), button("Import file"), row("Active · 2")).forEach {
             it.assertIsDisplayed().assertHeightIsAtLeast(40.dp)
         }
         row("Active · 2").performClick()

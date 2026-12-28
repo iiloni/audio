@@ -179,7 +179,7 @@ class AudioAppTest {
 
         state = state.copy(output = headphones.copy(isRecognized = false))
         compose
-            .onNodeWithContentDescription("Active profile: Commute. Output: WF-1000XM4, not recognized.")
+            .onNodeWithContentDescription("Active profile: Commute. Output: WF-1000XM4, no profile assigned.")
             .assertIsDisplayed()
     }
 
@@ -188,8 +188,8 @@ class AudioAppTest {
         state = ProfileSwitcherState()
         show()
 
-        compose.onNodeWithContentDescription("Active profile: No profile. Output: No output detected.").performClick()
-        compose.onNodeWithText("There are no profiles yet.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("Active profile: No profile. Output: No output.").performClick()
+        compose.onNodeWithText("No profiles yet.").assertIsDisplayed()
     }
 
     @Test

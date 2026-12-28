@@ -80,7 +80,7 @@ class LibraryStateTest {
     fun `a car that is not known cannot be bound, and the hint says what is missing`() {
         val state = state(unknownCar, canReadBluetooth = false)
 
-        assertEquals("Android Auto — Unknown Car", state.output?.name)
+        assertEquals("Android Auto — Unknown car", state.output?.name)
         assertNull(state.newOutput)
         assertEquals(OutputHint.CarNeedsPermission, state.hint)
         assertTrue(state.needsAttention)

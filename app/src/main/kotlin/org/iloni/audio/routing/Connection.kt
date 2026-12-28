@@ -41,7 +41,7 @@ sealed interface Connection {
     ) : Connection {
         init {
             requireName(name)
-            require(address != null || name != null) { "A Bluetooth device needs an address or a name" }
+            require(address != null || name != null) { "Bluetooth device must have an address or name" }
         }
 
         override val key get() = if (address != null) "bluetooth:${address.value}" else "bluetooth_name:$name"
@@ -62,7 +62,7 @@ sealed interface Connection {
 
         private fun requireName(name: String?) =
             require(name == null || (name.isNotBlank() && name.length <= MAX_NAME_LENGTH)) {
-                "A device's name is blank or too long"
+                "Device name is blank or too long"
             }
     }
 }

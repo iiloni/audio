@@ -8,7 +8,7 @@ data class EqPoint(
     val gainDb: Float,
 ) {
     init {
-        require(frequencyHz > 0 && frequencyHz.isFinite()) { "No frequency: $frequencyHz Hz" }
+        require(frequencyHz > 0 && frequencyHz.isFinite()) { "Invalid frequency: $frequencyHz Hz" }
         require(gainDb in GAIN_RANGE_DB) { "Gain out of range: $gainDb dB" }
     }
 
@@ -26,8 +26,10 @@ data class EqCurve(
     val points: List<EqPoint>,
 ) {
     init {
-        require(points.isNotEmpty()) { "A curve needs a point" }
-        require(points.zipWithNext().all { (a, b) -> a.frequencyHz < b.frequencyHz }) { "Frequencies must rise" }
+        require(points.isNotEmpty()) { "Curve must have at least one point" }
+        require(points.zipWithNext().all { (a, b) -> a.frequencyHz < b.frequencyHz }) {
+            "Frequencies must be in ascending order"
+        }
     }
 
     fun gainAtDb(frequencyHz: Double): Double {

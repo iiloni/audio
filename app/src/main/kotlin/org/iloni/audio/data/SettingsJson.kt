@@ -59,7 +59,7 @@ internal class StoredFormat(
         text: String,
         version: Int,
     ): ProcessingSettings {
-        require(version in 1..this.version) { "Settings of an unknown version: $version" }
+        require(version in 1..this.version) { "Unsupported settings version: $version" }
         if (version == this.version) return json.decodeFromString<SettingsDto>(text).toSettings()
         val upgraded =
             upgradesFrom(version).fold(json.parseToJsonElement(text).jsonObject) { old, step -> step.settings(old) }
@@ -80,7 +80,7 @@ internal class StoredFormat(
             step.backup(JsonObject(old + ("profiles" to JsonArray(profiles))))
         }
 
-    private fun JsonObject.required(key: String) = requireNotNull(get(key)) { "No $key" }
+    private fun JsonObject.required(key: String) = requireNotNull(get(key)) { "Missing \"$key\"" }
 
     private fun upgradesFrom(version: Int) = upgrades.drop(version - 1)
 
@@ -198,7 +198,7 @@ internal class CurveDto(
     }
 
     fun toReference(): CurveReference? {
-        require(name != null || source == null) { "A curve with a source and no name" }
+        require(name != null || source == null) { "Curve has a source but no name" }
         return name?.let { CurveReference(it, source) }
     }
 

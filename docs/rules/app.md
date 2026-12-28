@@ -59,6 +59,15 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - Never lock the orientation or the aspect ratio: Android 17 ignores both on large screens. Lay out by window size.
 - Public composables take a `modifier: Modifier = Modifier` parameter, and state is hoisted.
 
+## Copywriting
+
+- Clear first, then short: a newcomer should know what a control does and what tapping it will do. Cut filler and repetition.
+- Keep what matters: clipping and loudness warnings, what the app cannot know (such as Dolby Atmos), why a permission is needed, what gets deleted or replaced, and why something failed with what to do next.
+- Use one word for one concept: `profile`, `connection` (assigned to a profile), `output` (currently playing), `range` (Band Dynamics), `processing`, and `bypass`. Keep real audio terms (`threshold`, `ratio`, `attack`, `release`, `knee`) with a plain hint where helpful.
+- Sentence case, plain calm English. No exclamation marks, "please", marketing, or em dashes strung through sentences.
+- Buttons name the action. TalkBack labels state what the element is or does, without "button" or "tap to".
+- Keep strings concise enough for large font sizes and narrow windows, and keep placeholders, plurals, and escapes intact.
+
 ## Audio Dev
 
 - The light blue (`dev_*` in `res/values/colors.xml`) marks the dev build in all of the owner's apps. It belongs to the launcher

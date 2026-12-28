@@ -99,7 +99,7 @@ class ProfilesStateTest {
         assertEquals(emptyList<SummaryLine>(), manual.summary(resources))
         // Every module of this one is off, but for the limiter, the headroom and the balance, which do not depend on a switch.
         assertEquals(
-            listOf("Limiter: Above -3.3 dB", "Input gain: -7.3 dB", "Balance: Left -1.5 dB, right -0.1 dB"),
+            listOf("Limiter: Above -3.3 dB", "Headroom: -7.3 dB", "Balance: Left -1.5 dB, right -0.1 dB"),
             tuned.summary(resources).map { "${it.module}: ${it.value}" },
         )
         val on =
