@@ -50,6 +50,7 @@ import org.iloni.audio.visualizer.powersOf
 import org.iloni.audio.visualizer.tone
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -73,7 +74,7 @@ class TuneDestinationTest {
 
     private val spectrum =
         object : SpectrumSource {
-            override val frames: Flow<SpectrumFrame> =
+            override val frames: Flow<SpectrumFrame?> =
                 flow {
                     listeners.update { it + 1 }
                     try {
@@ -164,6 +165,31 @@ class TuneDestinationTest {
             listOf(Manifest.permission.RECORD_AUDIO),
             shadowOf(compose.activity).lastRequestedPermission.requestedPermissions.toList(),
         )
+    }
+
+    @Test
+    fun `Android's last refusal is told from its first, and from a dialog that was only closed`() {
+        // The first refusal, and closing the first dialog.
+        assertFalse(isRefusedForGood(hadRefusedOnce = false, hasRefusedOnce = true, answeredAfterMs = 3_000))
+        assertFalse(isRefusedForGood(hadRefusedOnce = false, hasRefusedOnce = false, answeredAfterMs = 3_000))
+        // The second refusal, and every request after it, which Android answers by itself.
+        assertTrue(isRefusedForGood(hadRefusedOnce = true, hasRefusedOnce = false, answeredAfterMs = 3_000))
+        assertTrue(isRefusedForGood(hadRefusedOnce = false, hasRefusedOnce = false, answeredAfterMs = 150))
+    }
+
+    @Test
+    fun `the headphones opened for one profile do not open again when it is back`() {
+        show()
+
+        fun select(id: ProfileId) {
+            compose.runOnUiThread { profiles.state.update { it?.copy(activeId = id) } }
+            compose.waitForIdle()
+        }
+        button("Choose headphones").performClick()
+        select(car.id)
+        select(home.id)
+
+        compose.onNodeWithText("Search headphones").assertDoesNotExist()
     }
 
     @Test

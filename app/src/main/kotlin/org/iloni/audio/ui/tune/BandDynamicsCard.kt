@@ -46,7 +46,10 @@ fun BandDynamicsCard(
     val count = settings.ranges.size
     val isAvailable = state.limits.mbcBands > 0
     // While the card is closed, what is wrong in it has to show from outside.
-    val risky = if (fold.isOpen) null else settings.ranges.firstNotNullOfOrNull { rangeWarning(state, it) }
+    val risky = if (fold.isOpen) null else settings.ranges.indices.firstNotNullOfOrNull { rangeWarning(state, it) }
+
+    // By index, as a range has nothing else that stays the same. Kept here, where ranges come and go.
+    var advanced by rememberSaveable { mutableStateOf(emptySet<Int>()) }
 
     fun changed(change: (BandDynamicsSettings) -> BandDynamicsSettings) =
         actions.onChange { it.copy(bandDynamics = change(it.bandDynamics)) }
@@ -78,15 +81,24 @@ fun BandDynamicsCard(
             RangeEditor(
                 index = index,
                 range = range,
-                warning = rangeWarning(state, range),
+                warning = rangeWarning(state, index),
                 enabled = settings.isOn,
+                isAdvancedShown = index in advanced,
+                onAdvancedChange = { isShown -> advanced = if (isShown) advanced + index else advanced - index },
                 onChange = ::changed,
                 onDone = actions.onDone,
+                onRemove = {
+                    advanced = (advanced - index).mapTo(mutableSetOf()) { if (it > index) it - 1 else it }
+                    changed { it.without(index) }
+                    actions.onDone()
+                },
             )
         }
         val withNew = settings.withNewRange(state.limits)
         FilledTonalButton(
             onClick = {
+                val at = withNew?.ranges?.indexOfFirst { it !in settings.ranges } ?: 0
+                advanced = advanced.mapTo(mutableSetOf()) { if (it >= at) it + 1 else it }
                 changed { it.withNewRange(state.limits) ?: it }
                 actions.onDone()
             },
@@ -103,9 +115,12 @@ private fun omittedWarning(count: Int) = pluralStringResource(R.plurals.dynamics
 @Composable
 private fun rangeWarning(
     state: TuneState.Editable,
-    range: DynamicsRange,
+    index: Int,
 ): String? {
-    if (!state.settings.bandDynamics.isOn) return null
+    val dynamics = state.settings.bandDynamics
+    // The device has no room for the highest ones, which the card says.
+    if (!dynamics.isOn || index >= dynamics.ranges.size - state.plan.omittedRanges) return null
+    val range = dynamics.ranges[index]
     // Only what the range itself adds: that the headroom is too little for the curves is said in its card.
     if (range.dynamics.postGainDb <= 0) return null
     val overshootDb = state.plan.overshootDb(range)
@@ -126,12 +141,14 @@ private fun RangeEditor(
     range: DynamicsRange,
     warning: String?,
     enabled: Boolean,
+    isAdvancedShown: Boolean,
+    onAdvancedChange: (Boolean) -> Unit,
     onChange: ((BandDynamicsSettings) -> BandDynamicsSettings) -> Unit,
     onDone: () -> Unit,
+    onRemove: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val number = index + 1
-    var isAdvancedShown by rememberSaveable { mutableStateOf(false) }
 
     @Composable
     fun name(
@@ -153,10 +170,7 @@ private fun RangeEditor(
                     modifier = Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleSmall,
                 )
-                IconButton(onClick = {
-                    onChange { it.without(index) }
-                    onDone()
-                }) {
+                IconButton(onClick = onRemove) {
                     Icon(painterResource(R.drawable.ic_close), stringResource(R.string.range_remove, number))
                 }
             }
@@ -212,7 +226,7 @@ private fun RangeEditor(
             DynamicsSlider(R.string.threshold, R.string.threshold_text, dynamics.thresholdDb, ValueSpec.Threshold) {
                 copy(thresholdDb = it)
             }
-            TextButton(onClick = { isAdvancedShown = !isAdvancedShown }) {
+            TextButton(onClick = { onAdvancedChange(!isAdvancedShown) }) {
                 Text(stringResource(if (isAdvancedShown) R.string.advanced_hide else R.string.advanced_show))
             }
             AnimatedVisibility(visible = isAdvancedShown) {

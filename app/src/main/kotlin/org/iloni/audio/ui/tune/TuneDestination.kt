@@ -117,6 +117,10 @@ fun TuneDestination(
             frame = frame,
             modifier = Modifier.padding(insets).consumeWindowInsets(insets),
         )
+        LaunchedEffect(profile?.id) {
+            // For good, or it would open again by itself when that profile is back.
+            if (choosingFor != profile?.id?.value) choosingFor = null
+        }
         if (profile != null && profile.id.value == choosingFor) {
             HeadphonePickerSheet(sources.catalog, curves::load, onDismissRequest = { choosingFor = null })
         }

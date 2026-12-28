@@ -105,7 +105,8 @@ private fun SignButton(onClick: () -> Unit) {
 private val ValueSpec.hasBothSigns get() = range.start < 0 && range.endInclusive > 0
 
 private fun withOtherSign(text: String): String {
-    val digits = text.trim().trimStart('+', '-', '\u2212')
-    val isNegative = text.trim().firstOrNull() in setOf('-', '\u2212')
+    val plain = withoutMarks(text)
+    val digits = plain.trimStart('+', '-', MINUS)
+    val isNegative = plain.firstOrNull() in setOf('-', MINUS)
     return if (isNegative) digits else "-$digits"
 }

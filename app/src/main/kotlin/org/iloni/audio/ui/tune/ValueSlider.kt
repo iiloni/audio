@@ -58,6 +58,7 @@ fun ValueSlider(
 ) {
     var isTyping by rememberSaveable { mutableStateOf(false) }
     val text = spec.unit.format(value)
+    val spoken = listOfNotNull(description, supportingText).joinToString(". ")
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier =
@@ -70,7 +71,8 @@ fun ValueSlider(
                         role = Role.Button,
                     ) { isTyping = true }
                     .semantics {
-                        contentDescription = description
+                        // It takes the place of the texts in this row.
+                        contentDescription = spoken
                         stateDescription = text
                     }.heightIn(min = 48.dp)
                     .alpha(if (enabled) 1f else DISABLED_ALPHA),

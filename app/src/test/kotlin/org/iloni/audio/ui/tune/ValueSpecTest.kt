@@ -91,10 +91,19 @@ class ValueSpecTest {
     @Test
     fun `a number that is shown can be read back`() =
         all.forEach { spec ->
-            for (locale in listOf(Locale.US, Locale.GERMANY)) {
+            // The last four have digits of their own, and some have invisible marks at their minus.
+            for (locale in listOf(
+                "en-US",
+                "de-DE",
+                "sv-SE",
+                "ar-EG",
+                "fa-IR",
+                "bn-BD",
+                "mr-IN",
+            ).map(Locale::forLanguageTag)) {
                 listOf(0f, 0.3f, 0.5f, 1f).map(spec::valueAt).forEach { value ->
                     val back = spec.parse(spec.unit.number(value, locale))
-                    assertEquals("$spec: $value", value, back!!, 0.051f)
+                    assertEquals("$spec: $value in $locale", value, back!!, 0.051f)
                 }
             }
         }

@@ -342,6 +342,46 @@ class TuneScreenTest {
     }
 
     @Test
+    fun `a range that the device leaves out does not warn of its own sound`() {
+        val loud = RangeDynamics(thresholdDb = -10f, ratio = 1f, attackMs = 1f, releaseMs = 100f, postGainDb = 6f)
+        settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150), range(2_000, 4_000, loud)))
+        limits = EffectLimits.FULL.copy(mbcBands = 3)
+        show()
+        title("Band Dynamics").performScrollTo().performClick()
+
+        compose.onNodeWithText("no room for the highest range", substring = true).assertExists()
+        compose.onNodeWithText("too high", substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun `advanced controls stay with their range when another is added or removed`() {
+        settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150), range(2_000, 4_000)))
+        show()
+        title("Band Dynamics").performScrollTo().performClick()
+        compose.onAllNodes(hasText("Advanced") and hasClickAction())[1].performScrollTo().performClick()
+        slider("Range 2, Attack").assertExists()
+
+        button("Add a range").performScrollTo().performClick()
+        assertEquals(2_000f, settings.bandDynamics.ranges[2].lowHz)
+        slider("Range 3, Attack").assertExists()
+        slider("Range 2, Attack").assertDoesNotExist()
+
+        compose.onNodeWithContentDescription("Remove range 1").performScrollTo().performClick()
+        slider("Range 2, Attack").assertExists()
+        slider("Range 1, Attack").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the explanation of a value is read aloud with it`() {
+        show()
+        title("Bass Tuner").performScrollTo().performClick()
+
+        number("Cutoff. Everything below is changed. A higher cutoff takes in more than deep bass.")
+            .performScrollTo()
+            .assert(says("90 Hz"))
+    }
+
+    @Test
     fun `a device without the effect for ranges says so and offers none`() {
         limits = EffectLimits.FULL.copy(mbcBands = 0)
         show()

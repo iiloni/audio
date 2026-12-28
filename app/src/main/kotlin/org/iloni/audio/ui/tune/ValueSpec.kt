@@ -107,8 +107,7 @@ data class ValueSpec(
 
     /** What the user typed, or null if it is no number or out of range. */
     fun parse(text: String): Float? {
-        val plain = text.trim().replace(',', '.').replace(MINUS, '-')
-        val number = plain.toFloatOrNull()?.takeIf { it.isFinite() } ?: return null
+        val number = plainNumber(text)?.toFloatOrNull() ?: return null
         // Where only negative values are possible, nobody needs to type the sign.
         val meant = if (range.endInclusive <= 0 && number > 0) -number else number
         return BigDecimal(
@@ -137,7 +136,6 @@ data class ValueSpec(
 
     companion object {
         private const val SCALED_STEPS = 60
-        private const val MINUS = '\u2212'
 
         val EqBand = ValueSpec(GraphicEqSettings.GAIN_RANGE_DB, ValueUnit.Gain)
         val BassCutoff = ValueSpec(BassTunerSettings.CUTOFF_RANGE_HZ, ValueUnit.Frequency, SliderScale.Logarithmic)
@@ -154,6 +152,26 @@ data class ValueSpec(
         val Balance = ValueSpec(ChannelBalance.RANGE_DB, ValueUnit.Level)
     }
 }
+
+/** [text] with the digits and signs of a program, or null if it has anything else. Many languages have their own. */
+private fun plainNumber(text: String): String? =
+    buildString {
+        withoutMarks(text).forEach { char ->
+            when (char) {
+                in '0'..'9', '.', '-', '+' -> append(char)
+                ',', ARABIC_DECIMAL_SEPARATOR -> append('.')
+                MINUS -> append('-')
+                else -> append(char.digitToIntOrNull() ?: return null)
+            }
+        }
+    }
+
+/** Without spaces, and without the invisible marks for the direction of text that some languages have at a sign. */
+internal fun withoutMarks(text: String): String =
+    text.filterNot { it.isWhitespace() || it.category == CharCategory.FORMAT }
+
+internal const val MINUS = '\u2212'
+private const val ARABIC_DECIMAL_SEPARATOR = '\u066B'
 
 /** The number alone, as the user would type it. */
 fun ValueUnit.number(

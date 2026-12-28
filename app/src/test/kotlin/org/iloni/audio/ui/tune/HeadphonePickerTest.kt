@@ -85,6 +85,16 @@ class HeadphonePickerTest {
     }
 
     @Test
+    fun `other results begin at the top`() {
+        val hifiman = sony[0].copy(id = 500, name = "Hifiman Sundara")
+        search = HeadphoneSearch(results = listOf(hifiman))
+        show()
+        search = HeadphoneSearch(results = List(50) { sony[0].copy(id = it.toLong(), name = "Model $it") } + hifiman)
+
+        compose.onNodeWithText("Model 0").assertIsDisplayed()
+    }
+
+    @Test
     fun `it says that there are more than it shows`() {
         search = HeadphoneSearch(results = List(100) { sony[0].copy(id = it.toLong()) })
         show()

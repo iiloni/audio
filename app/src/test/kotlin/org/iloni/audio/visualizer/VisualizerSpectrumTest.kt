@@ -2,6 +2,8 @@ package org.iloni.audio.visualizer
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -26,6 +28,7 @@ class VisualizerSpectrumTest {
     private val targets = MutableStateFlow(SpectrumTargets())
     private val scaling = MutableStateFlow(SpectrumScaling.AsPlayed)
     private val frames = mutableListOf<SpectrumFrame>()
+    private var isCleared = false
 
     private val captures =
         Captures { session, scaling ->
@@ -53,6 +56,8 @@ class VisualizerSpectrumTest {
         backgroundScope.launch {
             VisualizerSpectrum(captures, targets, scaling, StandardTestDispatcher(testScheduler)) { currentTime }
                 .frames
+                .onEach { isCleared = it == null }
+                .filterNotNull()
                 .toList(frames)
         }
 
@@ -193,6 +198,45 @@ class VisualizerSpectrumTest {
         }
 
     @Test
+    fun `the picture fades too when the player closes its session`() =
+        runTest {
+            playing[7] = music
+            targets.value = SpectrumTargets(listOf(7))
+            listen()
+            advanceTimeBy(500)
+            targets.value = SpectrumTargets()
+            advanceTimeBy(200)
+            // It is still the player's, also while it fades.
+            assertEquals(listOf(SpectrumTap.Player), taps())
+
+            advanceTimeBy(20_000)
+            assertTrue(
+                frames
+                    .last()
+                    .spectrum.peaksDb
+                    .all { it < -72 },
+            )
+        }
+
+    @Test
+    fun `a session that opens beside the one that plays does not disturb the picture`() =
+        runTest {
+            playing += mapOf(7 to music, 8 to silence)
+            targets.value = SpectrumTargets(listOf(7))
+            listen()
+            advanceTimeBy(500)
+            val peakDb =
+                frames
+                    .last()
+                    .spectrum.peaksDb
+                    .max()
+            targets.value = SpectrumTargets(listOf(8, 7))
+            advanceTimeBy(100)
+
+            assertTrue(frames.takeLast(3).all { it.spectrum.peaksDb.max() > peakDb - 0.5f })
+        }
+
+    @Test
     fun `it opens again after everything broke`() =
         runTest {
             playing[MIX] = music
@@ -201,6 +245,7 @@ class VisualizerSpectrumTest {
             isBroken = true
             advanceTimeBy(100)
             assertEquals(emptyList<Int>(), open)
+            assertTrue(isCleared)
 
             isBroken = false
             val before = frames.size

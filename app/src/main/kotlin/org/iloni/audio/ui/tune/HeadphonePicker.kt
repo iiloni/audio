@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -135,35 +136,38 @@ internal fun HeadphonePicker(
             }
         }
         val results = search.results ?: return@Column
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
-        ) {
-            itemsIndexed(results, key = { _, entry -> entry.id }) { index, entry ->
-                SegmentedListItem(
-                    onClick = { onPick(entry) },
-                    shapes = ListItemDefaults.segmentedShapes(index, results.size),
-                    supportingContent = { Text(entry.origin()) },
-                ) {
-                    Text(entry.name)
-                }
-            }
-            item {
-                val text =
-                    when {
-                        results.isEmpty() && search.query.isBlank() -> stringResource(R.string.autoeq_none_of_type)
-                        results.isEmpty() -> stringResource(R.string.autoeq_none_found, search.query.trim())
-                        results.size >= MOST_RESULTS -> stringResource(R.string.autoeq_more, results.size)
-                        else -> null
+        // Another list for other results: the best are on top, and a list keeps its place by what was there before.
+        key(results) {
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                verticalArrangement = Arrangement.spacedBy(ListItemDefaults.SegmentedGap),
+            ) {
+                itemsIndexed(results, key = { _, entry -> entry.id }) { index, entry ->
+                    SegmentedListItem(
+                        onClick = { onPick(entry) },
+                        shapes = ListItemDefaults.segmentedShapes(index, results.size),
+                        supportingContent = { Text(entry.origin()) },
+                    ) {
+                        Text(entry.name)
                     }
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (text != null) Text(text, style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        text = stringResource(R.string.autoeq_attribution),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+                }
+                item {
+                    val text =
+                        when {
+                            results.isEmpty() && search.query.isBlank() -> stringResource(R.string.autoeq_none_of_type)
+                            results.isEmpty() -> stringResource(R.string.autoeq_none_found, search.query.trim())
+                            results.size >= MOST_RESULTS -> stringResource(R.string.autoeq_more, results.size)
+                            else -> null
+                        }
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (text != null) Text(text, style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            text = stringResource(R.string.autoeq_attribution),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
                 }
             }
         }

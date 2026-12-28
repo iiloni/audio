@@ -9,6 +9,7 @@ import kotlinx.coroutines.flow.FlowCollector
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.transformLatest
@@ -17,9 +18,9 @@ import kotlinx.coroutines.flow.transformLatest
 interface SpectrumSource {
     /**
      * Listens for as long as this is collected, which needs the microphone permission, and releases everything as soon as it
-     * is not. Has no value while there is nothing to see.
+     * is not. Has no value until something plays, and null when nothing can be listened to any more.
      */
-    val frames: Flow<SpectrumFrame>
+    val frames: Flow<SpectrumFrame?>
 }
 
 class SpectrumFrame(
@@ -94,21 +95,27 @@ class VisualizerSpectrum(
     private val nowMs: () -> Long = { System.nanoTime() / 1_000_000 },
 ) : SpectrumSource {
     @OptIn(ExperimentalCoroutinesApi::class)
-    override val frames: Flow<SpectrumFrame> =
-        combine(targets, scaling, ::Pair)
-            .distinctUntilChanged()
-            .transformLatest { (targets, scaling) ->
-                while (true) {
-                    listen(targets, scaling)
-                    delay(REOPEN_MS)
-                }
-            }.conflate()
+    override val frames: Flow<SpectrumFrame?> =
+        flow {
+            // Outlives the captures: a player that closes its session is often the last thing that was heard.
+            val picture = Picture()
+            combine(targets, scaling, ::Pair)
+                .distinctUntilChanged()
+                .transformLatest { (targets, scaling) ->
+                    while (true) {
+                        listen(targets, scaling, picture)
+                        if (picture.clear()) emit(null)
+                        delay(REOPEN_MS)
+                    }
+                }.collect(::emit)
+        }.conflate()
             .flowOn(worker)
 
     /** Until it is cancelled or nothing can be read any more, as after a restart of the audio server. */
-    private suspend fun FlowCollector<SpectrumFrame>.listen(
+    private suspend fun FlowCollector<SpectrumFrame?>.listen(
         targets: SpectrumTargets,
         scaling: SpectrumScaling,
+        picture: Picture,
     ) {
         val open = mutableListOf<Tapped>()
         try {
@@ -119,41 +126,74 @@ class VisualizerSpectrum(
             }
             val mix = if (targets.isEffectOnMix) SpectrumTap.MixBeforeEffect else SpectrumTap.Output
             captures.open(MIX_SESSION, scaling)?.let { open += Tapped(it, mix) }
-            show(open, scaling)
+            show(open, scaling, picture)
         } finally {
             open.forEach { it.capture.release() }
         }
     }
 
-    private suspend fun FlowCollector<SpectrumFrame>.show(
+    private suspend fun FlowCollector<SpectrumFrame?>.show(
         open: List<Tapped>,
         scaling: SpectrumScaling,
+        picture: Picture,
     ) {
-        var shown = open.lastOrNull() ?: return
-        var smoother = SpectrumSmoother()
+        if (open.isEmpty()) return
+        var shown: Tapped? = null
         var lastHeardMs = nowMs()
-        var lastMs = nowMs()
         while (true) {
             open.forEach { it.read() }
             if (open.none { it.isWorking }) return
             val now = nowMs()
-            if (shown.hasSound) lastHeardMs = now
+            if (shown?.hasSound == true) lastHeardMs = now
             val first = open.firstOrNull { it.hasSound }
-            // A player that starts takes over at once. The other way round it may only be a pause in its music.
-            if (first != null &&
-                first !== shown &&
-                (open.indexOf(first) < open.indexOf(shown) || now - lastHeardMs > PAUSE_MS)
-            ) {
-                shown = first
-                smoother = SpectrumSmoother()
-                lastHeardMs = now
+            if (first != null && first !== shown) {
+                val before = open.indexOf(shown)
+                // A player that starts takes over at once. The other way round it may only be a pause in its music.
+                if (shown == null || open.indexOf(first) < before || now - lastHeardMs > PAUSE_MS) {
+                    picture.isOf(first.tap, scaling, isOther = shown != null)
+                    shown = first
+                    lastHeardMs = now
+                }
             }
-            val wasAtRest = smoother.isAtRest
-            val spectrum = smoother.add(shown.spectrum(), (now - lastMs).coerceAtLeast(1).toDouble())
-            lastMs = now
-            if (!smoother.isAtRest || !wasAtRest) emit(SpectrumFrame(spectrum, shown.tap, scaling))
-            delay(if (smoother.isAtRest) IDLE_MS else FRAME_MS)
+            // As long as none has had sound they are all silent, and what is left of the last picture fades.
+            picture.add((shown ?: open.last()).spectrum(), now)?.let { emit(it) }
+            delay(if (picture.isAtRest) IDLE_MS else FRAME_MS)
         }
+    }
+
+    /** What is on the screen, and which sound that is. */
+    private class Picture {
+        private var smoother = SpectrumSmoother()
+        private var tap = SpectrumTap.Output
+        private var scaling = SpectrumScaling.AsPlayed
+        private var lastMs: Long? = null
+
+        val isAtRest get() = smoother.isAtRest
+
+        /** It starts over for another sound, but goes on when the captures of the same kind were only opened again. */
+        fun isOf(
+            tap: SpectrumTap,
+            scaling: SpectrumScaling,
+            isOther: Boolean,
+        ) {
+            if (isOther || tap != this.tap || scaling != this.scaling) smoother = SpectrumSmoother()
+            this.tap = tap
+            this.scaling = scaling
+        }
+
+        /** The next frame, or null if there is still nothing to see. */
+        fun add(
+            powers: BinPowers,
+            now: Long,
+        ): SpectrumFrame? {
+            val wasAtRest = isAtRest
+            val spectrum = smoother.add(powers, (now - (lastMs ?: now)).coerceAtLeast(1).toDouble())
+            lastMs = now
+            return if (isAtRest && wasAtRest) null else SpectrumFrame(spectrum, tap, scaling)
+        }
+
+        /** Whether there was something to see. */
+        fun clear(): Boolean = !isAtRest.also { smoother = SpectrumSmoother() }
     }
 
     private class Tapped(

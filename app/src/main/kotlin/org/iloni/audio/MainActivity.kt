@@ -10,6 +10,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.res.stringResource
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.ui.AudioApp
@@ -20,6 +21,8 @@ import org.iloni.audio.ui.theme.AudioAppTheme
 import org.iloni.audio.ui.tune.TuneDestination
 
 class MainActivity : ComponentActivity() {
+    private var creating: Job? = null
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -59,8 +62,13 @@ class MainActivity : ComponentActivity() {
         (application as AudioApplication).container.processing.startIfOn()
     }
 
+    /** A second tap before the first has shown an effect would make another one. */
     private fun createProfile(profiles: ProfileRepository) {
-        lifecycleScope.launch { orSayWhy { profiles.select(profiles.create(getString(R.string.first_profile))) } }
+        if (creating?.isActive == true) return
+        creating =
+            lifecycleScope.launch {
+                orSayWhy { profiles.select(profiles.create(getString(R.string.first_profile))) }
+            }
     }
 
     /** The output is not known yet, so the sheet offers nothing that would call the others. */

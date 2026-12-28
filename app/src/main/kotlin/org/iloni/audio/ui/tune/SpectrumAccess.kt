@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.SystemClock
 import android.provider.Settings
 import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -14,6 +15,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -37,12 +39,16 @@ internal fun rememberSpectrumAccess(): SpectrumAccess {
     val activity = LocalActivity.current
     var isGranted by remember { mutableStateOf(context.mayRecord()) }
     var isExplaining by rememberSaveable { mutableStateOf(false) }
-    // Android asks twice at most, and does not say when it no longer will. It answers at once then.
     var isRefused by rememberSaveable { mutableStateOf(false) }
+    var askedAtMs by rememberSaveable { mutableLongStateOf(0) }
+    var hadRefusedOnce by rememberSaveable { mutableStateOf(false) }
+
+    fun hasRefusedOnce() = activity?.shouldShowRequestPermissionRationale(MICROPHONE) == true
     val launcher =
         rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
             isGranted = granted
-            isRefused = !granted && activity?.shouldShowRequestPermissionRationale(MICROPHONE) == false
+            val answeredAfterMs = SystemClock.elapsedRealtime() - askedAtMs
+            isRefused = !granted && isRefusedForGood(hadRefusedOnce, hasRefusedOnce(), answeredAfterMs)
             if (isRefused) isExplaining = true
         }
     // It can also be changed in Android's settings.
@@ -53,15 +59,38 @@ internal fun rememberSpectrumAccess(): SpectrumAccess {
     if (isExplaining && !isGranted) {
         Explanation(
             isRefused = isRefused,
-            onDismiss = { isExplaining = false },
+            // Forgotten each time, so that a wrong guess never keeps Android from asking.
+            onDismiss = {
+                isExplaining = false
+                isRefused = false
+            },
             onContinue = {
                 isExplaining = false
-                if (isRefused) context.openAppSettings() else launcher.launch(MICROPHONE)
+                if (isRefused) {
+                    isRefused = false
+                    context.openAppSettings()
+                } else {
+                    hadRefusedOnce = hasRefusedOnce()
+                    askedAtMs = SystemClock.elapsedRealtime()
+                    launcher.launch(MICROPHONE)
+                }
             },
         )
     }
     return SpectrumAccess(isGranted) { isExplaining = true }
 }
+
+/**
+ * Whether Android will not ask again. It does not say so. It asks for the last time after one refusal, which it does tell of,
+ * and from then on it answers by itself, faster than anybody could. Closing its dialog without an answer is no refusal.
+ */
+internal fun isRefusedForGood(
+    hadRefusedOnce: Boolean,
+    hasRefusedOnce: Boolean,
+    answeredAfterMs: Long,
+): Boolean = !hasRefusedOnce && (hadRefusedOnce || answeredAfterMs < FASTEST_ANSWER_MS)
+
+private const val FASTEST_ANSWER_MS = 1_000
 
 @Composable
 private fun Explanation(
