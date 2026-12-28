@@ -118,6 +118,16 @@ class EffectController(
             }
         }
 
+    /**
+     * What this device's effects are, for Diagnostics. It tries that out on silent sessions of its own, also while no player has
+     * an effect, and changes nothing about those that run. Unlike all else here it keeps no other call waiting, as a player
+     * that starts meanwhile needs its effect at once.
+     */
+    fun describeDevice(): DeviceEffects {
+        val known = synchronized(lock) { limits }
+        return DeviceEffects(known ?: findEffectLimits(effects), findEffectSystem(effects))
+    }
+
     private fun reportedRate(): OutputRate =
         effects
             .reportedRateHz()

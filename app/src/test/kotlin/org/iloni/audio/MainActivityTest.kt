@@ -1,5 +1,6 @@
 package org.iloni.audio
 
+import android.Manifest
 import android.app.Application
 import android.content.ComponentName
 import android.content.pm.ActivityInfo
@@ -88,6 +89,35 @@ class MainActivityTest {
     }
 
     @Test
+    fun `a new installation says that the processing is off, and turns it on`() {
+        val settings = (compose.activity.application as AudioApplication).container.settings
+        shadowOf(compose.activity.application).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Sound processing is off").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        item("Turn on").performClick()
+
+        compose.waitUntil(timeoutMillis = 10_000) { runBlocking { settings.settings.first() }.isProcessingOn }
+    }
+
+    @Test
+    fun `Settings and Diagnostics open with what the app knows`() {
+        item("Settings").performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Process sound").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNode(hasText("What the app sees and does", substring = true)).performScrollTo().performClick()
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Now").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        item("Process sound").assertExists()
+        item("Settings").assertIsSelected()
+    }
+
+    @Test
     fun `a profile picked in the sheet is active, also for the next start`() {
         pill.performClick()
         item("Bypass / Off").performClick()
@@ -166,7 +196,8 @@ class MainActivityTest {
     fun `what is open on Tune outlasts unfolding and a new activity`() {
         awaitTune()
         item("Limiter").performScrollTo().performClick()
-        item("Dynamics").performClick()
+        // The notice of a new installation leaves the graph no room to stay, so it has scrolled away with the cards.
+        item("Dynamics").performScrollTo().performClick()
 
         RuntimeEnvironment.setQualifiers("w750dp-h830dp")
         compose.waitForIdle()

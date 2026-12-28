@@ -33,12 +33,15 @@ class FakeSettings(
     override suspend fun setUseDynamicColor(on: Boolean) =
         change { it.copy(appearance = it.appearance.copy(useDynamicColor = on)) }
 
+    override suspend fun setSpectrumNormalized(on: Boolean) = change { it.copy(isSpectrumNormalized = on) }
+
     override suspend fun replaceAll(settings: AppSettings) =
         change {
             it.copy(
                 legacyMode = settings.legacyMode,
                 appearance = settings.appearance,
                 isAutoSwitchOn = settings.isAutoSwitchOn,
+                isSpectrumNormalized = settings.isSpectrumNormalized,
             )
         }
 }

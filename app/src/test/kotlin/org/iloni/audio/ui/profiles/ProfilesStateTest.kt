@@ -1,0 +1,130 @@
+package org.iloni.audio.ui.profiles
+
+import android.app.Application
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.iloni.audio.data.Binding
+import org.iloni.audio.data.Profile
+import org.iloni.audio.data.ProfileId
+import org.iloni.audio.data.ProfileLibrary
+import org.iloni.audio.data.buds
+import org.iloni.audio.data.carAudio
+import org.iloni.audio.data.carScreen
+import org.iloni.audio.data.tuned
+import org.iloni.audio.dsp.BassTunerSettings
+import org.iloni.audio.dsp.HeadroomSettings
+import org.iloni.audio.dsp.ProcessingSettings
+import org.iloni.audio.routing.Connection
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+
+@RunWith(AndroidJUnit4::class)
+class ProfilesStateTest {
+    private val resources = ApplicationProvider.getApplicationContext<Application>().resources
+    private val car = Profile(ProfileId(1), "Car", tuned)
+    private val home = Profile(ProfileId(2), "Home", ProcessingSettings())
+    private val library =
+        ProfileLibrary(
+            profiles = listOf(car, home),
+            bindings =
+                listOf(
+                    Binding(carScreen, car.id),
+                    Binding(buds, home.id),
+                    Binding(Connection.Speaker, ProfileId.BYPASS),
+                ),
+            defaultId = home.id,
+            activeId = car.id,
+        )
+
+    @Test
+    fun `Bypass comes first and is protected, and each has what is bound to it`() {
+        val (bypass, first, second) = library.toProfilesState("Off").profiles
+
+        assertTrue(bypass.isBypass && bypass.settings == null)
+        assertEquals("Off", bypass.name)
+        assertEquals(listOf<Connection>(Connection.Speaker), bypass.connections)
+        assertEquals(listOf(true, false), listOf(first.isActive, first.isDefault))
+        assertEquals(listOf(false, true), listOf(second.isActive, second.isDefault))
+        assertEquals(listOf<Connection>(carScreen), first.connections)
+    }
+
+    @Test
+    fun `a profile that cannot be read acts like Bypass and is named apart`() {
+        val state =
+            library
+                .copy(activeId = ProfileId(9), defaultId = ProfileId(9), unreadable = listOf("New"))
+                .toProfilesState("Off")
+
+        assertTrue(state.profiles.first().run { isActive && isDefault })
+        assertEquals(1, state.profiles.count { it.isActive })
+        assertEquals(listOf("New"), state.unreadable)
+    }
+
+    @Test
+    fun `what can be added says who has it now, and leaves out what the profile has already`() {
+        val choices = library.connectionChoices(home.id, listOf(carAudio, buds), "Off", "unreadable")
+
+        assertEquals(
+            listOf(
+                ConnectionChoice(Connection.Speaker, "Off"),
+                ConnectionChoice(Connection.Wired, null),
+                ConnectionChoice(carAudio, null),
+            ),
+            choices,
+        )
+    }
+
+    @Test
+    fun `a connection of a profile that cannot be read is not offered as free`() {
+        val newer = library.copy(bindings = library.bindings + Binding(Connection.Wired, ProfileId(99)))
+
+        val choices = newer.connectionChoices(home.id, emptyList(), "Off", "unreadable")
+
+        assertEquals(
+            ConnectionChoice(Connection.Wired, "unreadable"),
+            choices.single {
+                it.connection ==
+                    Connection.Wired
+            },
+        )
+    }
+
+    @Test
+    fun `a summary has only what changes the sound`() {
+        assertEquals(emptyList<SummaryLine>(), ProcessingSettings().summary(resources))
+        val manual = ProcessingSettings(headroom = HeadroomSettings(isAutomatic = false, manualGainDb = 0f))
+        assertEquals(emptyList<SummaryLine>(), manual.summary(resources))
+        // Every module of this one is off, but for the limiter, the headroom and the balance, which do not depend on a switch.
+        assertEquals(
+            listOf("Limiter: Above -3.3 dB", "Input gain: -7.3 dB", "Balance: Left -1.5 dB, right -0.1 dB"),
+            tuned.summary(resources).map { "${it.module}: ${it.value}" },
+        )
+        val on =
+            tuned.copy(
+                autoEq = tuned.autoEq.copy(isOn = true),
+                graphicEq = tuned.graphicEq.copy(isOn = true),
+                bandDynamics = tuned.bandDynamics.copy(isOn = true),
+                bassTuner = BassTunerSettings(cutoffHz = 111.1f, gainDb = 4.4f),
+            )
+        assertEquals(
+            listOf(
+                "AutoEq: Sony WF-1000XM4",
+                "Graphic EQ: Custom",
+                "Bass Tuner: 4.4 dB below 111 Hz",
+                "Band Dynamics: 2 ranges",
+            ),
+            on.summary(resources).take(4).map { "${it.module}: ${it.value}" },
+        )
+    }
+
+    @Test
+    fun `connections go by the names the user knows`() {
+        assertEquals("Family car", carScreen.title(resources))
+        assertEquals("Android Auto", carScreen.kindLabel(resources))
+        assertEquals("Bluetooth device", Connection.Bluetooth(buds.address).title(resources))
+        assertNull(Connection.Bluetooth(buds.address).kindLabel(resources))
+    }
+}

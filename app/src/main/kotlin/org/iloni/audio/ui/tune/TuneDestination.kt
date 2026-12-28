@@ -61,6 +61,8 @@ fun TuneDestination(
     onChooseProfile: () -> Unit,
     onCreateProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    /** What the user should know before tuning. */
+    notice: (@Composable () -> Unit)? = null,
 ) {
     val tuning by sources.editor.tuning.collectAsStateWithLifecycle()
     val access = rememberSpectrumAccess()
@@ -69,7 +71,7 @@ fun TuneDestination(
     var choosingFor by rememberSaveable { mutableStateOf<Long?>(null) }
     var importingFor by rememberSaveable { mutableStateOf<Long?>(null) }
 
-    DestinationScaffold(Destination.Tune, isDev, modifier) { insets ->
+    DestinationScaffold(Destination.Tune, isDev, modifier, notice) { insets ->
         val now = tuning ?: return@DestinationScaffold
         val profile = now as? ActiveTuning.Editable
         val curves = rememberCurveLoader(sources, profile?.id)

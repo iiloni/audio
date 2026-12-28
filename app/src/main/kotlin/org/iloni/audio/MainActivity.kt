@@ -24,10 +24,13 @@ import org.iloni.audio.routing.Connection
 import org.iloni.audio.routing.isRefusedUnasked
 import org.iloni.audio.routing.label
 import org.iloni.audio.ui.AudioApp
+import org.iloni.audio.ui.banners.TuneNotice
 import org.iloni.audio.ui.profiles.ProfileSwitcherActions
+import org.iloni.audio.ui.profiles.ProfilesDestination
 import org.iloni.audio.ui.profiles.newProfileName
 import org.iloni.audio.ui.profiles.profileIdOf
 import org.iloni.audio.ui.profiles.toSwitcherState
+import org.iloni.audio.ui.settings.SettingsDestination
 import org.iloni.audio.ui.theme.AudioAppTheme
 import org.iloni.audio.ui.tune.TuneDestination
 import java.io.IOException
@@ -72,9 +75,24 @@ class MainActivity : ComponentActivity() {
                         )
                     AudioAppTheme(settings.appearance) {
                         AudioApp(
-                            appInfo = container.appInfo,
                             switcher = switcher,
                             switcherActions = actions,
+                            profiles = {
+                                ProfilesDestination(
+                                    sources = container.backupSources,
+                                    isDev = container.appInfo.isDev,
+                                    onUse = { id -> store(R.string.select_failed) { container.profiles.select(id) } },
+                                    canReadBluetooth = canReadBluetooth,
+                                    onAllowBluetooth = actions.onAllowBluetooth,
+                                )
+                            },
+                            settings = {
+                                SettingsDestination(
+                                    sources = container.settingsSources,
+                                    canReadBluetooth = canReadBluetooth,
+                                    onAllowBluetooth = actions.onAllowBluetooth,
+                                )
+                            },
                         ) { onOpenSwitcher ->
                             TuneDestination(
                                 sources = container.tuneSources,
@@ -87,6 +105,7 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 },
+                                notice = { TuneNotice(container.noticeSources) },
                             )
                         }
                     }
