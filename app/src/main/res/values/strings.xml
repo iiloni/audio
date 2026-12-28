@@ -410,6 +410,7 @@
     <string name="graph_equalizer_off">Graphic EQ is off, so its points are hidden.</string>
     <string name="graph_dynamics_off">Band Dynamics is off, so its ranges are hidden.</string>
     <string name="graph_no_ranges">There is no range yet to hold back.</string>
+    <string name="graph_full_width">Full-width graph</string>
     <string name="turn_on">Turn on</string>
 
     <string name="spectrum_offer">Show the live spectrum</string>

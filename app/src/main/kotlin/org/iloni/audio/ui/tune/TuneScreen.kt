@@ -1,17 +1,10 @@
 package org.iloni.audio.ui.tune
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -27,27 +20,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.isTraversalGroup
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 import org.iloni.audio.visualizer.SpectrumFrame
 
-/** From this width of the window on, the graph stays on the left (docs/spec.md, 5.1). */
-private val TWO_PANES_FROM = 600.dp
-
-/** With less height than this, a graph that stays would leave too little of the cards. It scrolls with them instead. */
-private val GRAPH_STAYS_FROM = 520.dp
-private val GRAPH_HEIGHT = 200.dp
-private val WIDEST_CARDS = 480.dp
-
 /**
- * The graph and a card for each module: one above the other on compact windows, side by side on others.
+ * The graph and a card for each module: one above the other on compact windows. On others they are side by side, or the graph has
+ * the full width and the cards are below it in columns, as the user chooses there.
  *
- * What the user would miss after folding or rotating is kept here, above both layouts.
+ * What the user would miss after folding or rotating is kept here, above all layouts.
  *
  * @param isSpectrumOn false without the microphone permission, which [onTurnSpectrumOn] then asks for
  * @param frame the spectrum now. It is only read where that does not compose everything again.
+ * @param isGraphWide the user's choice for windows that are not compact
  */
 @Composable
 fun TuneScreen(
@@ -56,107 +44,87 @@ fun TuneScreen(
     isSpectrumOn: Boolean,
     onTurnSpectrumOn: () -> Unit,
     frame: () -> SpectrumFrame?,
+    isGraphWide: Boolean,
+    onGraphWideChange: (isWide: Boolean) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var mode by rememberSaveable { mutableStateOf(GraphMode.Equalizer) }
     var open by rememberSaveable { mutableStateOf(FIRST_OPEN) }
-    val scroll = rememberScrollState()
     val profileKey = (state as? TuneState.Editable)?.profileKey
+    val canChooseWidth = canChooseLayout(LocalWindowInfo.current.containerDpSize.width)
 
-    @Composable
-    fun Graph(
-        height: Dp?,
-        canGrabAnywhere: Boolean,
-        modifier: Modifier = Modifier,
-    ) = key(profileKey) {
-        GraphSection(
-            state = state,
+    TuneLayout(
+        isGraphWide = isGraphWide,
+        graph = { arrangement ->
+            key(profileKey) {
+                GraphSection(
+                    state = state,
+                    actions = actions,
+                    mode = mode,
+                    onModeChange = { mode = it },
+                    isSpectrumOn = isSpectrumOn,
+                    onTurnSpectrumOn = onTurnSpectrumOn,
+                    frame = frame,
+                    arrangement = arrangement,
+                    widthToggle =
+                        if (canChooseWidth) {
+                            { WidthToggle(isGraphWide, onGraphWideChange) }
+                        } else {
+                            null
+                        },
+                )
+            }
+        },
+        header = { Header(state, actions) },
+        cards = {
+            if (state is TuneState.Editable) {
+                Module.entries.forEach { module ->
+                    val fold = Fold(module in open) { isOpen -> open = if (isOpen) open + module else open - module }
+                    key(profileKey, module) {
+                        // Read one column after the other, and not from side to side.
+                        val order =
+                            Modifier.semantics {
+                                isTraversalGroup = true
+                                traversalIndex = module.ordinal.toFloat()
+                            }
+                        Box(order, propagateMinConstraints = true) { ModuleOf(module, state, actions, fold) }
+                    }
+                }
+            }
+        },
+        modifier = modifier,
+    )
+}
+
+/** What there is to say about the profile, or in place of its cards. */
+@Composable
+private fun Header(
+    state: TuneState,
+    actions: TuneActions,
+) = when (state) {
+    is TuneState.Editable -> {
+        if (state.isUnsaved) Notice(stringResource(R.string.tune_unsaved)) else Unit
+    }
+
+    is TuneState.Bypass -> {
+        NothingToTune(
+            title = stringResource(R.string.tune_bypass_title),
+            text =
+                stringResource(
+                    if (state.hasProfiles) R.string.tune_bypass_text else R.string.tune_bypass_text_no_profiles,
+                ),
             actions = actions,
-            mode = mode,
-            onModeChange = { mode = it },
-            isSpectrumOn = isSpectrumOn,
-            onTurnSpectrumOn = onTurnSpectrumOn,
-            frame = frame,
-            canGrabAnywhere = canGrabAnywhere,
-            graphHeight = height,
-            modifier = modifier,
+            canCreate = !state.hasProfiles,
         )
     }
 
-    @Composable
-    fun ColumnScope.Cards() =
-        when (state) {
-            is TuneState.Editable -> {
-                if (state.isUnsaved) Notice(stringResource(R.string.tune_unsaved))
-                Module.entries.forEach { module ->
-                    val fold = Fold(module in open) { isOpen -> open = if (isOpen) open + module else open - module }
-                    key(profileKey, module) { ModuleOf(module, state, actions, fold) }
-                }
-            }
-
-            is TuneState.Bypass -> {
-                NothingToTune(
-                    title = stringResource(R.string.tune_bypass_title),
-                    text =
-                        stringResource(
-                            if (state.hasProfiles) R.string.tune_bypass_text else R.string.tune_bypass_text_no_profiles,
-                        ),
-                    actions = actions,
-                    canCreate = !state.hasProfiles,
-                )
-            }
-
-            TuneState.Unreadable -> {
-                NothingToTune(
-                    title = stringResource(R.string.tune_unreadable_title),
-                    text = stringResource(R.string.tune_unreadable_text),
-                    actions = actions,
-                    canCreate = false,
-                )
-            }
-        }
-
-    val isWide = LocalWindowInfo.current.containerDpSize.width >= TWO_PANES_FROM
-    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val height = maxHeight
-        if (isWide) {
-            Row(
-                modifier = Modifier.padding(horizontal = 16.dp),
-                horizontalArrangement = Arrangement.spacedBy(16.dp),
-            ) {
-                Graph(
-                    height = null,
-                    canGrabAnywhere = true,
-                    modifier = Modifier.weight(1f).fillMaxHeight().padding(bottom = 16.dp),
-                )
-                Column(
-                    modifier =
-                        Modifier
-                            .width((this@BoxWithConstraints.maxWidth / 2).coerceAtMost(WIDEST_CARDS))
-                            .verticalScroll(scroll)
-                            .padding(bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Cards()
-                }
-            }
-        } else {
-            val stays = height >= GRAPH_STAYS_FROM
-            Column(
-                modifier = if (stays) Modifier else Modifier.verticalScroll(scroll),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Graph(GRAPH_HEIGHT, canGrabAnywhere = stays, Modifier.padding(horizontal = 16.dp))
-                Column(
-                    modifier =
-                        (if (stays) Modifier.weight(1f).verticalScroll(scroll) else Modifier)
-                            .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    Cards()
-                }
-            }
-        }
+    TuneState.Unreadable -> {
+        NothingToTune(
+            title = stringResource(R.string.tune_unreadable_title),
+            text = stringResource(R.string.tune_unreadable_text),
+            actions = actions,
+            canCreate = false,
+        )
     }
 }
 

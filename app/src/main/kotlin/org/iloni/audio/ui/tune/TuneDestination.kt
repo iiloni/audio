@@ -30,6 +30,7 @@ import org.iloni.audio.autoeq.GraphicEqImporter
 import org.iloni.audio.autoeq.GraphicEqResult
 import org.iloni.audio.autoeq.forProfile
 import org.iloni.audio.data.ActiveTuning
+import org.iloni.audio.data.GraphWidth
 import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileId
 import org.iloni.audio.dsp.AutoEqSettings
@@ -39,6 +40,7 @@ import org.iloni.audio.dsp.plan
 import org.iloni.audio.ui.Destination
 import org.iloni.audio.ui.DestinationScaffold
 import org.iloni.audio.ui.autoeq.message
+import org.iloni.audio.ui.rememberStoring
 import org.iloni.audio.visualizer.SpectrumFrame
 import org.iloni.audio.visualizer.SpectrumSource
 
@@ -51,6 +53,7 @@ class TuneSources(
     val spectrum: SpectrumSource,
     /** What the device was found to take. Nothing here changes an effect. */
     val effects: StateFlow<ControllerState>,
+    val graphWidth: GraphWidth,
 )
 
 /** [TuneScreen] on the active profile. */
@@ -65,6 +68,8 @@ fun TuneDestination(
     notice: (@Composable () -> Unit)? = null,
 ) {
     val tuning by sources.editor.tuning.collectAsStateWithLifecycle()
+    val isGraphWide by sources.graphWidth.isWide.collectAsStateWithLifecycle()
+    val storing = rememberStoring()
     val access = rememberSpectrumAccess()
     val frame = spectrumWhileResumed(sources.spectrum, access.isGranted)
     // The output can switch the profile while the user is choosing a curve, which is not meant for the next one.
@@ -73,6 +78,8 @@ fun TuneDestination(
 
     DestinationScaffold(Destination.Tune, isDev, modifier, notice) { insets ->
         val now = tuning ?: return@DestinationScaffold
+        // Nothing until it is read, rather than show one layout and then the other.
+        val isWide = isGraphWide ?: return@DestinationScaffold
         val profile = now as? ActiveTuning.Editable
         val curves = rememberCurveLoader(sources, profile?.id)
         val effects by sources.effects.collectAsStateWithLifecycle()
@@ -117,6 +124,8 @@ fun TuneDestination(
             isSpectrumOn = access.isGranted,
             onTurnSpectrumOn = access.request,
             frame = frame,
+            isGraphWide = isWide,
+            onGraphWideChange = { storing { sources.graphWidth.setWide(it) } },
             modifier = Modifier.padding(insets).consumeWindowInsets(insets),
         )
         LaunchedEffect(profile?.id) {

@@ -117,6 +117,8 @@ class TuneScreenTest {
                             isSpectrumOn = isSpectrumOn,
                             onTurnSpectrumOn = { asked += "spectrum" },
                             frame = { frame },
+                            isGraphWide = false,
+                            onGraphWideChange = {},
                         )
                     }
                 }

@@ -1,11 +1,17 @@
 package org.iloni.audio.ui.tune
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -18,8 +24,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 import org.iloni.audio.visualizer.SpectrumFrame
@@ -29,7 +36,7 @@ import org.iloni.audio.visualizer.SpectrumTap
 /**
  * The graph, what a finger changes in it, and in words what it shows.
  *
- * @param graphHeight null for all the height that the rest leaves
+ * @param widthToggle at the end of a row below the graph, where it hides nothing of it. Null for none
  */
 @Composable
 internal fun GraphSection(
@@ -40,23 +47,37 @@ internal fun GraphSection(
     isSpectrumOn: Boolean,
     onTurnSpectrumOn: () -> Unit,
     frame: () -> SpectrumFrame?,
-    canGrabAnywhere: Boolean,
-    graphHeight: Dp?,
+    arrangement: TuneArrangement,
+    widthToggle: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
     val editable = state as? TuneState.Editable
+    val height = arrangement.graphHeight
     FrequencyGraph(
         settings = editable?.settings,
         plan = editable?.plan,
         mode = mode,
         frame = frame,
         actions = actions,
-        modifier = (if (graphHeight == null) Modifier.weight(1f) else Modifier.height(graphHeight)).fillMaxWidth(),
-        canGrabAnywhere = canGrabAnywhere,
+        modifier = (if (height == null) Modifier.weight(1f) else Modifier.height(height)).fillMaxWidth(),
+        canGrabAnywhere = arrangement.graphStays,
     )
-    if (editable != null) {
-        ModeSwitch(mode, onModeChange)
-        DragHint(editable, mode, actions)
+    val isOneRow = arrangement.hasControlsInOneRow
+    if (editable != null && !isOneRow) ModeSwitch(mode, onModeChange, Modifier.fillMaxWidth())
+    if (editable != null || widthToggle != null) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            // Beside a hint of many lines, the toggle would be too far down for a low window.
+            verticalAlignment = if (isOneRow) Alignment.CenterVertically else Alignment.Top,
+        ) {
+            if (editable != null && isOneRow) {
+                ModeSwitch(mode, onModeChange, Modifier.width(MODE_SWITCH_WIDTH * LocalDensity.current.fontScale))
+            }
+            Box(Modifier.weight(1f)) { if (editable != null) DragHint(editable, mode, actions) }
+            // Always at this place in the composition, or TalkBack would lose it when it is used.
+            widthToggle?.invoke()
+        }
     }
     if (isSpectrumOn) {
         SpectrumNote(frame)
@@ -69,8 +90,9 @@ internal fun GraphSection(
 private fun ModeSwitch(
     mode: GraphMode,
     onChange: (GraphMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+    SingleChoiceSegmentedButtonRow(modifier = modifier) {
         GraphMode.entries.forEachIndexed { index, option ->
             SegmentedButton(
                 selected = option == mode,
@@ -89,6 +111,28 @@ private fun ModeSwitch(
             }
         }
     }
+}
+
+/** Its icon is the layout that a tap leads to. */
+@Composable
+internal fun WidthToggle(
+    isWide: Boolean,
+    onChange: (isWide: Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+) = IconToggleButton(
+    checked = isWide,
+    onCheckedChange = onChange,
+    modifier = modifier.size(48.dp),
+    colors =
+        IconButtonDefaults.iconToggleButtonColors(
+            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+            checkedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+        ),
+) {
+    Icon(
+        painter = painterResource(if (isWide) R.drawable.ic_graph_beside else R.drawable.ic_graph_wide),
+        contentDescription = stringResource(R.string.graph_full_width),
+    )
 }
 
 /** How to drag, or why there is nothing to drag and what helps. */
@@ -171,3 +215,5 @@ private fun SmallText(
     color = MaterialTheme.colorScheme.onSurfaceVariant,
     style = MaterialTheme.typography.bodySmall,
 )
+
+private val MODE_SWITCH_WIDTH = 280.dp

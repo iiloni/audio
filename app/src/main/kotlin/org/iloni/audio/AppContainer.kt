@@ -32,6 +32,7 @@ import org.iloni.audio.data.DataStoreLastOutputRepository
 import org.iloni.audio.data.DataStoreSessionRepository
 import org.iloni.audio.data.DataStoreSettingsRepository
 import org.iloni.audio.data.DismissedBanners
+import org.iloni.audio.data.GraphWidth
 import org.iloni.audio.data.ProfileEditor
 import org.iloni.audio.data.ProfileRepository
 import org.iloni.audio.data.RoomProfileRepository
@@ -122,6 +123,7 @@ class AppContainer(
             importCurve = graphicEqImporter::import,
             spectrum = VisualizerSpectrum(VisualizerCaptures, targets, scaling),
             effects = effectController.state,
+            graphWidth = GraphWidth(preferences("tune"), scope),
         )
     }
 

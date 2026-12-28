@@ -244,12 +244,19 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 | Width | Navigation | Tune | Profiles |
 | --- | --- | --- | --- |
 | Compact | Bottom bar | One column | List, then detail |
-| 600 dp and wider | Rail | Graph with spectrum on the left, module cards on the right | List on the left; connections and actions on the right |
+| 600 dp and wider | Rail | Graph with spectrum on the left, module cards on the right; or the graph at full width, cards below it | List on the left; connections and actions on the right |
 
 - **The profile switcher is at the bottom,** in reach of the thumb: a pill with the active profile and the detected output, above the bottom bar or near the foot of the rail. It is never in the
   top bar. It opens a sheet to switch profiles, turn automatic switching on or off, and bind an unknown connection.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it stays while the cards scroll.
+- **From 600 dp, a toggle below the graph gives it the full width,** with the cards under it. Side by side is the default.
+  - The cards have as many columns as fit, up to three: two on an unfolded phone and an upright tablet, three on a tablet on its side. They are read one column after the
+    other, in their usual order, and each always is in the same column, so opening one moves only those below it.
+  - The graph takes about two fifths of the height, from 200 to 440 dp, and stays while the cards scroll. In a window that is too low for that, as on a phone on its side
+    or with very large text, it scrolls with them.
+  - The choice is remembered for the device and not in backups, as it is about its screen. Compact windows ignore it.
+  - Switching, folding or rotating interrupts nothing: a drag, open cards, the graph's mode, the card in view and the spectrum stay.
 - With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.
 - Orientation and aspect ratio are never locked, as Android 17 ignores that on large screens.
 
@@ -293,7 +300,7 @@ Versions are in `gradle/libs.versions.toml`.
 
 - **UI:** Kotlin, Jetpack Compose, Material 3 Expressive and `NavigationSuiteScaffold`. Two panes are laid out by window width, without the adaptive pane scaffolds
 - **Dependencies:** wired by hand in `AppContainer`, with constructor injection (ADR 0001)
-- **Storage:** Room for profiles and bindings, and in a database of its own for the AutoEq catalog; Preferences DataStore for settings, and in files of their own the open sessions and the dismissed banners, which no backup has
+- **Storage:** Room for profiles and bindings, and in a database of its own for the AutoEq catalog; Preferences DataStore for settings, and in files of their own the open sessions, the dismissed banners and the width of Tune's graph, which no backup has
 - **JSON:** `kotlinx.serialization`
 - **State:** coroutines, `StateFlow` and `SharedFlow`
 - **Car:** `androidx.car.app.connection`
