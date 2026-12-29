@@ -17,6 +17,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 | `data` | Room and DataStore behind repository interfaces, and the JSON backup |
 | `autoeq` | The bundled AutoEq catalog, its search, the import of `GraphicEQ:` files, and reading pasted band values |
 | `visualizer` | Capturing and smoothing the spectrum |
+| `updates` | Finding, downloading and verifying new versions of the app. The only package that uses the network |
 | `ui` | Screens and components, with the theme in `ui.theme` |
 | `diagnostics` | The event log, what the device was found to support, and the debug bundle |
 
@@ -35,6 +36,13 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - The active profile in `ProfileRepository` is the only truth. `Router` selects a profile there, as the user does by hand, and nothing else keeps a second one.
 - Whatever is assumed about cars is in `CarRecognition.kt` alone. None of it has been tested in a car yet, so log what a new assumption is based on.
 - `EventLog` holds device names and addresses, in memory only. Never write an entry to logcat, and remove what `LogEvent` marks as personal before one leaves the app.
+
+## Updates
+
+- Read ADR 0004 before changing them: a mistake can lock every installed app out of later updates, or let a foreign file in.
+- Nothing but `HttpUpdateClient` goes online, and only to a `ReleaseAddress`. A new request belongs in the ADR, the spec, the README and the text on the Updates page.
+- The network permission is only in `src/stable`. `updates` never touches `service` or `dsp`: an update must leave the processing's setting as it is.
+- Audio Dev shows none of it, so devDebug has "Audio updates demo" in the launcher, with an invented release.
 
 ## The user's data
 

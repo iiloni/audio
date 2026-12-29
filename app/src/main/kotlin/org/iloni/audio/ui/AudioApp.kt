@@ -28,13 +28,18 @@ fun AudioApp(
     switcher: ProfileSwitcherState,
     switcherActions: ProfileSwitcherActions,
     profiles: @Composable () -> Unit,
-    settings: @Composable () -> Unit,
+    /** The screen Settings, which opens its updates while it is asked for them, and then calls back. */
+    settings: @Composable (isAskedForUpdates: Boolean, onShowUpdates: () -> Unit) -> Unit,
     modifier: Modifier = Modifier,
+    /** Tells of a new version when it may, and can lead to it. */
+    announcement: @Composable (canInterrupt: Boolean, onView: () -> Unit) -> Unit = { _, _ -> },
     /** The screen Tune, which can open the profile switcher. */
     tune: @Composable (onOpenSwitcher: () -> Unit) -> Unit,
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.Tune) }
     var isSwitcherOpen by rememberSaveable { mutableStateOf(false) }
+    var isAskedForUpdates by rememberSaveable { mutableStateOf(false) }
+    val touches = remember { Touches() }
     var button by remember { mutableStateOf<IntRect?>(null) }
     val destinations = rememberSaveableStateHolder()
 
@@ -59,15 +64,20 @@ fun AudioApp(
                 modifier = Modifier.onGloballyPositioned { button = it.boundsInWindow().roundToIntRect() },
             )
         },
-        modifier = modifier,
+        modifier = modifier.noticeTouches(touches),
     ) {
         destinations.SaveableStateProvider(destination) {
             when (destination) {
                 Destination.Tune -> tune { isSwitcherOpen = true }
                 Destination.Profiles -> profiles()
-                Destination.Settings -> settings()
+                Destination.Settings -> settings(isAskedForUpdates) { isAskedForUpdates = false }
             }
         }
+    }
+    // Settings has a row for it, and whoever is there is after something.
+    announcement(destination != Destination.Settings && isQuiet(touches, isCovered = isSwitcherOpen)) {
+        isAskedForUpdates = true
+        destination = Destination.Settings
     }
     ProfileSwitcherWindow(
         isOpen = isSwitcherOpen,
