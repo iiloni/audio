@@ -8,7 +8,7 @@
     <string name="graphic_eq_too_large">File exceeds the %1$d KB limit.</string>
     <string name="graphic_eq_not_text">Not a text file.</string>
     <string name="graphic_eq_none">No \"GraphicEQ:\" line found. In AutoEq, pick the file ending in GraphicEQ.txt.</string>
-    <string name="graphic_eq_several">File has more than one \"GraphicEQ:\" line.</string>
+    <string name="graphic_eq_several">There is more than one \"GraphicEQ:\" line.</string>
     <string name="graphic_eq_unsupported_line">Unsupported line %1$d: \"%2$s\"</string>
     <string name="graphic_eq_too_few_points">Curve needs at least 2 points.</string>
     <string name="graphic_eq_not_a_point">Point %1$d must be a frequency and gain pair: \"%2$s\"</string>
@@ -547,6 +547,43 @@
     <string name="custom_replace">Replace Custom</string>
     <string name="custom_replace_help">Saves an edited preset as Custom, in place of the gains saved there.</string>
     <string name="custom_replace_undo">Undo</string>
+
+    <!-- Fills the bands of the graphic EQ from a list of gains, such as "3, 1.5, 0, -2". -->
+    <string name="band_import">Import values</string>
+    <string name="band_import_title">Import band values</string>
+    <string name="band_import_label">Gains in dB</string>
+    <string name="band_import_hint">Lowest band first, for any number of bands. Separate with commas, semicolons, spaces or new lines.</string>
+    <string name="band_import_paste">Paste</string>
+    <string name="band_import_clear">Clear values</string>
+    <string name="band_import_ten">10 bands, no conversion needed</string>
+    <!-- The range follows, as "Lowest: 25 Hz" and "Highest: 16 kHz". The list itself does not say it. -->
+    <string name="band_import_assumed">%1$d bands. Assumed range, evenly spaced:</string>
+    <string name="band_import_chosen">%1$d bands. Your range, evenly spaced:</string>
+    <string name="band_import_lowest">Lowest: %1$s</string>
+    <string name="band_import_highest">Highest: %1$s</string>
+    <string name="band_import_lowest_title">Lowest band</string>
+    <string name="band_import_highest_title">Highest band</string>
+    <!-- Such as "127 points, 20 Hz to 20 kHz". Each point is a frequency with its gain. -->
+    <string name="band_import_points">%1$d points, %2$s to %3$s</string>
+    <string name="band_import_result">Your 10 bands</string>
+    <string name="band_import_converted">Converted to 10 bands</string>
+    <!-- A band and its gain, read aloud: "31 Hz, +2.0 dB". -->
+    <string name="band_import_band">%1$s, %2$s</string>
+    <!-- %2$s is a list such as "31 Hz (+15.0 dB), 62 Hz (+13.0 dB)". -->
+    <string name="band_import_limited">Beyond the ±%1$d dB of the graphic EQ, so set to its limit: %2$s</string>
+    <string name="band_import_limited_band">%1$s (%2$s)</string>
+    <!-- %1$s is a number from the list, such as "3,5". -->
+    <string name="band_import_comma_decimal">\"%1$s\" is read as one value.</string>
+    <string name="band_import_comma_separator">\"%1$s\" is read as two values.</string>
+    <string name="band_import_comma_as_separator">Read as two</string>
+    <string name="band_import_comma_as_decimal">Read as one</string>
+    <string name="band_import_save">Save as Custom</string>
+    <string name="band_import_too_few">Enter at least 2 values</string>
+    <string name="band_import_not_a_number">Value %1$d isn\'t a number: \"%2$s\"</string>
+    <string name="band_import_missing">Value %1$d is missing between two separators</string>
+    <string name="band_import_out_of_range">Value %1$d must be %3$d to %4$d dB: \"%2$s\"</string>
+    <string name="band_import_too_long">Over the limit of %1$d characters, so the text wasn\'t changed</string>
+    <string name="band_import_no_text">The clipboard has no text to paste</string>
 
     <string name="bass_title">Bass Tuner</string>
     <string name="bass_help">Boosts or reduces deep bass.</string>

@@ -202,8 +202,9 @@ data class GraphicEqSettings(
         return copy(gainsDb = own, preset = null, customDb = own)
     }
 
-    /** Makes what is heard now the user's own gains. */
-    fun replacingCustom(): GraphicEqSettings = copy(preset = null, customDb = gainsDb)
+    /** Makes [gainsDb] the user's own gains, by default what is heard now, and chooses them. */
+    fun replacingCustom(gainsDb: List<Float> = this.gainsDb): GraphicEqSettings =
+        copy(gainsDb = gainsDb, preset = null, customDb = gainsDb)
 
     /**
      * One band edited. That changes Custom while it is chosen, and creates it if there is none, but never touches one while a

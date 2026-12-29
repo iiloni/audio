@@ -294,6 +294,16 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - Without a Custom, choosing it saves what is heard now.
   - What is selected is stored, and not found by comparing gains. So a Custom may equal a preset, and a preset that gets other values in a later version changes no profile: one that has the old values keeps
     them, shown as edited.
+- **Band values can be imported into the graphic EQ from a pasted or typed list.** `Import values` is beside `Hide bands`, and so takes no room while the bands are hidden. It opens a sheet that shows the ten gains
+  that result. Its button saves them as Custom and selects it, and says `Replace Custom` where there is one. Nothing changes before that, and `Undo` takes it back, as above.
+  - The list has gains in dB from the lowest band to the highest, or pairs of a frequency and a gain, such as a `GraphicEQ:` line. A comma that can be a decimal one or a separator is read as a decimal one, and the
+    sheet says so and offers the other reading.
+  - Ten gains are the ten bands as they are. Any other number has no frequencies, so they are assumed: 5 bands from 63 Hz to 16 kHz, 9 from 63 Hz to 16 kHz, 15 from 25 Hz to 16 kHz, 30 from 25 Hz to 20 kHz and 31 from 20 Hz
+    to 20 kHz, after ISO 266's preferred frequencies. Of any other number, each has an equal share of 20 Hz to 20 kHz. The sheet shows the range, and the user can correct it.
+  - The conversion is the least-squares fit of our curve to the list's from 20 Hz to 20 kHz, every octave counting the same. A smooth curve is met within about 0.7 dB. Ten bands cannot follow a peak a third of
+    an octave wide: it becomes lower and wider.
+  - Gains beyond ±12 dB are set to that limit, and the sheet names the bands.
+  - An error names the value and leaves the text as it is. The clipboard is only read when the user pastes, and nothing leaves the device.
 - **The cards have no help text,** as it would take the height that the controls need. The line below a card's title says what the module is set to, open or folded: "Off", "Flat", "Above -6 dB". On an open card
   a help button beside the title opens a dialog that says what the module does and then what each control does. Band Dynamics has one for all its ranges. Only warnings, errors and current values are on the card itself.
 - With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.

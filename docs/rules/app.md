@@ -15,7 +15,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 | `service` | The foreground service, its notification, the quick settings tile, and finding audio sessions |
 | `routing` | Which output is connected (Bluetooth, wired, Android Auto) and which profile that selects |
 | `data` | Room and DataStore behind repository interfaces, and the JSON backup |
-| `autoeq` | The bundled AutoEq catalog, its search, and the import of `GraphicEQ:` files |
+| `autoeq` | The bundled AutoEq catalog, its search, the import of `GraphicEQ:` files, and reading pasted band values |
 | `visualizer` | Capturing and smoothing the spectrum |
 | `updates` | Finding, downloading and verifying new versions of the app. The only package that uses the network |
 | `ui` | Screens and components, with the theme in `ui.theme` |
