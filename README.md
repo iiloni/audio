@@ -29,6 +29,7 @@ Needs JDK 21 and the Android SDK with `platforms;android-37.2`.
 ```bash
 ./scripts/dev.sh build                       # the Swell Dev APK
 ./scripts/dev.sh android                     # install it on your phone and open it
+./scripts/dev.sh android --watch             # and again each time you save a file (needs inotify-tools)
 ./scripts/dev.sh check                       # everything CI checks
 ```
 

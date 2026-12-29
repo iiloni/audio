@@ -37,6 +37,9 @@ same worktree, and gives that lock back before it installs. `format` does not qu
   connected as `<ip>:<port>` it says how much has arrived.
 - **If it fails:** a refused install keeps the app that was there, with its data. An app that is installed but does not open is
   reported, and the command still succeeds.
+- **With `--watch`:** it keeps running, and does all of this again each time a file that goes into Swell Dev is saved, until Ctrl+C. It keeps
+  the device it began with. A failed build or install is reported, and an app that came out the same is not installed again. It holds no
+  lock while it waits for a save, so it can stay open. It needs `inotifywait` (`inotify-tools`), and does not go with `--static`.
 
 This is `scripts/android-device.sh`, one of the files that `foundation.json` lists: copies from `iiloni/foundation`, never edited here.
 

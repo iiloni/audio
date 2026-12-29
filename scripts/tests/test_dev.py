@@ -6,9 +6,11 @@ import os
 import re
 import select
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
+import threading
 import time
 import unittest
 from pathlib import Path
@@ -28,16 +30,25 @@ DEVICES = {
 # What the shared script takes for a sign that an agent runs it. Agents often run these tests.
 AGENT_VARIABLES = ("AI_AGENT", "CLAUDECODE", "CODEX_THREAD_ID", "ANTIGRAVITY_AGENT")
 
-# Notes its arguments and who holds the slots, and waits if asked to.
+# Notes its arguments and who holds the slots, and waits or fails if asked to. The app is made of its source.
 FAKE_GRADLEW = """#!/usr/bin/env bash
 echo "gradle $*" >> "$FAKE_LOG"
 cat "$DEV_TURN_DIR"/slot-1.lock >> "$FAKE_LOG.slot" 2>/dev/null
 while [[ -e $FAKE_LOG.gate ]]; do sleep 0.05; done
+[[ ! -e $FAKE_LOG.broken ]] || { echo "Unresolved reference" >&2; exit 1; }
 [[ ! $1 =~ ^:app:assembleDev(Debug|Release)$ ]] || {
     type=${BASH_REMATCH[1],,}
     mkdir -p "app/build/outputs/apk/dev/$type"
-    echo "$type" > "app/build/outputs/apk/dev/$type/app-dev-$type.apk"
+    { echo "$type"; cat app/src/main/Screen.kt 2>/dev/null || true; } > "app/build/outputs/apk/dev/$type/app-dev-$type.apk"
 }
+"""
+# Prints the paths that a test writes to a named pipe.
+FAKE_INOTIFYWAIT = """#!/usr/bin/env bash
+echo $$ > "$FAKE_LOG.watcher"
+echo "Setting up watches."
+[[ -z ${FAKE_WATCHER_ERROR:-} ]] || { echo "$FAKE_WATCHER_ERROR" >&2; exit 1; }
+echo "Watches established." >&2
+exec cat <> "$FAKE_LOG.saves"
 """
 # Notes what changes a device, with the device's serial. What it has installed is in a file.
 FAKE_ADB = """#!/usr/bin/env bash
@@ -49,6 +60,7 @@ case "$1 ${2:-}" in
         echo "$ANDROID_SERIAL $*" >> "$FAKE_LOG"
         flock -n "$FAKE_BUILD_LOCK" true || echo "the build lock is still held" >> "$FAKE_LOG"
         [[ -z ${FAKE_REFUSAL:-} ]] || { echo "$FAKE_REFUSAL" >&2; exit 1; }
+        [[ ! -e $FAKE_LOG.refused ]] || { echo "INSTALL_FAILED" >&2; exit 1; }
         cp "${!#}" "$installed"
         echo Success
         ;;
@@ -376,6 +388,216 @@ class DevTest(unittest.TestCase):
                 self.assertEqual(code, 0, "It is installed, which is what the command is for.")
                 self.assertIn(said, output)
                 self.assertIn("did not open", output)
+
+    # --- android --watch ---
+
+    def watch(self, *args: str, **env: str) -> subprocess.Popen:
+        """Starts it with a watcher that sees what [save] says, unless [env] has another PATH."""
+        executable(self.root / "bin/inotifywait", FAKE_INOTIFYWAIT)
+        os.mkfifo(f"{self.log}.saves")
+        # Open for both, so that neither side waits for the other.
+        self.saves = open(f"{self.log}.saves", "r+b", buffering=0)
+        self.addCleanup(self.saves.close)
+        return self.start_watch(*args, **env)
+
+    def start_watch(self, *args: str, **env: str) -> subprocess.Popen:
+        process = subprocess.Popen(
+            [str(self.checkout / "scripts/dev.sh"), "android", "--watch", "--target", PHONE, *args],
+            env={**self.env, **env},
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            # A group of its own gets Ctrl+C, which it would ignore if whoever runs the tests does.
+            start_new_session=True,
+            preexec_fn=lambda: signal.signal(signal.SIGINT, signal.SIG_DFL),
+        )
+
+        def stop():
+            try:
+                os.killpg(process.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+
+        # Ends a test that would otherwise wait for a line forever.
+        limit = threading.Timer(30, stop)
+        limit.start()
+        self.addCleanup(process.stdout.close)
+        self.addCleanup(process.wait)
+        self.addCleanup(stop)
+        self.addCleanup(limit.cancel)
+        return process
+
+    def until(self, process: subprocess.Popen, text: str = "Waiting for the next save") -> str:
+        output = ""
+        for line in process.stdout:
+            output += line
+            if text in line:
+                return output
+        self.fail(f"It ended without {text!r}: {output}")
+
+    def write_screen(self, text: str):
+        screen = self.checkout / "app/src/main/Screen.kt"
+        screen.parent.mkdir(parents=True, exist_ok=True)
+        screen.write_text(text, encoding="utf-8")
+
+    def save(self, *paths: str):
+        self.saves.write("".join(f"./{path}\n" for path in paths).encode())
+
+    def assert_watcher_ends(self):
+        pid = Path(f"{self.log}.watcher").read_text(encoding="utf-8").strip()
+        self.wait_until(lambda: not Path("/proc", pid).exists())
+
+    def test_watch_builds_installs_and_opens_once_for_a_burst_of_saves(self):
+        self.hold("queue.lock")
+        self.hold("slot-1.lock")
+        process = self.watch("--offline")
+        self.until(process)
+        steps = [f"{self.steps()[0]} --offline", *self.steps()[1:]]
+        self.assertEqual(self.logged(), steps)
+        self.write_screen("new")
+        self.save("app/src/main/Screen.kt", "app/src/main/Other.kt", "gradle/libs.versions.toml")
+        self.assertIn("Changed: app/src/main/Screen.kt\n", self.until(process))
+        self.assertEqual(self.logged(), steps * 2)
+
+    def test_watch_holds_no_build_lock_while_it_waits(self):
+        process = self.watch()
+        self.until(process)
+        lock = str(self.checkout / ".git/swell-build.lock")
+        self.assertEqual(subprocess.run(["flock", "-n", lock, "true"]).returncode, 0)
+
+    def test_watch_counts_a_save_during_a_build(self):
+        gate = Path(f"{self.log}.gate")
+        gate.touch()
+        self.addCleanup(gate.unlink, missing_ok=True)
+        process = self.watch()
+        self.wait_until(self.logged)
+        self.save("app/src/main/Screen.kt")
+        gate.unlink()
+        self.until(process)
+        self.assertIn("Changed: app/src/main/Screen.kt", self.until(process))
+
+    def test_watch_goes_on_after_a_failed_build(self):
+        process = self.watch()
+        self.until(process)
+        broken = Path(f"{self.log}.broken")
+        broken.touch()
+        self.write_screen("new")
+        self.save("app/src/main/Screen.kt")
+        self.assertIn("The build failed.", self.until(process))
+        self.assertEqual(self.logged(), [*self.steps(), self.steps()[0]])
+        broken.unlink()
+        self.save("app/src/main/Screen.kt")
+        self.until(process)
+        self.assertEqual(self.logged()[4:], self.steps())
+
+    def test_watch_goes_on_after_a_failed_install_and_tries_the_same_app_again(self):
+        refused = Path(f"{self.log}.refused")
+        refused.touch()
+        process = self.watch()
+        self.assertIn("The install failed.", self.until(process))
+        self.assertFalse(any("am start" in line for line in self.logged()))
+        refused.unlink()
+        self.log.unlink()
+        self.save("app/src/main/Screen.kt")
+        self.until(process)
+        self.assertEqual(self.logged(), self.steps())
+
+    def test_watch_does_not_install_the_same_app_again(self):
+        process = self.watch()
+        self.until(process)
+        self.save("app/src/main/Screen.kt")
+        self.assertIn("not installed again", self.until(process))
+        self.assertEqual(self.logged(), [*self.steps(), self.steps()[0]])
+
+    def test_watch_ends_with_its_watcher(self):
+        for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
+            with self.subTest(number):
+                Path(f"{self.log}.saves").unlink(missing_ok=True)
+                process = self.watch()
+                self.until(process)
+                if number == signal.SIGINT:
+                    os.killpg(process.pid, number)
+                    self.until(process, "Stopped watching.")
+                    self.assertEqual(process.wait(timeout=20), 130)
+                else:
+                    # Only to the script, which has to end the watcher.
+                    process.send_signal(number)
+                    self.assertEqual(process.wait(timeout=20), -number)
+                self.assert_watcher_ends()
+
+    def test_watch_can_be_stopped_during_a_build(self):
+        gate = Path(f"{self.log}.gate")
+        gate.touch()
+        self.addCleanup(gate.unlink, missing_ok=True)
+        process = self.watch()
+        self.wait_until(self.logged)
+        os.killpg(process.pid, signal.SIGINT)
+        self.until(process, "Stopped watching.")
+        self.assertEqual(process.wait(timeout=20), 130)
+        self.assertEqual(self.logged(), self.steps()[:1])
+        self.assert_watcher_ends()
+
+    def test_watch_stops_if_the_watcher_does(self):
+        process = self.watch()
+        self.until(process)
+        os.kill(int(Path(f"{self.log}.watcher").read_text(encoding="utf-8")), signal.SIGTERM)
+        self.until(process, "The watcher ended")
+        self.assertEqual(process.wait(timeout=20), 1)
+
+    def test_watch_builds_nothing_if_it_cannot_watch(self):
+        process = self.watch(FAKE_WATCHER_ERROR="upper limit on inotify watches reached")
+        self.assertIn("upper limit", self.until(process, "Could not watch"))
+        self.assertEqual(process.wait(timeout=20), 1)
+        self.assertEqual(self.logged(), [])
+
+    def test_watch_does_not_go_with_static(self):
+        code, output = self.run_dev("android", "--watch", "--static", "--target", PHONE)
+        self.assertEqual(code, 2, output)
+        self.assertIn("--static", output)
+        self.assertEqual(self.logged(), [])
+
+    def test_watch_says_that_it_needs_inotifywait(self):
+        # Only what the script needs until then.
+        for name in ("bash", "dirname"):
+            (self.root / "few").mkdir(exist_ok=True)
+            (self.root / "few" / name).symlink_to(shutil.which(name))
+        code, output = self.run_dev("android", "--watch", "--target", PHONE, PATH=str(self.root / "few"))
+        self.assertEqual(code, 1, output)
+        self.assertIn("install inotify-tools", output)
+
+    @unittest.skipUnless(shutil.which("inotifywait"), "inotifywait is not installed")
+    def test_watch_sees_only_what_goes_into_the_app(self):
+        others = (
+            "app/build/generated/Made.kt",
+            "build/reports/problems.html",
+            ".git/index.new",
+            ".gradle/state",
+            "docs/spec.md",
+            "app/schemas/2.json",
+            "app/src/test/ScreenTest.kt",
+            "app/src/main/.Screen.kt.swp",
+            "app/src/main/Screen.kt~",
+            "app/src/main/4913",
+            "app/src/main/Screen.kt.tmp.12.ab",
+        )
+        # A package may be called build, unlike the directory with a build's output.
+        inputs = ("app/src/main/build/Screen.kt", "app/src/dev/new.xml", "app/build.gradle.kts", "gradle/libs.versions.toml")
+        for path in (*others, *inputs):
+            (self.checkout / path).parent.mkdir(parents=True, exist_ok=True)
+        process = self.start_watch()
+        self.until(process)
+        for path in inputs:
+            with self.subTest(path):
+                # Seen in this order, so any of the others would be the one it names.
+                for other in others:
+                    (self.checkout / other).write_text(path, encoding="utf-8")
+                # As many editors save: a new file takes the old one's place.
+                new = self.checkout / f"{path}.tmp"
+                new.write_text(path, encoding="utf-8")
+                new.replace(self.checkout / path)
+                self.assertIn(f"Changed: {path}\n", self.until(process))
+        self.assertEqual(self.logged().count("gradle :app:assembleDevDebug"), 1 + len(inputs))
 
 
 if __name__ == "__main__":
