@@ -3,14 +3,16 @@ package org.iloni.audio.ui.tune
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -38,6 +40,7 @@ import org.iloni.audio.dsp.AutoEqSettings
 import org.iloni.audio.dsp.BassTunerSettings
 import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
+import org.iloni.audio.ui.WrappingRow
 
 @Composable
 fun AutoEqCard(
@@ -76,10 +79,7 @@ fun AutoEqCard(
                 )
             }
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        WrappingRow {
             // Material's narrower padding, with which all three fit in a line on most phones.
             val padding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
             Button(onClick = actions.onChooseHeadphones, contentPadding = padding) {
@@ -139,6 +139,7 @@ fun GraphicEqCard(
         changed(change)
         actions.onDone()
     }
+
     var isImporting by rememberSaveable { mutableStateOf(false) }
     // The last time that Custom was replaced, for as long as nothing else has changed.
     var replaced by remember { mutableStateOf<ReplacedCustom?>(null) }
@@ -171,12 +172,21 @@ fun GraphicEqCard(
             editedLabel = if (shown.isEdited) shown.preset.name(isEdited = true) else null,
             onSelect = { chosen -> set { if (chosen == null) it.withCustom() else it.withPreset(chosen) } },
         ) {
-            TextButton(onClick = { areBandsShown = !areBandsShown }) {
+            TextButton(
+                onClick = { areBandsShown = !areBandsShown },
+                modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
+                contentPadding = AS_HIGH_AS_CHIP,
+            ) {
                 val label = if (areBandsShown) R.string.graphic_eq_bands_hide else R.string.graphic_eq_bands_show
                 Text(stringResource(label))
             }
             if (areBandsShown) {
-                TextButton(onClick = { isImporting = true }, enabled = settings.isOn) {
+                TextButton(
+                    onClick = { isImporting = true },
+                    modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
+                    enabled = settings.isOn,
+                    contentPadding = AS_HIGH_AS_CHIP,
+                ) {
                     Text(stringResource(R.string.band_import))
                 }
             }
@@ -248,12 +258,16 @@ private fun ReplaceCustom(
     if (!canUndo && !settings.canReplaceCustom) return
     FilledTonalButton(
         onClick = { if (canUndo && before != null) onUndo(before) else onReplace() },
+        modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
         enabled = settings.isOn,
-        contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
+        contentPadding = AS_HIGH_AS_CHIP,
     ) {
         Text(stringResource(if (canUndo) R.string.custom_replace_undo else R.string.custom_replace))
     }
 }
+
+/** For a button in a line of chips, which it would push apart if it were higher, also with large text. */
+private val AS_HIGH_AS_CHIP = PaddingValues(horizontal = 12.dp)
 
 /** What the user knows it by. Null is Custom. */
 @Composable
@@ -283,14 +297,10 @@ internal fun <T> Choices(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     editedLabel: String? = null,
-    /** Follows the options, in their last line if there is room. */
+    /** Follows the options, in their last line if there is room. No higher than a chip. */
     after: @Composable () -> Unit = {},
 ) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    WrappingRow(modifier.fillMaxWidth().selectableGroup()) {
         options.forEach { option ->
             val isSelected = option == selected
             FilterChip(

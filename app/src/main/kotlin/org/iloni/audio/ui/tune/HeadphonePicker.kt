@@ -3,7 +3,6 @@ package org.iloni.audio.ui.tune
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +43,7 @@ import org.iloni.audio.autoeq.AutoEqCatalog
 import org.iloni.audio.autoeq.AutoEqEntry
 import org.iloni.audio.autoeq.AutoEqFilter
 import org.iloni.audio.autoeq.HeadphoneType
+import org.iloni.audio.ui.WrappingRow
 
 /** What the user searches for, and what the catalog has. */
 @Immutable
@@ -116,10 +116,7 @@ internal fun HeadphonePicker(
             },
             singleLine = true,
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        WrappingRow {
             HeadphoneType.entries.forEach { type ->
                 val isChosen = type == search.type
                 FilterChip(

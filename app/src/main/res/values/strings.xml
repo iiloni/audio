@@ -483,11 +483,11 @@
     <!-- Fills the bands of the graphic EQ from a list of gains, such as "3, 1.5, 0, -2". -->
     <string name="band_import">Import values</string>
     <string name="band_import_title">Import band values</string>
-    <string name="band_import_label">Gains in dB, lowest band first</string>
-    <string name="band_import_hint">Any number of bands, separated by commas, semicolons, spaces or new lines</string>
+    <string name="band_import_label">Gains in dB</string>
+    <string name="band_import_hint">Lowest band first, for any number of bands. Separate with commas, semicolons, spaces or new lines.</string>
     <string name="band_import_paste">Paste</string>
     <string name="band_import_clear">Clear values</string>
-    <string name="band_import_ten">10 bands, used as they are</string>
+    <string name="band_import_ten">10 bands, no conversion needed</string>
     <!-- The range follows, as "Lowest: 25 Hz" and "Highest: 16 kHz". The list itself does not say it. -->
     <string name="band_import_assumed">%1$d bands. Assumed range, evenly spaced:</string>
     <string name="band_import_chosen">%1$d bands. Your range, evenly spaced:</string>

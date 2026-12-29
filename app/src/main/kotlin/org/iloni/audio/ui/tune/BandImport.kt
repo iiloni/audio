@@ -3,7 +3,6 @@ package org.iloni.audio.ui.tune
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
@@ -59,6 +58,7 @@ import org.iloni.audio.autoeq.toTenBands
 import org.iloni.audio.dsp.BandSpread
 import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.TenBands
+import org.iloni.audio.ui.WrappingRow
 import org.iloni.audio.ui.autoeq.message
 
 /**
@@ -267,7 +267,7 @@ private fun SpreadChips(
     spread: BandSpread,
     onLowestChange: (Float) -> Unit,
     onHighestChange: (Float) -> Unit,
-) = FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+) = WrappingRow {
     val (from, to) = ValueSpec.Edge.range.start to ValueSpec.Edge.range.endInclusive
     // At least an octave.
     EdgeChip(
@@ -325,14 +325,7 @@ private fun Result(
         modifier = Modifier.semantics { heading() },
         style = MaterialTheme.typography.titleSmall,
     )
-    val columns = if (LocalDensity.current.fontScale <= FIVE_COLUMNS_UP_TO) 5 else 2
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        GraphicEqSettings.CENTERS_HZ.zip(bands.gainsDb).chunked(columns).forEach { row ->
-            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                row.forEach { (centerHz, gainDb) -> BandGain(centerHz, gainDb, Modifier.weight(1f)) }
-            }
-        }
-    }
+    // Above the gains, as it can be out of sight below them.
     if (bands.limited.isNotEmpty()) {
         val limited =
             bands.limited.map {
@@ -344,6 +337,14 @@ private fun Result(
             }
         val limit = GraphicEqSettings.GAIN_RANGE_DB.endInclusive.toInt()
         Notice(stringResource(R.string.band_import_limited, limit, limited.joinToString()))
+    }
+    val columns = if (LocalDensity.current.fontScale <= FIVE_COLUMNS_UP_TO) 5 else 2
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        GraphicEqSettings.CENTERS_HZ.zip(bands.gainsDb).chunked(columns).forEach { row ->
+            Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                row.forEach { (centerHz, gainDb) -> BandGain(centerHz, gainDb, Modifier.weight(1f)) }
+            }
+        }
     }
 }
 
@@ -359,6 +360,7 @@ private fun BandGain(
         modifier = modifier.clearAndSetSemantics { contentDescription = spoken },
         shape = MaterialTheme.shapes.small,
         color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(modifier = Modifier.padding(vertical = 6.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Text(

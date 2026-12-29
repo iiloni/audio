@@ -15,7 +15,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 | `service` | The foreground service, its notification, the quick settings tile, and finding audio sessions |
 | `routing` | Which output is connected (Bluetooth, wired, Android Auto) and which profile that selects |
 | `data` | Room and DataStore behind repository interfaces, and the JSON backup |
-| `autoeq` | The bundled AutoEq catalog, its search, and the import of `GraphicEQ:` files |
+| `autoeq` | The bundled AutoEq catalog, its search, the import of `GraphicEQ:` files, and reading pasted band values |
 | `visualizer` | Capturing and smoothing the spectrum |
 | `ui` | Screens and components, with the theme in `ui.theme` |
 | `diagnostics` | The event log, what the device was found to support, and the debug bundle |
@@ -55,6 +55,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
   `DestinationScaffold`, which has no title, and `MainActivity` gives it to `AudioApp` with what it works on. A page inside a destination is a `PageScaffold`.
 - The status bar and the floating toolbar lie over the content. What scrolls takes the padding that the scaffold gives it inside of the scrolling, as `ScrollingColumn` does, and never around it.
   A test that taps something further down uses its click action, as the toolbar can cover it.
+- Chips or buttons that can need several lines are a `WrappingRow` (`ui/WrappingRow.kt`), and never a `FlowRow` of their own: its gaps look the same in both directions.
 - Rows of settings are a `RowGroup` (`ui/Rows.kt`). What the user changes is stored through `rememberStoring()`, which says so if storage refuses it.
 - Whatever Diagnostics tells about an app, a device or a profile goes through `Names`, or it ends up in the debug bundle.
 - `MainActivity` handles changes of size itself and is recreated for others, so keep what the user would miss in `rememberSaveable`.

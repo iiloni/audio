@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
@@ -40,6 +41,7 @@ import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.iloni.audio.dsp.AutoEqSettings
 import org.iloni.audio.dsp.BandDynamicsSettings
@@ -70,6 +72,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import kotlin.math.roundToInt
 
 private const val COVER = "w360dp-h840dp"
 private const val UNFOLDED = "w750dp-h830dp"
@@ -315,6 +318,30 @@ class TuneScreenTest {
         button("Undo").performScrollTo().performClick()
         assertEquals(before, settings.graphicEq)
         button("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the buttons after the chips do not push their lines apart`() = assertEvenLines()
+
+    @Test
+    fun `nor do they with the largest text`() = assertEvenLines(fontScale = 2f)
+
+    private fun assertEvenLines(fontScale: Float = 1f) {
+        val custom = GraphicEqSettings(gainsDb = List(GraphicEqSettings.CENTERS_HZ.size) { 1f })
+        settings = ProcessingSettings(graphicEq = custom.withPreset(GraphicEqPreset.BASS_BOOST).withBand(5, -3f))
+        show(fontScale)
+
+        val names = listOf("Flat", "Treble boost", "Vocal boost", "Clear", "Custom", "Show bands", "Replace Custom")
+        val lines =
+            names
+                .map { button(it).getUnclippedBoundsInRoot() }
+                .groupBy { it.top.value.roundToInt() }
+                .toSortedMap()
+                .values
+                .toList()
+        assertTrue("$lines", lines.size > 1)
+        lines.zipWithNext { line, next -> assertEquals(8f, (next.first().top - line.first().bottom).value, 1f) }
+        lines.forEach { line -> assertEquals("$line", 1, line.distinctBy { it.height.value.roundToInt() }.size) }
     }
 
     @Test

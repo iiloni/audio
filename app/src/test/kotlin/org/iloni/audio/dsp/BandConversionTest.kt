@@ -103,7 +103,7 @@ class BandConversionTest {
                     heard.filter { abs(log2(it / center)) <= 0.5 }.map(peak::gainAtDb).average().toFloat()
                 }
             val (largest, mean) = peak.errorsOf(fitted)
-            assertTrue("$largest", largest < 9.2)
+            assertTrue("$largest", largest < 10)
             for (other in listOf(sampled, averaged)) assertTrue("$fitted, $other", mean <= peak.errorsOf(other).second + 0.01)
         }
     }

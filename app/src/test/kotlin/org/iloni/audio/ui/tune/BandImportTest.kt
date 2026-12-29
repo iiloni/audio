@@ -68,7 +68,7 @@ class BandImportTest {
         button("Save as Custom").assertIsNotEnabled()
         enter("1, 2, 3, 4, 5, 6, 7, 8, 9, -2.5")
 
-        says("10 bands, used as they are")
+        says("10 bands, no conversion needed")
         compose.onNodeWithContentDescription("31 Hz, +1.0 dB").assertIsDisplayed()
         compose.onNodeWithContentDescription("16 kHz, -2.5 dB").assertIsDisplayed()
         compose.onNodeWithText("Lowest", substring = true).assertDoesNotExist()
@@ -110,7 +110,7 @@ class BandImportTest {
         enter("3, -")
         compose.onNodeWithText("isn't a number", substring = true).assertDoesNotExist()
         enter("")
-        says("Any number of bands")
+        says("Lowest band first")
     }
 
     @Test
