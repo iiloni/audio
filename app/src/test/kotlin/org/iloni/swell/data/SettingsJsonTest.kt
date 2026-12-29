@@ -62,6 +62,7 @@ class SettingsJsonTest {
 
         assertEquals(CurveReference("HD 600", "crinacle"), settings.autoEq.reference)
         assertEquals(1.0, settings.autoEq.curve!!.gainAtDb(20.0), 0.0)
+        assertEquals(100, settings.autoEq.strengthPercent)
         assertEquals(
             150f,
             settings.bandDynamics.ranges
@@ -71,9 +72,49 @@ class SettingsJsonTest {
         if (format.version == 1) assertEquals(text, format.encode(settings))
     }
 
+    /** The settings of version 4, whose AutoEq had no strength. */
+    private fun version4(): String {
+        val now = format.encode(tuned)
+        return now.replace("\"strengthPercent\":65,", "").also { assertTrue(it != now) }
+    }
+
+    @Test
+    fun `a curve from before the strength is applied in full`() =
+        assertEquals(tunedAtFullStrength, format.decode(version4(), 4))
+
+    @Test
+    fun `an AutoEq from before the strength that is not valid is still refused`() {
+        val now = Json.parseToJsonElement(version4()).jsonObject
+        listOf("null", "[]", "3", "{}").forEach {
+            val text = JsonObject(now + ("autoEq" to Json.parseToJsonElement(it))).toString()
+            assertRefused(text, version = 4)
+        }
+    }
+
+    /** Profiles on devices are in this format. If this fails, raise the version instead of changing the text. */
+    @Test
+    fun `version 5 writes the strength beside a curve that is not scaled`() {
+        val curve = EqCurve(listOf(EqPoint(20f, 4f)))
+        val settings = AutoEqSettings(curve = curve, reference = CurveReference("My file"), strengthPercent = 50)
+        val written = Json.parseToJsonElement(format.encode(ProcessingSettings(autoEq = settings))).jsonObject
+
+        assertEquals(
+            """{"on":true,"strengthPercent":50,"curve":{"name":"My file","source":null,"frequenciesHz":[20.0],"gainsDb":[4.0]}}""",
+            written.getValue("autoEq").toString(),
+        )
+    }
+
+    @Test
+    fun `a strength that is missing, no whole percent or out of range is refused`() {
+        val text = format.encode(tuned)
+        listOf("", "\"strengthPercent\":-1,", "\"strengthPercent\":101,", "\"strengthPercent\":50.5,").forEach {
+            assertRefused(text.replace("\"strengthPercent\":65,", it))
+        }
+    }
+
     /** The settings of version 3, whose graphic equalizer had only gains. */
     private fun version3(gainsDb: String): String {
-        val now = Json.parseToJsonElement(format.encode(tuned)).jsonObject
+        val now = Json.parseToJsonElement(version4()).jsonObject
         val equalizer = Json.parseToJsonElement("""{"on":true,"gainsDb":$gainsDb}""")
         return JsonObject(now + ("graphicEq" to equalizer)).toString()
     }

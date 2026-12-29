@@ -381,6 +381,28 @@ class EffectControllerTest {
     }
 
     @Test
+    fun `every strength of a curve goes to the running effect`() {
+        val autoEq = AutoEqSettings(curve = autoEqCurve { (it % 13) - 6f })
+        controller.apply(settings.copy(autoEq = autoEq))
+        attach(7)
+        startLog()
+        for (percent in listOf(99, 50, 0, 100)) {
+            controller.apply(settings.copy(autoEq = autoEq.copy(strengthPercent = percent)))
+            assertEquals(
+                state.plan!!
+                    .spec.parameters
+                    .toSet(),
+                effects.alive
+                    .single()
+                    .parameters
+                    .toSet(),
+            )
+        }
+
+        assertEquals("nothing is released or created", emptyList<String>(), effects.log)
+    }
+
+    @Test
     fun `limits are found once, before a player's session is touched`() {
         effects.limits = EffectLimits(preEqBands = 32, mbcBands = 2, postEqBands = 40)
         controller.apply(settings.copy(autoEq = AutoEqSettings(curve = autoEqCurve())))

@@ -81,7 +81,7 @@ Bass Tuner belongs in the post-EQ so that it never competes with Band Dynamics f
 
 `input gain = -(maxPositiveGain + safetyMargin) + balance`, per channel, where:
 
-- `maxPositiveGain` is the highest point, and at least 0, of the AutoEq curve, graphic EQ and Bass Tuner added together over frequency.
+- `maxPositiveGain` is the highest point, and at least 0, of the AutoEq curve at its strength, graphic EQ and Bass Tuner added together over frequency.
 - `safetyMargin` is 1.0 dB by default.
 - `balance` is that channel's attenuation, from 0 to -12 dB.
 
@@ -97,6 +97,9 @@ and the manual override says so when it leaves less than the curves need.
 - A curve has 127 points, and both target devices process that many pre-EQ bands. AOSP's AIDL effect takes at most 128. A device that takes fewer gets it interpolated at logarithmically spaced
   frequencies, and the app says so with a small badge, such as "32-band mode", in AutoEq and in Diagnostics.
 - An imported curve is stored with the points its file has, of any number from two up. One with more than the effect takes is interpolated in the same way.
+- **Each profile has a strength for its curve,** from 0 to 100% in steps of 1%. Every gain in dB is multiplied by it, so 100%, the default, is the curve as it is and 0% is flat. There is no more
+  than 100%, as that would overdo the correction and take more headroom. `AutoEqSettings.gainAtDb` is the only place that applies it, so the pre-EQ, headroom, the graph and the levels before Band
+  Dynamics always agree. The profile keeps its curve unscaled. Another curve keeps the strength, and removing the curve sets it back to 100%.
 - The catalog is a snapshot that `tools/autoeq-sync/` makes from a pinned commit of `jaakkopasanen/AutoEq`. It is committed, so no build downloads it. It
   contains **all** measurement rigs and sources. A result names its source, and search puts recommended measurements first, so that many entries for one
   headphone stay readable.
@@ -185,7 +188,7 @@ of the other app letting go. If the other app takes over an effect of ours that 
 
 ### 4.1 Profiles
 
-A profile is a complete snapshot of every module: AutoEq reference and curve, graphic EQ, Bass Tuner, Band Dynamics, limiter, headroom and balance. Nothing is
+A profile is a complete snapshot of every module: AutoEq reference, curve and strength, graphic EQ, Bass Tuner, Band Dynamics, limiter, headroom and balance. Nothing is
 inherited from another profile.
 
 - **Bypass / Off** is built in and cannot be deleted. It turns processing off and leaves the service running. It is the only bypass there is: the notification's selects it too. A
@@ -289,10 +292,13 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - A screen reader's or keyboard's focus goes to the heading of the open card, and stays on it on the way back. What is hidden cannot be reached.
 - **The spectrum's delay is set in a small window,** which a button at the end of the `Equalizer` / `Dynamics` row opens while there is a spectrum. It names the output and lies over the cards, so that the graph stays in sight. With `Bypass / Off`
   a compact window has no such row, and none is added for it.
+- **The scale for gains only changes when the user changes it,** and never with the curve, so that changes, presets and profiles can be compared by eye. A tap on its numbers, at the right of the graph, goes from
+  ±18 dB, the default, to ±24 and ±12. About nine in ten of the catalog's curves fit into ±18, and the graphic EQ and Bass Tuner together into ±24. A curve that goes further runs along the edge. The choice is for
+  the device, like the graph's width, and not in profiles or backups.
 - **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
   finger drags a point or a slider, the curve stays with the finger. With Android's setting that removes animations it changes at once.
 - **Every value has a minus and a plus button,** on either side of its number. A tap is one step. Holding repeats and speeds up, and counts as one change, as a drag does. The number can be tapped to type one.
-  - A step is 0.5 dB, 6 to 8 percent of a time or ratio, and less than a semitone of a frequency: 1 Hz up to 50 Hz, 2 up to 100, 5 up to 200, 10 up to 500, 20 up to 1 kHz and so on. A step back leads to where the last
+  - A step is 0.5 dB, 1% of AutoEq's strength, 6 to 8 percent of a time or ratio, and less than a semitone of a frequency: 1 Hz up to 50 Hz, 2 up to 100, 5 up to 200, 10 up to 500, 20 up to 1 kHz and so on. A step back leads to where the last
     one began. Arrow keys and screen readers have the same steps.
   - The number is as wide for every value, so that no button moves away under a finger.
   - Screen readers have one element for each value, its slider, which also opens the field for typing.

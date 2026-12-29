@@ -10,6 +10,7 @@ class ValueSpecTest {
     private val all =
         with(ValueSpec) {
             listOf(
+                Strength,
                 EqBand,
                 BassCutoff,
                 BassGain,

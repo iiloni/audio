@@ -24,6 +24,16 @@ class LevelsInChainTest {
     }
 
     @Test
+    fun `the curve and the level before the ranges have AutoEq at its strength`() {
+        val autoEq = AutoEqSettings(curve = autoEqCurve { -4f }, strengthPercent = 25)
+        val settings = ProcessingSettings(autoEq = autoEq)
+
+        assertEquals(-1.0, settings.equalizerGainDb(1_000.0), 1e-6)
+        // With 1 dB of margin.
+        assertEquals(-1 - 1f, settings.plan(certain48).gainBeforeDynamicsDb(1_000.0), 1e-4f)
+    }
+
+    @Test
     fun `the headroom and AutoEq come before the ranges, and the other equalizers after`() {
         val settings =
             ProcessingSettings(

@@ -273,7 +273,7 @@ class TuneLayoutTest {
         show()
         graph.performTouchInput {
             down(Offset(width * 0.57f, height * 0.5f))
-            repeat(8) { moveBy(Offset(0f, 8f)) }
+            repeat(8) { moveBy(Offset(0f, 4f)) }
         }
         val before = heldGain()
         assertTrue("$before", before < 0)
@@ -282,7 +282,7 @@ class TuneLayoutTest {
             change()
             compose.waitForIdle()
             assertEquals(last, heldGain())
-            graph.performTouchInput { moveBy(Offset(0f, 8f)) }
+            graph.performTouchInput { moveBy(Offset(0f, 4f)) }
             val next = heldGain()
             assertTrue("from $last to $next", next < last && next > last - 2)
         }

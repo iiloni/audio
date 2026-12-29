@@ -45,6 +45,7 @@ import org.iloni.swell.autoeq.GraphicEqImport
 import org.iloni.swell.autoeq.GraphicEqResult
 import org.iloni.swell.data.FakePreferences
 import org.iloni.swell.data.FakeProfiles
+import org.iloni.swell.data.GraphSpan
 import org.iloni.swell.data.GraphWidth
 import org.iloni.swell.data.Profile
 import org.iloni.swell.data.ProfileEditor
@@ -118,6 +119,7 @@ class TuneDestinationTest {
             spectrum = spectrum,
             effects = MutableStateFlow(ControllerState()),
             graphWidth = GraphWidth(FakePreferences(), scope),
+            graphSpan = GraphSpan(FakePreferences(), scope),
             output = output,
             spectrumDelays = SpectrumDelays(FakePreferences(), scope),
         )
@@ -278,6 +280,26 @@ class TuneDestinationTest {
                 ?.name,
         )
         compose.onNodeWithText("my-curve.txt").assertIsDisplayed()
+    }
+
+    @Test
+    fun `a tap on the graph's numbers stores the next scale`() {
+        show()
+        compose.onNodeWithContentDescription("Graph scale").performClick()
+        compose.waitUntil { sources.graphSpan.db.value == 24 }
+    }
+
+    @Test
+    fun `another curve keeps the profile's strength`() {
+        file = GraphicEqResult.Success(AutoEqCurve(listOf(AutoEqPoint(20f, -3f), AutoEqPoint(20_000f, 2f))))
+        show()
+        importFile()
+        compose
+            .onNode(hasContentDescription("Strength") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.4f) }
+        importFile()
+
+        assertEquals(40, profiles.settings(home.id)?.autoEq?.strengthPercent)
     }
 
     @Test

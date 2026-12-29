@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.collectLatest
  * Where the graph draws the curve of all equalizers. It glides to where a tap puts it, such as a switch, a preset or another
  * profile, and stays under a finger that drags.
  *
- * Heights are parts of the graph's span and not gains, so that the line glides too when the span becomes another.
+ * Heights are parts of the graph's span and not gains, so that the line glides too when the user chooses another span.
  */
 internal class CurveLine {
     private var from = FloatArray(0)

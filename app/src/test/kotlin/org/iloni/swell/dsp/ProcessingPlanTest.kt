@@ -72,6 +72,37 @@ class ProcessingPlanTest {
     }
 
     @Test
+    fun `less strength scales every gain in dB, and the headroom with it`() {
+        fun planAt(percent: Int) =
+            ProcessingSettings(
+                autoEq = AutoEqSettings(curve = autoEqCurve { (it % 13) - 6f }, strengthPercent = percent),
+            ).plan(certain48)
+        val full = planAt(100)
+        val half = planAt(50)
+
+        full.spec.preEq.zip(half.spec.preEq).forEach { (all, part) ->
+            assertEquals(all.cutoffHz, part.cutoffHz, 0f)
+            assertEquals(all.gainDb / 2, part.gainDb, 1e-4f)
+        }
+        assertTrue(full.headroom.maxPositiveGainDb > 1)
+        assertEquals(full.headroom.maxPositiveGainDb / 2, half.headroom.maxPositiveGainDb, 1e-4f)
+        assertEquals("the bands are as many as before", full.autoEq, half.autoEq)
+        assertEquals("none of it is flat", ProcessingSettings().plan(certain48).spec, planAt(0).spec)
+    }
+
+    @Test
+    fun `less strength needs less of a headroom that is set by hand`() {
+        fun isTooLittle(percent: Int) =
+            ProcessingSettings(
+                headroom = HeadroomSettings(isAutomatic = false, manualGainDb = -3f),
+                autoEq = AutoEqSettings(curve = flatCurve(6f), strengthPercent = percent),
+            ).headroom().isTooLittle
+
+        assertTrue(isTooLittle(100))
+        assertFalse(isTooLittle(50))
+    }
+
+    @Test
     fun `a module that is off takes no part`() {
         val settings =
             ProcessingSettings(

@@ -3,6 +3,7 @@ package org.iloni.swell.ui.profiles
 import android.content.res.Resources
 import androidx.compose.runtime.Immutable
 import org.iloni.swell.R
+import org.iloni.swell.dsp.AutoEqSettings
 import org.iloni.swell.dsp.GraphicEqPreset
 import org.iloni.swell.dsp.ProcessingSettings
 import org.iloni.swell.routing.Connection
@@ -26,8 +27,13 @@ fun ProcessingSettings.summary(resources: Resources): List<SummaryLine> =
 
         fun gainDb(value: Float) =
             if (value >= 0.05f) resources.getString(R.string.summary_gain_db, value) else db(value)
-        if (autoEq.isOn && autoEq.curve != null) {
-            line(R.string.summary_autoeq, autoEq.reference?.name ?: resources.getString(R.string.summary_curve))
+        if (autoEq.isOn && autoEq.curve != null && autoEq.strengthPercent > 0) {
+            val name = autoEq.reference?.name ?: resources.getString(R.string.summary_curve)
+            val isFull = autoEq.strengthPercent == AutoEqSettings.FULL_STRENGTH_PERCENT
+            line(
+                R.string.summary_autoeq,
+                if (isFull) name else resources.getString(R.string.autoeq_at_strength, name, autoEq.strengthPercent),
+            )
         }
         if (graphicEq.isOn && graphicEq.gainsDb.any { it != 0f }) {
             val name =

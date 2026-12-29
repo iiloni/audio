@@ -50,6 +50,7 @@ import org.iloni.swell.dsp.BassTunerSettings
 import org.iloni.swell.dsp.GraphicEqPreset
 import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.ui.WrappingRow
+import kotlin.math.roundToInt
 
 @Composable
 fun AutoEqCard(
@@ -68,15 +69,31 @@ fun AutoEqCard(
         state =
             when {
                 // Also while it is off, as nothing else in the card says which curve it has.
-                fold.isOpen && name != null -> listOfNotNull(name, settings.reference?.source).joinToString()
+                fold.isOpen && name != null -> {
+                    listOfNotNull(name, settings.reference?.source).joinToString()
+                }
 
-                !settings.isOn -> stringResource(R.string.module_off)
+                !settings.isOn -> {
+                    stringResource(R.string.module_off)
+                }
 
-                else -> name ?: stringResource(R.string.autoeq_none)
+                name == null -> {
+                    stringResource(R.string.autoeq_none)
+                }
+
+                // The open card has it at the slider.
+                settings.strengthPercent < AutoEqSettings.FULL_STRENGTH_PERCENT -> {
+                    stringResource(R.string.autoeq_at_strength, name, settings.strengthPercent)
+                }
+
+                else -> {
+                    name
+                }
             },
         fold = fold,
         help = {
             HelpText(R.string.autoeq_help)
+            HelpItem(R.string.autoeq_strength, R.string.autoeq_strength_help)
             HelpItem(R.string.autoeq_import, R.string.autoeq_import_help)
             if (curve != null && fitted != null) {
                 HelpItem(
@@ -114,6 +131,16 @@ fun AutoEqCard(
                     }
                 }
             }
+            ValueSlider(
+                label = stringResource(R.string.autoeq_strength),
+                value = settings.strengthPercent.toFloat(),
+                spec = ValueSpec.Strength,
+                onChange = { percent ->
+                    actions.onChange { it.copy(autoEq = it.autoEq.copy(strengthPercent = percent.roundToInt())) }
+                },
+                onDone = actions.onDone,
+                enabled = curve != null && settings.isOn && !fold.isBypassed,
+            )
         }
     }
 }

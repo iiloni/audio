@@ -15,7 +15,7 @@ import kotlin.math.pow
 data class GraphScale(
     val width: Float,
     val height: Float,
-    val gainSpanDb: Float = GAIN_SPANS_DB.first(),
+    val gainSpanDb: Float,
 ) {
     fun x(frequencyHz: Double): Float = (width * ln(frequencyHz / LOW_HZ) / ln(HIGH_HZ / LOW_HZ)).toFloat()
 
@@ -39,13 +39,6 @@ data class GraphScale(
         const val LOW_HZ = 20.0
         const val HIGH_HZ = 20_000.0
         const val LOWEST_LEVEL_DB = -72f
-        private val GAIN_SPANS_DB = listOf(12f, 18f, 24f, 36f, 48f, 60f, 84f)
-
-        /** The narrowest span that has all of [gainsDb]. */
-        fun gainSpanFor(gainsDb: FloatArray): Float {
-            val highest = gainsDb.maxOfOrNull { abs(it) } ?: 0f
-            return GAIN_SPANS_DB.find { it >= highest } ?: GAIN_SPANS_DB.last()
-        }
     }
 }
 

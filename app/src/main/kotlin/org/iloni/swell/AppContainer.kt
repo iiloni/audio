@@ -32,6 +32,7 @@ import org.iloni.swell.data.DataStoreLastOutputRepository
 import org.iloni.swell.data.DataStoreSessionRepository
 import org.iloni.swell.data.DataStoreSettingsRepository
 import org.iloni.swell.data.DismissedBanners
+import org.iloni.swell.data.GraphSpan
 import org.iloni.swell.data.GraphWidth
 import org.iloni.swell.data.ProfileEditor
 import org.iloni.swell.data.ProfileRepository
@@ -132,6 +133,7 @@ class AppContainer(
             spectrum = VisualizerSpectrum(VisualizerCaptures, targets, scaling),
             effects = effectController.state,
             graphWidth = GraphWidth(aboutThisDevice, scope),
+            graphSpan = GraphSpan(aboutThisDevice, scope),
             output = router.output,
             spectrumDelays = SpectrumDelays(aboutThisDevice, scope),
         )
