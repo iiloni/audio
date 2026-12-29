@@ -13,6 +13,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
@@ -56,6 +57,8 @@ import org.iloni.audio.ui.banners.showsNotifications
 import org.iloni.audio.ui.banners.visibleConflicts
 import org.iloni.audio.ui.rememberOnResume
 import org.iloni.audio.ui.rememberStoring
+import org.iloni.audio.ui.updates.UpdatesPage
+import org.iloni.audio.updates.AppUpdater
 import kotlin.time.Duration.Companion.seconds
 
 /** What Settings and its pages work with. */
@@ -72,9 +75,10 @@ class SettingsSources(
     val describeDevice: suspend () -> DeviceEffects,
     val output: StateFlow<DetectedOutput?>,
     val eventLog: EventLog,
+    val updater: AppUpdater,
 )
 
-private enum class Page { Settings, Detection, Diagnostics }
+private enum class Page { Settings, Detection, Updates, Diagnostics }
 
 /** Android tells no app that a permission was granted over ADB, so the page that waits for it asks this often. */
 private val LOOK_AGAIN_AFTER = 2.seconds
@@ -82,16 +86,28 @@ private val LOOK_AGAIN_AFTER = 2.seconds
 /** On the screen. The debug bundle has all that the log has. */
 private const val EVENTS_SHOWN = 30
 
-/** Settings, or the page inside it that is open. [onAllowBluetooth] asks Android, like in the switcher. */
+/**
+ * Settings, or the page inside it that is open. [onAllowBluetooth] asks Android, like in the switcher. While it [isAskedForUpdates]
+ * it opens that page, and says so with [onShowUpdates].
+ */
 @Composable
 fun SettingsDestination(
     sources: SettingsSources,
     canReadBluetooth: Boolean,
     onAllowBluetooth: () -> Unit,
     modifier: Modifier = Modifier,
+    isAskedForUpdates: Boolean = false,
+    onShowUpdates: () -> Unit = {},
 ) {
     var page by rememberSaveable { mutableStateOf(Page.Settings) }
     val pages = rememberSaveableStateHolder()
+    val latestOnShowUpdates by rememberUpdatedState(onShowUpdates)
+    LaunchedEffect(isAskedForUpdates) {
+        if (isAskedForUpdates) {
+            page = Page.Updates
+            latestOnShowUpdates()
+        }
+    }
     val settings by sources.notices.settings.settings
         .collectAsStateWithLifecycle(initialValue = null)
     val processing by sources.notices.processing.state
@@ -114,6 +130,10 @@ fun SettingsDestination(
 
             Page.Detection -> {
                 DetectionPage(sources, now, onBack = { page = Page.Settings }, modifier)
+            }
+
+            Page.Updates -> {
+                UpdatesPage(sources.updater, sources.appInfo, onBack = { page = Page.Settings }, modifier)
             }
 
             Page.Diagnostics -> {
@@ -149,6 +169,7 @@ private fun MainPage(
     val surroundings = rememberOnResume(sources, sources.notices.surroundings)
     val showsNotifications = rememberOnResume(context) { context.showsNotifications() }
     val detection by sources.enhancedSessions.state.collectAsStateWithLifecycle()
+    val update by sources.updater.state.collectAsStateWithLifecycle()
     val stored = sources.notices.settings
     SettingsScreen(
         state =
@@ -163,6 +184,7 @@ private fun MainPage(
                 detection = detection,
                 isSpectrumNormalized = settings.isSpectrumNormalized,
                 canReadBluetooth = canReadBluetooth,
+                update = update,
             ),
         actions =
             SettingsActions(
@@ -176,6 +198,7 @@ private fun MainPage(
                 onSaveBackup = backups.saveAll,
                 onImport = backups.import,
                 onOpenDetection = { onOpen(Page.Detection) },
+                onOpenUpdates = { onOpen(Page.Updates) },
                 onOpenDiagnostics = { onOpen(Page.Diagnostics) },
             ),
         screens = screens,

@@ -325,6 +325,19 @@ app, which Android does not tell.
 
 **The main switch** is the first thing in Settings, and in a new installation Tune offers it too. Turning it on asks for the permission for notifications, and goes ahead whatever the answer.
 
+### 5.5 Updates
+
+Audio updates itself from its [GitHub Releases](https://github.com/iiloni/audio/releases). Why it works as it does is in [ADR 0004](decisions/0004-self-updater.md).
+
+- **This is all that Audio uses the internet for.** When the app is opened, at most once a day, it asks GitHub for the newest version, and for its release notes if that is newer. It downloads the
+  update only when the user taps Update. Nothing in a request is about the user or the device, but GitHub sees the IP address, as any website does.
+- **The daily check can be turned off.** The app then goes online only when the user asks.
+- **The Updates page in Settings** shows how far an update has got, its release notes, the installed version and the one next step, beside what it is about: check, update, cancel, allow installing, install.
+- **Nothing is installed unchecked.** The file has to be the published one, for this app, newer, and signed with the same key. Otherwise it is deleted. Then Android's installer asks the user.
+- **Each new version is announced once,** by a dialog that waits until the user is not in the middle of something.
+- **Sound processing stays on.** An update ends the app, and the service starts again by itself.
+- **Audio Dev has no updates,** and no permission to go online.
+
 ## 6. Technology
 
 Versions are in `gradle/libs.versions.toml`.
@@ -364,6 +377,6 @@ MBC does work on the phone, so Band Dynamics needs no workaround there. Its exac
 
 - **Releases:** signed APKs on GitHub Releases, one for all processor types, in one channel. [releases.md](releases.md) has the details, and
   [ADR 0003](decisions/0003-releases.md) the reasons.
-- **The updater:** Audio looks for a newer release there, downloads its APK, checks it against the release's description and against the installed app's signature, and hands it to
+- **The updater:** Audio checks there for a newer release, downloads its APK, verifies it against the release's description and against the installed app's signature, and hands it to
   Android's installer. The user confirms every update. This is the only thing Audio uses the network for, and it sends nothing about the user or the device.
 - Audio Dev has no updates.

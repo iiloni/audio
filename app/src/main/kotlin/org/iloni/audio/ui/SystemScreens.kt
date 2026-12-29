@@ -14,11 +14,14 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
+import androidx.core.content.FileProvider
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import org.iloni.audio.R
 import org.iloni.audio.diagnostics.BatteryUse
 import org.iloni.audio.diagnostics.SOUND_ASSISTANT
 import org.iloni.audio.service.PlayerListenerService
+import java.io.File
 
 /** Android's own screens, for what only the user can change there. */
 class SystemScreens(
@@ -67,22 +70,43 @@ class SystemScreens(
         )
     }
 
+    /** Whether Android lets the app open its installer. Only an app that declares the permission may ask. */
+    fun canInstallApps() = context.packageManager.canRequestPackageInstalls()
+
+    /** Android's "Install unknown apps", for this app. */
+    fun openInstallPermission() = openFirst(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, thisApp), appInfo())
+
+    /** Whether Android's installer has [apk], which it reads through the file provider. It asks the user itself. */
+    fun openInstaller(apk: File): Boolean {
+        val uri = FileProvider.getUriForFile(context, "${context.packageName}.updates", apk)
+        val intent =
+            Intent(Intent.ACTION_VIEW)
+                .setDataAndType(uri, "application/vnd.android.package-archive")
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        return tryToOpen(intent)
+    }
+
+    /** In the browser. */
+    fun openPage(url: String) = openFirst(Intent(Intent.ACTION_VIEW, url.toUri()))
+
     private fun appInfo() = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, thisApp)
 
     /** The first one this device has. It can also have one and keep it from other apps. */
     private fun openFirst(vararg screens: Intent?) {
-        for (screen in screens.filterNotNull()) {
-            try {
-                context.startActivity(screen)
-                return
-            } catch (_: ActivityNotFoundException) {
-                continue
-            } catch (_: SecurityException) {
-                continue
-            }
+        if (screens.filterNotNull().none(::tryToOpen)) {
+            Toast.makeText(context, R.string.no_such_screen, Toast.LENGTH_LONG).show()
         }
-        Toast.makeText(context, R.string.no_such_screen, Toast.LENGTH_LONG).show()
     }
+
+    private fun tryToOpen(screen: Intent): Boolean =
+        try {
+            context.startActivity(screen)
+            true
+        } catch (_: ActivityNotFoundException) {
+            false
+        } catch (_: SecurityException) {
+            false
+        }
 }
 
 /** What [read] says now, and again each time the user comes back to the app, for example from [SystemScreens]. */

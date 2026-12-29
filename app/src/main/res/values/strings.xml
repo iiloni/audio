@@ -239,9 +239,70 @@
     <string name="backup_save_text">Saves all profiles, connections, and settings. Includes device names and Bluetooth addresses.</string>
     <string name="backup_restore">Restore backup</string>
     <string name="backup_restore_text">Preview contents before importing. Nothing is replaced unless you choose it.</string>
-    <string name="help_group">Help</string>
+    <string name="help_group">Updates and help</string>
     <string name="diagnostics">Diagnostics</string>
     <string name="diagnostics_text">See what Audio detects, device limits, and recent events</string>
+
+    <!-- Updates. %1$s is a version such as 0.2.0, unless it says otherwise. -->
+    <string name="updates">Updates</string>
+    <string name="updates_text">Check for new versions and set automatic checks</string>
+    <string name="update_available">Version %1$s is available</string>
+    <string name="update_announcement">See what\'s new and install it in Settings under Updates.</string>
+    <string name="update_view">View update</string>
+    <string name="update_later">Later</string>
+    <!-- %1$s in the text: the name of the app. -->
+    <string name="updates_unsupported">Updates aren\'t available in this build</string>
+    <string name="updates_unsupported_text">%1$s is a development build. It never checks for updates or connects to the internet.</string>
+    <string name="updates_idle">Check for a newer version</string>
+    <string name="updates_checking">Checking for updates…</string>
+    <string name="updates_up_to_date">You\'re up to date</string>
+    <!-- %1$s: a time such as "5 minutes ago". -->
+    <string name="updates_last_checked">Last checked: %1$s</string>
+    <!-- In place of the time. -->
+    <string name="updates_just_now">just now</string>
+    <string name="updates_downloading">Downloading version %1$s…</string>
+    <!-- Sizes, such as "2.1 MB of 5.0 MB". -->
+    <string name="updates_downloaded">%1$s of %2$s</string>
+    <string name="updates_verifying">Verifying version %1$s…</string>
+    <string name="updates_ready">Version %1$s is ready to install</string>
+    <string name="updates_ready_text">The download matches the published file and is signed with the same key as your installed app.</string>
+    <string name="updates_no_installer">Couldn\'t open Android\'s installer.</string>
+    <string name="updates_check">Check for updates</string>
+    <string name="updates_download">Update to %1$s</string>
+    <!-- %1$s: a size such as "5 MB". -->
+    <string name="updates_download_text">Downloads %1$s and verifies it. Android asks before installing.</string>
+    <string name="updates_cancel">Cancel download</string>
+    <string name="updates_install">Install update</string>
+    <string name="updates_install_text">Android closes Audio to update it. Sound processing restarts automatically if it was on, and your profiles are kept.</string>
+    <string name="updates_allow">Allow installing</string>
+    <string name="updates_allow_text">Android needs your permission first. Turn on \"Allow from this source\", then return here.</string>
+    <string name="updates_download_again">Download again</string>
+    <string name="updates_check_failed">Couldn\'t check for updates</string>
+    <string name="updates_download_failed">Couldn\'t get the update</string>
+    <string name="updates_network">Couldn\'t reach GitHub. Check your internet connection or try again later.</string>
+    <string name="updates_rate_limited">GitHub isn\'t accepting more requests from your network right now. Try again later.</string>
+    <string name="updates_none">No version published yet</string>
+    <string name="updates_none_text">New versions will appear here.</string>
+    <string name="updates_bad_release">Couldn\'t read the details of this version. You can view it on GitHub under All versions.</string>
+    <string name="updates_damaged">The downloaded file didn\'t match the published one and was deleted.</string>
+    <string name="updates_wrong_app">The downloaded file was for a different app and was deleted.</string>
+    <string name="updates_wrong_version">The downloaded file wasn\'t the expected newer version and was deleted.</string>
+    <string name="updates_wrong_key">Can\'t update this app from here</string>
+    <string name="updates_wrong_key_text">The published version is signed with a different key than your installed app, so Android won\'t install it.</string>
+    <string name="updates_storage">Couldn\'t keep the update on this device. Check your free storage.</string>
+    <string name="updates_notes">What\'s new in %1$s</string>
+    <string name="updates_notes_none">The release notes are on GitHub.</string>
+    <plurals name="updates_notes_more">
+        <item quantity="one">And %1$d more change</item>
+        <item quantity="other">And %1$d more changes</item>
+    </plurals>
+    <string name="updates_notes_all">View full release notes on GitHub</string>
+    <string name="updates_daily">Check for updates daily</string>
+    <string name="updates_daily_on">When you open Audio, at most once a day</string>
+    <string name="updates_daily_off">Only when you check manually</string>
+    <string name="updates_installed">Installed</string>
+    <string name="updates_all">All versions</string>
+    <string name="updates_online">Audio uses the internet only for updates. It checks GitHub for new versions and downloads one only when you tap Update. It sends nothing about you or your device. Like any website, GitHub sees your IP address.</string>
 
     <!-- Enhanced detection -->
     <string name="detection">Enhanced detection</string>

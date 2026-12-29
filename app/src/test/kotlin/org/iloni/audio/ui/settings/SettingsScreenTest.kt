@@ -87,6 +87,7 @@ class SettingsScreenTest {
                                 onSaveBackup = { log += "save" },
                                 onImport = { log += "import" },
                                 onOpenDetection = { log += "detection" },
+                                onOpenUpdates = { log += "updates" },
                                 onOpenDiagnostics = { log += "diagnostics" },
                             ),
                         screens = SystemScreens(compose.activity),
@@ -172,9 +173,11 @@ class SettingsScreenTest {
         row("Save backup").performClick()
         row("Restore backup").performClick()
         row("Enhanced detection").performClick()
+        row("Updates").performClick()
         row("Diagnostics").performClick()
 
-        val expected = "theme Light, dynamic false, legacy true, spectrum true, save, import, detection, diagnostics"
+        val expected =
+            "theme Light, dynamic false, legacy true, spectrum true, save, import, detection, updates, diagnostics"
         assertEquals(expected.split(", "), log)
         compose.onNodeWithText("Version 1.2.3 (1300000007)").assertExists()
     }

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What the file provider can share: only the updater's downloads (AppUpdater.DIRECTORY). -->
+<paths>
+    <cache-path
+        name="updates"
+        path="updates/" />
+</paths>
