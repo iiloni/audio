@@ -77,6 +77,9 @@ object GraphicEqParser {
     private val number = Regex("[+-]?[0-9]+(\\.[0-9]+)?")
     private val whitespace = Regex("\\s+")
 
+    /** Whether a line of [text] begins like the one that [parse] reads. */
+    internal fun hasLabel(text: String): Boolean = text.lineSequence().any { label.containsMatchIn(it.trim()) }
+
     fun parse(text: String): GraphicEqResult {
         if ('\u0000' in text) return GraphicEqResult.Failure(GraphicEqError.NotText)
         val lines = text.removePrefix("\uFEFF").lines().map(String::trim)
@@ -130,7 +133,7 @@ object GraphicEqParser {
     }
 
     /** Short enough to show: in a damaged file, a "point" can be all the rest of it. */
-    private fun excerpt(text: String): String {
+    internal fun excerpt(text: String): String {
         val clean = text.trim().replace(whitespace, " ")
         return if (clean.length <= EXCERPT_LENGTH) clean else clean.take(EXCERPT_LENGTH).trimEnd() + "…"
     }

@@ -24,9 +24,12 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -34,6 +37,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
@@ -274,6 +278,45 @@ class TuneScreenTest {
         button("Undo").assertDoesNotExist()
         // Not even once the same is chosen again.
         button("Custom").performClick()
+        button("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `values are imported from beside the bands, which costs nothing while those are hidden`() {
+        show()
+        button("Import values").assertDoesNotExist()
+        button("Show bands").performScrollTo().performClick()
+        button("Import values").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        switchOf("Graphic EQ").performClick()
+        button("Import values").assertIsNotEnabled()
+        button("Hide bands").performClick()
+        button("Import values").assertDoesNotExist()
+    }
+
+    @Test
+    fun `an import becomes Custom, and can be undone`() {
+        val before = withCustom.withPreset(GraphicEqPreset.BASS_BOOST).withBand(5, 1f)
+        settings = ProcessingSettings(graphicEq = before)
+        show()
+        button("Show bands").performScrollTo().performClick()
+        button("Import values").performScrollTo()
+        compose.waitForIdle()
+        // The sheet's window has a text field, so it never becomes idle.
+        compose.mainClock.autoAdvance = false
+        button("Import values").performClick()
+        compose.mainClock.advanceTimeBy(1_000)
+        compose.onNode(hasSetTextAction()).performTextReplacement("1 2 3 4 5 6 7 8 9 10")
+        compose.mainClock.advanceTimeBy(500)
+        assertEquals(before, settings.graphicEq)
+        compose.onNode(hasText("Replace Custom") and hasClickAction() and hasAnyAncestor(isDialog())).performClick()
+        compose.mainClock.advanceTimeBy(2_000)
+        compose.mainClock.autoAdvance = true
+
+        val gains = List(10) { it + 1f }
+        assertEquals(GraphicEqSettings(gainsDb = gains, preset = null), settings.graphicEq)
+        button("Custom").performScrollTo().assertIsSelected()
+        button("Undo").performScrollTo().performClick()
+        assertEquals(before, settings.graphicEq)
         button("Undo").assertDoesNotExist()
     }
 
