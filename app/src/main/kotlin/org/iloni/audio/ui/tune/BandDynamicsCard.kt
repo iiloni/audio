@@ -56,13 +56,14 @@ fun BandDynamicsCard(
 
     ModuleCard(
         title = stringResource(R.string.dynamics_title),
-        summary =
+        state =
             when {
-                fold.isOpen || (settings.isOn && count == 0) -> stringResource(R.string.dynamics_summary)
                 !settings.isOn -> stringResource(R.string.module_off)
+                count == 0 -> stringResource(R.string.dynamics_no_ranges)
                 else -> pluralStringResource(R.plurals.dynamics_ranges, count, count)
             },
         fold = fold,
+        help = { BandDynamicsHelp() },
         modifier = modifier,
         switch =
             ModuleSwitch(settings.isOn) { on ->
@@ -76,7 +77,6 @@ fun BandDynamicsCard(
                 else -> risky
             },
     ) {
-        if (count == 0) Text(stringResource(R.string.dynamics_text), style = MaterialTheme.typography.bodyMedium)
         settings.ranges.forEachIndexed { index, range ->
             RangeEditor(
                 index = index,
@@ -107,6 +107,20 @@ fun BandDynamicsCard(
             Text(stringResource(R.string.range_add))
         }
     }
+}
+
+@Composable
+private fun BandDynamicsHelp() {
+    HelpText(R.string.dynamics_help)
+    HelpItem(R.string.range_presets, R.string.range_presets_help)
+    HelpItem(R.string.range_edges, R.string.range_edges_help)
+    HelpItem(R.string.threshold, R.string.threshold_help)
+    HelpItem(R.string.ratio, R.string.ratio_help)
+    HelpItem(R.string.attack, R.string.attack_help)
+    HelpItem(R.string.release, R.string.release_help)
+    HelpItem(R.string.knee, R.string.knee_help)
+    HelpItem(R.string.pre_gain, R.string.pre_gain_help)
+    HelpItem(R.string.post_gain, R.string.range_post_gain_help)
 }
 
 @Composable
@@ -207,7 +221,6 @@ private fun RangeEditor(
             @Composable
             fun DynamicsSlider(
                 @StringRes label: Int,
-                @StringRes text: Int,
                 value: Float,
                 spec: ValueSpec,
                 change: RangeDynamics.(Float) -> RangeDynamics,
@@ -218,12 +231,11 @@ private fun RangeEditor(
                 onChange = { new -> onChange { settings -> settings.withDynamics(index) { it.change(new) } } },
                 onDone = onDone,
                 description = name(label),
-                supportingText = stringResource(text),
                 enabled = enabled,
             )
 
             val dynamics = range.dynamics
-            DynamicsSlider(R.string.threshold, R.string.threshold_text, dynamics.thresholdDb, ValueSpec.Threshold) {
+            DynamicsSlider(R.string.threshold, dynamics.thresholdDb, ValueSpec.Threshold) {
                 copy(thresholdDb = it)
             }
             TextButton(onClick = { onAdvancedChange(!isAdvancedShown) }) {
@@ -231,32 +243,22 @@ private fun RangeEditor(
             }
             AnimatedVisibility(visible = isAdvancedShown) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    DynamicsSlider(R.string.ratio, R.string.ratio_text, dynamics.ratio, ValueSpec.Ratio) {
+                    DynamicsSlider(R.string.ratio, dynamics.ratio, ValueSpec.Ratio) {
                         copy(ratio = it)
                     }
-                    DynamicsSlider(R.string.attack, R.string.attack_text, dynamics.attackMs, ValueSpec.Attack) {
+                    DynamicsSlider(R.string.attack, dynamics.attackMs, ValueSpec.Attack) {
                         copy(attackMs = it)
                     }
-                    DynamicsSlider(R.string.release, R.string.release_text, dynamics.releaseMs, ValueSpec.Release) {
+                    DynamicsSlider(R.string.release, dynamics.releaseMs, ValueSpec.Release) {
                         copy(releaseMs = it)
                     }
-                    DynamicsSlider(R.string.knee, R.string.knee_text, dynamics.kneeDb, ValueSpec.Knee) {
+                    DynamicsSlider(R.string.knee, dynamics.kneeDb, ValueSpec.Knee) {
                         copy(kneeDb = it)
                     }
-                    DynamicsSlider(
-                        R.string.pre_gain,
-                        R.string.pre_gain_text,
-                        dynamics.preGainDb,
-                        ValueSpec.RangeGain,
-                    ) {
+                    DynamicsSlider(R.string.pre_gain, dynamics.preGainDb, ValueSpec.RangeGain) {
                         copy(preGainDb = it)
                     }
-                    DynamicsSlider(
-                        R.string.post_gain,
-                        R.string.post_gain_text,
-                        dynamics.postGainDb,
-                        ValueSpec.RangeGain,
-                    ) {
+                    DynamicsSlider(R.string.post_gain, dynamics.postGainDb, ValueSpec.RangeGain) {
                         copy(postGainDb = it)
                     }
                 }

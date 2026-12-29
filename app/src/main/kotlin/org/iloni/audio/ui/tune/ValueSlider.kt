@@ -42,7 +42,8 @@ import org.iloni.audio.R
  * One value: its name and number, which can be tapped to type another, above a slider.
  *
  * [onChange] is called all through a drag and [onDone] at its end. [description] names the value on its own, where [label] is
- * only clear from what is around it.
+ * only clear from what is around it. [supportingText] is for something current, such as the output that the value is for. What
+ * explains the value belongs in the [HelpDialog] of its card.
  */
 @Composable
 fun ValueSlider(
