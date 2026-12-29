@@ -4,6 +4,7 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.iloni.audio.dsp.CurveReference
+import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.routing.Connection
 import org.junit.Assert.assertEquals
@@ -47,7 +48,7 @@ class BackupJsonTest {
     fun `everything comes back`() {
         assertEquals(BackupResult.Success(everything), json.decode(text))
         assertEquals(BackupResult.Success(everything), json.decode("\uFEFF$text\n"))
-        assertTrue(text, text.startsWith("{\"schemaVersion\":3,"))
+        assertTrue(text, text.startsWith("{\"schemaVersion\":4,"))
     }
 
     @Test
@@ -93,10 +94,10 @@ class BackupJsonTest {
 
     @Test
     fun `a newer backup says so, whatever else is in it`() {
-        assertEquals(BackupError.NewerVersion(4), errorIn("{\"schemaVersion\":4,\"new\":[{\"a\":null}]}"))
+        assertEquals(BackupError.NewerVersion(5), errorIn("{\"schemaVersion\":5,\"new\":[{\"a\":null}]}"))
         assertEquals(
             BackupError.NewerVersion(9),
-            errorIn(text.replaceFirst("\"schemaVersion\":3", "\"schemaVersion\":9")),
+            errorIn(text.replaceFirst("\"schemaVersion\":4", "\"schemaVersion\":9")),
         )
     }
 
@@ -166,7 +167,7 @@ class BackupJsonTest {
 
     @Test
     fun `a backup from before a setting gets its default`() {
-        val second = text.replaceFirst("\"schemaVersion\":3", "\"schemaVersion\":2")
+        val second = withoutCustom(text).replaceFirst("\"schemaVersion\":4", "\"schemaVersion\":2")
         val first = second.replaceFirst("\"schemaVersion\":2", "\"schemaVersion\":1")
         val withoutSpectrum = second.replaceFirst(",\"spectrumNormalized\":true", "")
         val withoutBoth =
@@ -174,16 +175,30 @@ class BackupJsonTest {
 
         val settings = everything.settings!!
 
-        fun expect(app: AppSettings) = BackupResult.Success(everything.copy(settings = settings.copy(app = app)))
+        // What they had were gains alone, and so the user's own.
+        val car = BackupProfile("Car", tuned.copy(graphicEq = GraphicEqSettings(false, tuned.graphicEq.gainsDb)))
+
+        fun expect(app: AppSettings) =
+            BackupResult.Success(
+                everything.copy(profiles = listOf(car, everything.profiles[1]), settings = settings.copy(app = app)),
+            )
         assertEquals(expect(settings.app.copy(isSpectrumNormalized = false)), json.decode(withoutSpectrum))
         assertEquals(
             expect(settings.app.copy(isSpectrumNormalized = false, isAutoSwitchOn = true)),
             json.decode(withoutBoth),
         )
         val shared = json.encode(Backup(listOf(BackupProfile("Car", tuned))))
-        val old = shared.replaceFirst("\"schemaVersion\":3", "\"schemaVersion\":1")
-        assertEquals(json.decode(shared), json.decode(old))
+        listOf(1, 2, 3).forEach {
+            val old = withoutCustom(shared).replaceFirst("\"schemaVersion\":4", "\"schemaVersion\":$it")
+            assertEquals(BackupResult.Success(Backup(listOf(car))), json.decode(old))
+        }
     }
+
+    /** As before version 4, in which a graphic equalizer had only gains. */
+    private fun withoutCustom(text: String): String =
+        text.replace(Regex(",\"preset\":[^,]*,\"customDb\":(null|\\[[^]]*])"), "").also {
+            assertFalse(it, "customDb" in it || "preset" in it)
+        }
 
     @Test
     fun `an older backup is upgraded, its profiles first`() {
@@ -198,7 +213,7 @@ class BackupJsonTest {
                     JsonObject(old + ("settings" to JsonObject(settings + ("legacyMode" to JsonPrimitive(false)))))
                 },
             )
-        val later = BackupJson(StoredFormat(listOf(FormatUpgrade(), FormatUpgrade(), upgrade)))
+        val later = BackupJson(StoredFormat(listOf(FormatUpgrade(), FormatUpgrade(), FormatUpgrade(), upgrade)))
         val backup = (later.decode(text) as BackupResult.Success).backup
 
         assertEquals(listOf(200f, 200f), backup.profiles.map { it.settings.bassTuner.cutoffHz })

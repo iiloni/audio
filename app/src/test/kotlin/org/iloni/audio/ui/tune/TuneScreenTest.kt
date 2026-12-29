@@ -23,6 +23,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
@@ -36,6 +37,7 @@ import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.iloni.audio.dsp.AutoEqSettings
 import org.iloni.audio.dsp.BandDynamicsSettings
@@ -66,6 +68,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
+import kotlin.math.roundToInt
 
 private const val COVER = "w360dp-h840dp"
 private const val UNFOLDED = "w750dp-h830dp"
@@ -206,6 +209,125 @@ class TuneScreenTest {
         assertEquals(GraphicEqPreset.BASS_BOOST, settings.graphicEq.preset)
         assertEquals(1, stored)
         button("Bass boost").assertIsSelected()
+    }
+
+    private val own = List(10) { if (it < 5) 4f else -2f }
+    private val withCustom = GraphicEqSettings(gainsDb = own)
+
+    @Test
+    fun `Custom brings the user's own gains back, and changes with every edit while it is chosen`() {
+        settings = ProcessingSettings(graphicEq = withCustom)
+        show()
+        button("Custom").performScrollTo().assertIsSelected()
+        button("Bass boost").performScrollTo().performClick()
+        button("Bass boost").assertIsSelected()
+        button("Custom").performScrollTo().performClick().assertIsSelected()
+        assertEquals(withCustom, settings.graphicEq)
+
+        button("Show bands").performScrollTo().performClick()
+        slider("1 kHz").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        assertEquals(12f, settings.graphicEq.customDb!![5])
+        button("Custom").performScrollTo().assertIsSelected()
+        button("Replace Custom").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the first edit of a preset creates Custom`() {
+        show()
+        button("Bass boost").performScrollTo().performClick()
+        button("Show bands").performScrollTo().performClick()
+        slider("1 kHz").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+
+        button("Custom").performScrollTo().assertIsSelected()
+        button("Replace Custom").assertDoesNotExist()
+        assertEquals(settings.graphicEq.gainsDb, settings.graphicEq.customDb)
+    }
+
+    @Test
+    fun `an edited preset leaves Custom alone until the button replaces it, which can be undone`() {
+        settings = ProcessingSettings(graphicEq = withCustom.withPreset(GraphicEqPreset.BASS_BOOST))
+        show()
+        button("Replace Custom").assertDoesNotExist()
+        graph.performTouchInput {
+            down(Offset(width * 0.57f, height * 0.3f))
+            repeat(10) { moveBy(Offset(0f, 8f)) }
+            up()
+        }
+        val edited = settings.graphicEq
+        assertEquals(own, edited.customDb)
+        assertTrue(edited.isEdited)
+        compose.onNodeWithContentDescription("Bass boost, edited").assertIsSelected()
+        title("Graphic EQ").assert(hasText("Bass boost, edited"))
+
+        button("Replace Custom").performScrollTo().performClick()
+        button("Custom").assertIsSelected()
+        button("Replace Custom").assertDoesNotExist()
+        assertEquals(edited.gainsDb, settings.graphicEq.gainsDb)
+        assertEquals(edited.gainsDb, settings.graphicEq.customDb)
+
+        button("Undo").performClick()
+        assertEquals(edited, settings.graphicEq)
+        button("Undo").assertDoesNotExist()
+        button("Replace Custom").performClick()
+        button("Undo").assertExists()
+        button("Flat").performScrollTo().performClick()
+        button("Undo").assertDoesNotExist()
+        // Not even once the same is chosen again.
+        button("Custom").performClick()
+        button("Undo").assertDoesNotExist()
+    }
+
+    @Test
+    fun `the buttons after the chips do not push their lines apart`() = assertEvenLines()
+
+    @Test
+    fun `nor do they with the largest text`() = assertEvenLines(fontScale = 2f)
+
+    private fun assertEvenLines(fontScale: Float = 1f) {
+        val custom = GraphicEqSettings(gainsDb = List(GraphicEqSettings.CENTERS_HZ.size) { 1f })
+        settings = ProcessingSettings(graphicEq = custom.withPreset(GraphicEqPreset.BASS_BOOST).withBand(5, -3f))
+        show(fontScale)
+
+        val names = listOf("Flat", "Treble boost", "Vocal boost", "Clear", "Custom", "Show bands", "Replace Custom")
+        val lines =
+            names
+                .map { button(it).getUnclippedBoundsInRoot() }
+                .groupBy { it.top.value.roundToInt() }
+                .toSortedMap()
+                .values
+                .toList()
+        assertTrue("$lines", lines.size > 1)
+        lines.zipWithNext { line, next -> assertEquals(8f, (next.first().top - line.first().bottom).value, 1f) }
+        lines.forEach { line -> assertEquals("$line", 1, line.distinctBy { it.height.value.roundToInt() }.size) }
+    }
+
+    @Test
+    fun `a slider that ends where it began has edited nothing, and moves no chips meanwhile`() {
+        val start = GraphicEqSettings(gainsDb = GraphicEqPreset.BASS_BOOST.gainsDb)
+        settings = ProcessingSettings(graphicEq = start)
+        show()
+        button("Show bands").performScrollTo().performClick()
+        val slider = slider("1 kHz").performScrollTo()
+        slider.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(8f, 0f)) }
+        }
+        compose.waitForIdle()
+        assertEquals(null, settings.graphicEq.preset)
+        button("Bass boost").assertIsSelected()
+        slider.performTouchInput {
+            // The slider moves only by what goes beyond the touch slop.
+            moveTo(center + Offset(viewConfiguration.touchSlop, 0f))
+            up()
+        }
+        assertEquals(start, settings.graphicEq)
+
+        slider.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(8f, 0f)) }
+            up()
+        }
+        button("Custom").assertIsSelected()
     }
 
     @Test

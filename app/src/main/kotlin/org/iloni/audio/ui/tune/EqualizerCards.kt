@@ -1,16 +1,18 @@
 package org.iloni.audio.ui.tune
 
-import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -18,14 +20,18 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -34,6 +40,7 @@ import org.iloni.audio.dsp.AutoEqSettings
 import org.iloni.audio.dsp.BassTunerSettings
 import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
+import org.iloni.audio.ui.WrappingRow
 
 @Composable
 fun AutoEqCard(
@@ -72,10 +79,7 @@ fun AutoEqCard(
                 )
             }
         }
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
+        WrappingRow {
             // Material's narrower padding, with which all three fit in a line on most phones.
             val padding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
             Button(onClick = actions.onChooseHeadphones, contentPadding = padding) {
@@ -121,52 +125,70 @@ fun GraphicEqCard(
     modifier: Modifier = Modifier,
 ) {
     var areBandsShown by rememberSaveable { mutableStateOf(false) }
-    val preset = settings.preset
+    // What a slider's drag began with, while there is one.
+    var began by remember { mutableStateOf<GraphicEqSettings?>(null) }
+    // Other chips and buttons can need another line, which would move the slider under the finger. So they wait for its end.
+    val settled = remember { mutableStateOf(settings) }
+    if (began == null) settled.value = settings
+    val shown = settled.value
 
     fun changed(change: (GraphicEqSettings) -> GraphicEqSettings) =
         actions.onChange { it.copy(graphicEq = change(it.graphicEq)) }
+
+    fun set(change: (GraphicEqSettings) -> GraphicEqSettings) {
+        changed(change)
+        actions.onDone()
+    }
 
     ModuleCard(
         title = stringResource(R.string.graphic_eq_title),
         summary =
             when {
-                fold.isOpen -> stringResource(R.string.graphic_eq_summary)
-                !settings.isOn -> stringResource(R.string.module_off)
-                preset == GraphicEqPreset.FLAT -> stringResource(R.string.graphic_eq_summary)
-                else -> stringResource(preset?.label ?: R.string.preset_custom)
+                !fold.isOpen && !settings.isOn -> stringResource(R.string.module_off)
+                shown.isEdited -> shown.preset.name(isEdited = true)
+                fold.isOpen || shown.preset == GraphicEqPreset.FLAT -> stringResource(R.string.graphic_eq_summary)
+                else -> shown.preset.name()
             },
         fold = fold,
         modifier = modifier,
         switch =
-            ModuleSwitch(settings.isOn) { on ->
-                changed { it.copy(isOn = on) }
-                actions.onDone()
-            },
+            ModuleSwitch(settings.isOn) { on -> set { it.copy(isOn = on) } },
     ) {
         Choices(
-            options = GraphicEqPreset.entries,
-            selected = preset,
-            label = { stringResource(it.label) },
+            // Null is Custom, as in the settings.
+            options = GraphicEqPreset.entries + null,
+            selected = shown.preset,
+            label = { it.name() },
             enabled = settings.isOn,
-            onSelect = { chosen ->
-                changed { it.copy(gainsDb = chosen.gainsDb) }
-                actions.onDone()
-            },
+            editedLabel = if (shown.isEdited) shown.preset.name(isEdited = true) else null,
+            onSelect = { chosen -> set { if (chosen == null) it.withCustom() else it.withPreset(chosen) } },
         ) {
-            TextButton(onClick = { areBandsShown = !areBandsShown }) {
+            TextButton(
+                onClick = { areBandsShown = !areBandsShown },
+                modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
+                contentPadding = AS_HIGH_AS_CHIP,
+            ) {
                 val label = if (areBandsShown) R.string.graphic_eq_bands_hide else R.string.graphic_eq_bands_show
                 Text(stringResource(label))
             }
+            ReplaceCustom(shown, onSet = ::set)
         }
         AnimatedVisibility(visible = areBandsShown) {
+            DisposableEffect(Unit) { onDispose { began = null } }
             Column {
                 GraphicEqSettings.CENTERS_HZ.forEachIndexed { band, centerHz ->
                     ValueSliderRow(
                         label = ValueUnit.Frequency.format(centerHz),
                         value = settings.gainsDb[band],
                         spec = ValueSpec.EqBand,
-                        onChange = { gainDb -> changed { it.withBand(band, gainDb) } },
-                        onDone = actions.onDone,
+                        onChange = { gainDb ->
+                            val start = began ?: settings.also { began = it }
+                            changed { it.withBand(band, gainDb, start) }
+                        },
+                        onDone = {
+                            began = null
+                            actions.onDone()
+                        },
                         enabled = settings.isOn,
                     )
                 }
@@ -175,24 +197,63 @@ fun GraphicEqCard(
     }
 }
 
-internal fun GraphicEqSettings.withBand(
-    band: Int,
-    gainDb: Float,
-): GraphicEqSettings =
-    copy(gainsDb = gainsDb.mapIndexed { i, old -> if (i == band) gainDb.coerceIn(ValueSpec.EqBand.range) else old })
+/**
+ * Saves the edited gains of a preset as Custom. There only while that would replace something, and then in the same place to
+ * take it back, until something else is changed.
+ */
+@Composable
+private fun ReplaceCustom(
+    settings: GraphicEqSettings,
+    onSet: ((GraphicEqSettings) -> GraphicEqSettings) -> Unit,
+) {
+    // From before Custom was replaced, for as long as nothing else has changed.
+    var replaced by remember { mutableStateOf<GraphicEqSettings?>(null) }
+    val before = replaced?.copy(isOn = settings.isOn)
+    val canUndo = before != null && settings == before.replacingCustom()
+    // The tap is not in the settings yet while they are still those from before.
+    val isOver = before != null && !canUndo && settings != before
+    LaunchedEffect(isOver) { if (isOver) replaced = null }
+    if (!canUndo && !settings.canReplaceCustom) return
+    FilledTonalButton(
+        onClick = {
+            if (canUndo) {
+                replaced = null
+                onSet { it.copy(preset = before.preset, customDb = before.customDb) }
+            } else {
+                replaced = settings
+                onSet { it.replacingCustom() }
+            }
+        },
+        modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
+        enabled = settings.isOn,
+        contentPadding = AS_HIGH_AS_CHIP,
+    ) {
+        Text(stringResource(if (canUndo) R.string.custom_replace_undo else R.string.custom_replace))
+    }
+}
 
-@get:StringRes
-private val GraphicEqPreset.label: Int
-    get() =
+/** For a button in a line of chips, which it would push apart if it were higher, also with large text. */
+private val AS_HIGH_AS_CHIP = PaddingValues(horizontal = 12.dp)
+
+/** What the user knows it by. Null is Custom. */
+@Composable
+private fun GraphicEqPreset?.name(isEdited: Boolean = false): String {
+    val name =
         when (this) {
             GraphicEqPreset.FLAT -> R.string.preset_flat
             GraphicEqPreset.BASS_BOOST -> R.string.preset_bass_boost
             GraphicEqPreset.TREBLE_BOOST -> R.string.preset_treble_boost
             GraphicEqPreset.VOCAL_BOOST -> R.string.preset_vocal_boost
             GraphicEqPreset.CLEAR -> R.string.preset_clear
-        }
+            null -> R.string.preset_custom
+        }.let { stringResource(it) }
+    return if (isEdited) stringResource(R.string.preset_edited, name) else name
+}
 
-/** One of several presets, or none of them once a value was changed. The chosen one has a check, not only a color. */
+/**
+ * One of several presets, or none of them if [selected] is not in [options]. The chosen one has a check, not only a color, or a
+ * pencil with an [editedLabel], which screen readers then hear in place of its label.
+ */
 @Composable
 internal fun <T> Choices(
     options: List<T>,
@@ -201,24 +262,27 @@ internal fun <T> Choices(
     onSelect: (T) -> Unit,
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
-    /** Follows the options, in their last line if there is room. */
+    editedLabel: String? = null,
+    /** Follows the options, in their last line if there is room. No higher than a chip. */
     after: @Composable () -> Unit = {},
 ) {
-    FlowRow(
-        modifier = modifier.fillMaxWidth().selectableGroup(),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
+    WrappingRow(modifier.fillMaxWidth().selectableGroup()) {
         options.forEach { option ->
+            val isSelected = option == selected
             FilterChip(
-                selected = option == selected,
+                selected = isSelected,
                 onClick = { onSelect(option) },
                 label = { Text(label(option)) },
-                modifier = Modifier.semantics { role = Role.RadioButton },
+                modifier =
+                    Modifier.semantics {
+                        role = Role.RadioButton
+                        if (isSelected && editedLabel != null) contentDescription = editedLabel
+                    },
                 enabled = enabled,
                 leadingIcon =
-                    if (option == selected) {
-                        { Icon(painterResource(R.drawable.ic_check), contentDescription = null) }
+                    if (isSelected) {
+                        val icon = if (editedLabel == null) R.drawable.ic_check else R.drawable.ic_edit
+                        { Icon(painterResource(icon), contentDescription = null) }
                     } else {
                         null
                     },

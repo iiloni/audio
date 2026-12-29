@@ -58,16 +58,20 @@ internal fun GraphLayout.handleAt(
 /**
  * What a drag of [handle] by [by] in all does, to settings that were [start] when it began. It goes by where it began and not
  * by the step before, so that rounding does not add up.
+ *
+ * If [start] is only where the drag went on from, as after the graph has moved, [began] is where it really began.
  */
 internal fun dragged(
     start: ProcessingSettings,
     handle: GraphHandle,
     by: Offset,
     scale: GraphScale,
+    began: ProcessingSettings = start,
 ): (ProcessingSettings) -> ProcessingSettings {
     if (handle is GraphHandle.EqBand) {
-        val gainDb = ValueSpec.EqBand.round(start.graphicEq.gainsDb[handle.index] + scale.gainsOver(by.y))
-        return { it.copy(graphicEq = it.graphicEq.withBand(handle.index, gainDb)) }
+        val startDb = start.graphicEq.gainsDb[handle.index]
+        val gainDb = ValueSpec.EqBand.roundInDrag(startDb + scale.gainsOver(by.y), startDb)
+        return { it.copy(graphicEq = it.graphicEq.withBand(handle.index, gainDb, began.graphicEq)) }
     }
     val ranges = start.bandDynamics.dragged(handle, by, scale).ranges
     return { it.copy(bandDynamics = it.bandDynamics.copy(ranges = ranges)) }
@@ -153,7 +157,7 @@ internal suspend fun PointerInputScope.detectGraphDrags(current: () -> GraphDrag
                     scale = now.layout(size.toSize()).scale
                     measured = size
                 }
-                drags.actions.onChange(dragged(from, held, change.position - origin, scale))
+                drags.actions.onChange(dragged(from, held, change.position - origin, scale, began = start))
             }
         } finally {
             drags.onHold(null)

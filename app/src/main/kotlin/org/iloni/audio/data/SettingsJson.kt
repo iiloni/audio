@@ -1,10 +1,13 @@
 package org.iloni.audio.data
 
+import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.floatOrNull
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import org.iloni.audio.dsp.AutoEqSettings
@@ -15,6 +18,7 @@ import org.iloni.audio.dsp.CurveReference
 import org.iloni.audio.dsp.DynamicsRange
 import org.iloni.audio.dsp.EqCurve
 import org.iloni.audio.dsp.EqPoint
+import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.HeadroomSettings
 import org.iloni.audio.dsp.LimiterSettings
@@ -94,7 +98,29 @@ internal class StoredFormat(
                 newAppSetting("autoSwitch", JsonPrimitive(true)),
                 // 3: the scaling of the spectrum. Only backups have it.
                 newAppSetting("spectrumNormalized", JsonPrimitive(false)),
+                // 4: the chosen preset of the graphic equalizer, and Custom.
+                FormatUpgrade(settings = ::withCustomGains),
             )
+
+        /** The presets of version 3, which had only gains. These stay as they are when a preset gets others. */
+        private val PRESETS_OF_3 =
+            mapOf(
+                "flat" to List(10) { 0f },
+                "bassBoost" to listOf(6f, 5f, 3.5f, 1.5f, 0f, 0f, 0f, 0f, 0f, 0f),
+                "trebleBoost" to listOf(0f, 0f, 0f, 0f, 0f, 0f, 1.5f, 3.5f, 5f, 6f),
+                "vocalBoost" to listOf(-3f, -2f, -1f, 0f, 1.5f, 3f, 3.5f, 2.5f, 0.5f, -1f),
+                "clear" to listOf(1f, 3.5f, 5f, 3f, 0.5f, -1f, 1.5f, 4f, 6f, 5f),
+            )
+
+        /** Gains that are no preset are the user's own. What is not valid stays, to be refused with its place in the file. */
+        private fun withCustomGains(old: JsonObject): JsonObject {
+            val equalizer = old["graphicEq"] as? JsonObject ?: return old
+            val stored = equalizer["gainsDb"] as? JsonArray ?: return old
+            val gainsDb = stored.map { (it as? JsonPrimitive)?.floatOrNull }
+            val preset = PRESETS_OF_3.entries.find { it.value == gainsDb }?.key
+            val added = mapOf("preset" to JsonPrimitive(preset), "customDb" to if (preset == null) stored else JsonNull)
+            return JsonObject(old + ("graphicEq" to JsonObject(equalizer + added)))
+        }
 
         /** An older backup gets [value], the default, for a setting it does not know. */
         private fun newAppSetting(
@@ -126,7 +152,7 @@ internal class SettingsDto(
             balance = ChannelBalance(balance.leftDb, balance.rightDb),
             autoEq = AutoEqSettings(autoEq.on, autoEq.curve?.toCurve(), autoEq.curve?.toReference()),
             bandDynamics = BandDynamicsSettings(bandDynamics.on, bandDynamics.ranges.map(RangeDto::toRange)),
-            graphicEq = GraphicEqSettings(graphicEq.on, graphicEq.gainsDb),
+            graphicEq = graphicEq.toSettings(),
             bassTuner = BassTunerSettings(bassTuner.on, bassTuner.cutoffHz, bassTuner.gainDb),
             limiter =
                 LimiterSettings(
@@ -147,7 +173,7 @@ internal class SettingsDto(
                     balance = BalanceDto(balance.leftDb, balance.rightDb),
                     autoEq = AutoEqDto(autoEq.isOn, autoEq.curve?.let { CurveDto.of(it, autoEq.reference) }),
                     bandDynamics = BandDynamicsDto(bandDynamics.isOn, bandDynamics.ranges.map(RangeDto::of)),
-                    graphicEq = GraphicEqDto(graphicEq.isOn, graphicEq.gainsDb),
+                    graphicEq = GraphicEqDto.of(graphicEq),
                     bassTuner = BassTunerDto(bassTuner.isOn, bassTuner.cutoffHz, bassTuner.gainDb),
                     limiter =
                         LimiterDto(
@@ -269,9 +295,51 @@ internal class RangeDto(
 
 @Serializable
 internal class GraphicEqDto(
-    val on: Boolean,
-    val gainsDb: List<Float>,
-)
+    private val on: Boolean,
+    private val gainsDb: List<Float>,
+    /** Null for Custom. */
+    private val preset: PresetDto?,
+    private val customDb: List<Float>?,
+) {
+    fun toSettings() = GraphicEqSettings(on, gainsDb, preset?.preset, customDb)
+
+    companion object {
+        fun of(settings: GraphicEqSettings) =
+            with(settings) {
+                GraphicEqDto(
+                    isOn,
+                    gainsDb,
+                    preset?.let {
+                        PresetDto.entries.first { dto ->
+                            dto.preset == it
+                        }
+                    },
+                    customDb,
+                )
+            }
+    }
+}
+
+/** Another preset here is a value that older versions of the app do not know, so it needs the next version of the format. */
+@Serializable
+internal enum class PresetDto(
+    val preset: GraphicEqPreset,
+) {
+    @SerialName("flat")
+    FLAT(GraphicEqPreset.FLAT),
+
+    @SerialName("bassBoost")
+    BASS_BOOST(GraphicEqPreset.BASS_BOOST),
+
+    @SerialName("trebleBoost")
+    TREBLE_BOOST(GraphicEqPreset.TREBLE_BOOST),
+
+    @SerialName("vocalBoost")
+    VOCAL_BOOST(GraphicEqPreset.VOCAL_BOOST),
+
+    @SerialName("clear")
+    CLEAR(GraphicEqPreset.CLEAR),
+}
 
 @Serializable
 internal class BassTunerDto(

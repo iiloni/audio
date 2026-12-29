@@ -2,6 +2,7 @@ package org.iloni.audio.ui.tune
 
 import androidx.compose.ui.geometry.Offset
 import org.iloni.audio.dsp.BassTunerSettings
+import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.dynamicsOf
@@ -95,6 +96,26 @@ class GraphDragTest {
         // Past the end of what it can be.
         val far = dragged(start, GraphHandle.EqBand(3), Offset(0f, 900f), scale)
         assertEquals(-12f, far(start).graphicEq.gainsDb[3])
+    }
+
+    @Test
+    fun `a drag that ends where it began is no edit`() {
+        fun after(
+            start: ProcessingSettings,
+            vararg steps: Float,
+        ) = steps.fold(start) { now, y -> dragged(start, GraphHandle.EqBand(3), Offset(0f, y), scale)(now) }
+
+        val untouched = settings.copy(graphicEq = GraphicEqSettings().withPreset(GraphicEqPreset.BASS_BOOST))
+        assertNull(after(untouched, -60f).graphicEq.preset)
+        assertEquals(untouched, after(untouched, -60f, 30f, 0f))
+        // A typed gain is not as round as those of a drag.
+        val typed = settings.copy(graphicEq = GraphicEqSettings(gainsDb = List(10) { 3.3f }))
+        assertEquals(typed, after(typed, -60f, 0f))
+
+        // The graph moved half way, and the drag goes on from there.
+        val half = after(untouched, -60f)
+        val back = dragged(half, GraphHandle.EqBand(3), Offset(0f, 60f), scale, began = untouched)
+        assertEquals(untouched, back(half))
     }
 
     @Test

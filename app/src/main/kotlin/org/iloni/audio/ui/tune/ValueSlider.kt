@@ -173,14 +173,21 @@ private fun BareSlider(
     val text = spec.unit.format(value)
     val state = remember { SliderState(fraction) }
     state.value = fraction
+    var heldFrom by remember { mutableStateOf<Float?>(null) }
 
     fun moveTo(target: Float) {
         if (target != value) onChange(target)
     }
     Slider(
         state = state,
-        onValueChange = { moveTo(spec.valueAt(it)) },
-        onValueChangeFinished = onDone,
+        onValueChange = {
+            val start = heldFrom ?: value.also { now -> heldFrom = now }
+            moveTo(spec.roundInDrag(spec.valueAt(it), start))
+        },
+        onValueChangeFinished = {
+            heldFrom = null
+            onDone()
+        },
         enabled = enabled,
         // Material's own would say a percentage, and move in steps that do not fit the value.
         modifier =

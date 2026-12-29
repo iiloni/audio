@@ -43,7 +43,7 @@ Audio is a native Android app, without root, that replaces Wavelet for its owner
 | Feature | What it is |
 | --- | --- |
 | AutoEq | A bundled, searchable offline catalog and the import of Wavelet's `GraphicEQ:` `.txt` files. Curves are never downloaded. |
-| Graphic EQ | 10 bands an octave apart: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz. Presets: Flat, Bass boost, Treble boost, Vocal boost, Clear (a strong V: more upper bass and treble, less around 1 kHz) |
+| Graphic EQ | 10 bands an octave apart: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz. Presets: Flat, Bass boost, Treble boost, Vocal boost, Clear (a strong V: more upper bass and treble, less around 1 kHz). Custom keeps the user's own gains (5.1) |
 | Bass Tuner | A static low shelf (`Natural`): cutoff and gain. Transient and sustain are presets of Band Dynamics instead. |
 | Band Dynamics | Limiting or compression of chosen frequency ranges. Presets: Hard limiter, Soft limiter, Bass punch / Transient, Bass rumble / Sustain |
 | Limiter | Over the full band, last in the chain: attack, release, ratio, threshold, post-gain, and on or off |
@@ -286,6 +286,14 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
     or with very large text, it scrolls with them.
   - The choice is remembered for the device and not in backups, as it is about its screen. Compact windows ignore it.
   - Switching, folding or rotating interrupts nothing: a drag, open cards, the graph's mode, the card in view and the spectrum stay.
+- **Custom is a preset of the graphic EQ that holds the user's own ten gains,** one for each profile. Choosing another preset keeps it, and choosing Custom brings it back.
+  - While Custom is chosen, every edit changes it. All ways to edit count: a slider, a typed value and a point in the graph. A drag that ends where it began is no edit.
+  - Editing a preset is heard at once and creates Custom if there is none. One that exists is never touched: a button, `Replace Custom`, saves the edited gains there. It is only there while there is
+    something to replace. It asks nothing first, and becomes `Undo` until something else in the graphic EQ is changed or Tune is left.
+  - Edited gains stay with the profile, and the preset they came from stays selected with a pencil and as "Bass boost, edited". Choosing any preset, the same one too, drops them.
+  - Without a Custom, choosing it saves what is heard now.
+  - What is selected is stored, and not found by comparing gains. So a Custom may equal a preset, and a preset that gets other values in a later version changes no profile: one that has the old values keeps
+    them, shown as edited.
 - With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.
 - Orientation and aspect ratio are never locked, as Android 17 ignores that on large screens.
 

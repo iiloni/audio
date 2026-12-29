@@ -114,7 +114,7 @@ class ProfilesStateTest {
         assertEquals(
             listOf(
                 "AutoEq: Sony WF-1000XM4",
-                "Graphic EQ: Custom",
+                "Graphic EQ: Vocal boost, edited",
                 "Bass Tuner: +4.4 dB below 111 Hz",
                 "Band Dynamics: 2 ranges",
             ),
@@ -145,6 +145,18 @@ class ProfilesStateTest {
             ),
             names,
         )
+    }
+
+    @Test
+    fun `a summary names Custom and a preset that was edited, if they change the sound`() {
+        fun nameOf(graphicEq: GraphicEqSettings) =
+            ProcessingSettings(graphicEq = graphicEq).summary(resources).singleOrNull()?.value
+        val custom = GraphicEqSettings(gainsDb = List(10) { 2f })
+
+        assertEquals("Custom", nameOf(custom))
+        assertEquals("Clear", nameOf(custom.withPreset(GraphicEqPreset.CLEAR)))
+        assertEquals("Flat, edited", nameOf(custom.withPreset(GraphicEqPreset.FLAT).withBand(0, 1f)))
+        assertNull(nameOf(GraphicEqSettings().withCustom()))
     }
 
     @Test
