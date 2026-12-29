@@ -1,0 +1,51 @@
+{
+  "app": "swell",
+  "displayName": "Swell",
+  "repo": "iiloni/swell",
+  "packageVersion": "1.0.0",
+  "parity": "fetch-brand",
+  "scope": "icon-and-brand-mark-only",
+  "channels": [
+    "stable",
+    "preview",
+    "dev"
+  ],
+  "shared": "shared/shared-tokens.json",
+  "channelTokens": {
+    "stable": "stable/tokens.json",
+    "preview": "preview/tokens.json",
+    "dev": "dev/tokens.json"
+  },
+  "suiteReference": {
+    "catch": [
+      "#FFE174",
+      "#FFC247",
+      "#FFA32B"
+    ],
+    "throw": [
+      "#43DEBD",
+      "#20AE96",
+      "#148B79"
+    ],
+    "bounce": [
+      "#2B66BA",
+      "#1B4C96",
+      "#11336E"
+    ],
+    "fetch": [
+      "#5B55E6",
+      "#3E37BD",
+      "#241F7D"
+    ],
+    "dial": [
+      "#C48352",
+      "#9A5B32",
+      "#6E3D1E"
+    ],
+    "swell": [
+      "#52D17C",
+      "#269E52",
+      "#146633"
+    ]
+  }
+}

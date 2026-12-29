@@ -1,0 +1,36 @@
+# The brand
+
+The name is **Swell**, and **Swell Dev** for the development version. `swell-brand/` is the package it came in, unchanged.
+
+**The app takes the name and the launcher icons from it, and nothing else.** Its colors never go into the interface or the theme, which are Material 3
+Expressive with dynamic color.
+
+| From the package | Where it is used |
+| --- | --- |
+| `stable/`, emerald | Swell's launcher icon (`app/src/main/res`), and the icon in the repository's README |
+| `dev/`, light blue, as in the owner's other apps | Swell Dev's launcher icon (`app/src/dev/res`) |
+| `shared/`, `specs/`, `tools/` | The mark that both are made from, its specification, and what makes the package's own files |
+| `preview/`, violet | Nowhere: this app has no preview channel |
+| The lockups and the wordmark | Nowhere. Their text needs the font Manrope ExtraBold, which is not here |
+
+Left out of the package are its `derived/` files (PNGs and web icons, which the app has no use for), its proofs and their checksums. Where its documents name
+other source sets for the icons, this page is right.
+
+## The drawables
+
+After a change to the package, make them again with:
+
+```bash
+python3 -I branding/make_drawables.py
+```
+
+It needs only Python, and `./scripts/dev.sh check` fails if the committed ones differ from what it makes.
+
+| Drawable | What it is |
+| --- | --- |
+| `ic_launcher_background` | The channel's gradient |
+| `ic_launcher_mark` | The two ribbons with their exact paths, for both flavors. Also the layer for themed icons |
+| `ic_launcher_shadow` | The soft shadow below them, which a vector drawable cannot have. An image of 216 pixels is enough for something this blurred |
+| `ic_launcher_foreground` | The shadow, as strong as the channel has it, with the ribbons on top |
+
+`minSdk` is 34, so every device takes the adaptive icon, and there are no icons for older versions of Android.

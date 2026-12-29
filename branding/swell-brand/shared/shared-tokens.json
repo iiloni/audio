@@ -1,0 +1,46 @@
+{
+  "$schema": "https://iloni.org/schemas/brand-shared-tokens.v1.json",
+  "app": "swell",
+  "displayName": "Swell",
+  "repo": "iiloni/swell",
+  "license": "MIT",
+  "scope": "icon-and-brand-mark-only",
+  "uiThemingNote": "In-app UI surfaces and accents are driven by Android Material 3 Expressive (Dynamic Color). Non-icon UI palette tokens are intentionally omitted.",
+  "neutrals": {
+    "cream": "#FFF9F0",
+    "charcoal": "#292B2D"
+  },
+  "geometry": {
+    "canvas": 1024,
+    "cornerRadius": 228,
+    "baseNormalizedSize": 590,
+    "markScale": 1.18,
+    "adaptiveForegroundScale": 0.82,
+    "androidSafeZoneRatio": 0.6111,
+    "androidSafeZoneRadiusPx": 312.89,
+    "tiltDegrees": -12,
+    "gradientAngleDegrees": 145,
+    "rearRibbonOpacity": 0.78,
+    "center": [
+      512,
+      512
+    ],
+    "renderCenteringCircle": false,
+    "sourceNote": "Deterministically generated 72-point Catmull-Rom closed cubic Bezier dual ribbons matching Pass 2 defaults. Replace via `python3 tools/derive-assets.py --import-svg <path>` if swapping in a browser-exported Pass 2 SVG."
+  },
+  "shadow": {
+    "dx": 0,
+    "dy": 18,
+    "stdDeviation": 22,
+    "color": "#000000"
+  },
+  "typography": {
+    "wordmark": "Swell",
+    "casing": "titlecase",
+    "tagline": null,
+    "fontFamily": "Manrope",
+    "fontWeight": 800,
+    "letterSpacingEm": -0.03,
+    "expectedFontFile": "Manrope-ExtraBold.ttf"
+  }
+}

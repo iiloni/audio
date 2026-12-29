@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="bg-dev" gradientUnits="userSpaceOnUse" x1="218.33" y1="92.59" x2="805.67" y2="931.41">
+      <stop offset="0%" stop-color="#9AD6FA"/>
+      <stop offset="55%" stop-color="#69B3F4"/>
+      <stop offset="100%" stop-color="#3C86EC"/>
+    </linearGradient>
+  </defs>
+  <rect width="1024" height="1024" fill="url(#bg-dev)"/>
+</svg>

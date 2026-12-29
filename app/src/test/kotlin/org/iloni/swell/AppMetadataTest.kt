@@ -1,13 +1,21 @@
 package org.iloni.swell
 
 import android.app.Application
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.drawable.AdaptiveIconDrawable
+import android.graphics.drawable.Drawable
+import androidx.core.graphics.createBitmap
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
+import org.robolectric.annotation.GraphicsMode
+import kotlin.math.abs
+import kotlin.math.hypot
 
 /** The installed identity of the dev build, which the review scripts and other apps go by. */
 @RunWith(AndroidJUnit4::class)
@@ -18,7 +26,7 @@ class AppMetadataTest {
     fun `the container describes the dev build`() {
         val info = (app as SwellApplication).container.appInfo
 
-        assertEquals("Audio Dev", info.name)
+        assertEquals("Swell Dev", info.name)
         assertEquals("org.iloni.swell.dev", info.applicationId)
         assertEquals(info.applicationId, app.packageName)
         assertTrue(info.versionName, info.versionName.endsWith("-dev"))
@@ -33,11 +41,52 @@ class AppMetadataTest {
     }
 
     @Test
-    fun `the launcher icon is light blue with a deep mark`() {
-        assertTrue(app.getDrawable(app.applicationInfo.icon) is AdaptiveIconDrawable)
-        assertEquals(0xFF9AD6FA.toInt(), app.getColor(R.color.dev_background_start))
-        assertEquals(0xFF69B3F4.toInt(), app.getColor(R.color.dev_background_mid))
-        assertEquals(0xFF3C86EC.toInt(), app.getColor(R.color.dev_background_end))
-        assertEquals(0xFF1B4973.toInt(), app.getColor(R.color.launcher_mark))
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the launcher icon is the brand's mark on light blue`() {
+        val icon = app.getDrawable(app.applicationInfo.icon) as AdaptiveIconDrawable
+        val background = icon.background.draw()
+
+        // Where the gradient starts and ends.
+        assertColor(0xFF9AD6FA.toInt(), background.getPixel(218 * SIZE / 1024, 92 * SIZE / 1024))
+        assertColor(0xFF3C86EC.toInt(), background.getPixel(806 * SIZE / 1024, 932 * SIZE / 1024))
+        // On the front ribbon, and on the shadow below it.
+        val foreground = icon.foreground.draw()
+        assertColor(0xFFFFF9F0.toInt(), foreground.getPixel(SIZE * 45 / 100, SIZE * 35 / 100))
+        assertTrue(foreground.pixels().any { Color.alpha(it) in 10..60 && Color.red(it) == 0 })
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the themed icon stays inside of every launcher's mask`() {
+        val icon = app.getDrawable(app.applicationInfo.icon) as AdaptiveIconDrawable
+        val mark = icon.monochrome!!.draw()
+
+        // Every mask leaves a circle of 66 of the 108 dp, in the middle.
+        val outside =
+            mark.pixels().withIndex().filter { (at, color) ->
+                hypot(at % SIZE + 0.5 - SIZE / 2, at / SIZE + 0.5 - SIZE / 2) > SIZE * 33.0 / 108 && color != 0
+            }
+        assertTrue(mark.pixels().any { Color.alpha(it) == 255 })
+        assertEquals(emptyList<Any>(), outside)
+    }
+
+    private fun Drawable.draw(): Bitmap =
+        createBitmap(SIZE, SIZE).also {
+            setBounds(0, 0, SIZE, SIZE)
+            draw(Canvas(it))
+        }
+
+    private fun Bitmap.pixels() = IntArray(SIZE * SIZE).also { getPixels(it, 0, SIZE, 0, 0, SIZE, SIZE) }
+
+    private fun assertColor(
+        expected: Int,
+        actual: Int,
+    ) {
+        val differences = listOf(24, 16, 8, 0).map { abs((expected ushr it and 0xFF) - (actual ushr it and 0xFF)) }
+        assertTrue("${Integer.toHexString(actual)} is not ${Integer.toHexString(expected)}", differences.max() <= 3)
+    }
+
+    private companion object {
+        const val SIZE = 432
     }
 }
