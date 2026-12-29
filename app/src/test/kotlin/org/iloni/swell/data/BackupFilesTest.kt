@@ -7,6 +7,8 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import kotlinx.coroutines.test.runTest
 import org.iloni.swell.dsp.CurveReference
+import org.iloni.swell.dsp.ProcessingSettings
+import org.iloni.swell.routing.Connection
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -33,6 +35,32 @@ class BackupFilesTest {
 
             assertNull(files.write(uri, backup))
             assertEquals(BackupResult.Success(backup), files.read(uri))
+        }
+
+    /** Written by Audio Dev, as Swell Dev was called, before the rename: this is how profiles moved from one to the other. */
+    @Test
+    fun `a backup of the app under its first name can be imported`() =
+        runTest {
+            file.writeBytes(javaClass.getResource("/backups/audio-dev.json")!!.readBytes())
+
+            val expected =
+                Backup(
+                    profiles = listOf(BackupProfile("Car", tuned), BackupProfile("Flat", ProcessingSettings())),
+                    bindings =
+                        listOf(
+                            BackupBinding(carScreen, "Car"),
+                            BackupBinding(carAudio, "Car"),
+                            BackupBinding(nameless, "Flat"),
+                            BackupBinding(Connection.Wired, null),
+                            BackupBinding(Connection.Speaker, "Car"),
+                        ),
+                    settings =
+                        BackupSettings(
+                            "Car",
+                            AppSettings(true, Appearance(ThemeMode.Dark, false), false, isSpectrumNormalized = true),
+                        ),
+                )
+            assertEquals(BackupResult.Success(expected), files.read(uri))
         }
 
     @Test
