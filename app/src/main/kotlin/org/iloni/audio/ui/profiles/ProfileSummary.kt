@@ -35,6 +35,7 @@ fun ProcessingSettings.summary(resources: Resources): List<SummaryLine> =
                     GraphicEqPreset.BASS_BOOST -> R.string.summary_bass_boost
                     GraphicEqPreset.TREBLE_BOOST -> R.string.summary_treble_boost
                     GraphicEqPreset.VOCAL_BOOST -> R.string.summary_vocal_boost
+                    GraphicEqPreset.CLEAR -> R.string.summary_clear
                     GraphicEqPreset.FLAT, null -> R.string.summary_custom
                 }
             line(R.string.summary_graphic_eq, resources.getString(name))

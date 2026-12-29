@@ -189,6 +189,7 @@ private val GraphicEqPreset.label: Int
             GraphicEqPreset.BASS_BOOST -> R.string.preset_bass_boost
             GraphicEqPreset.TREBLE_BOOST -> R.string.preset_treble_boost
             GraphicEqPreset.VOCAL_BOOST -> R.string.preset_vocal_boost
+            GraphicEqPreset.CLEAR -> R.string.preset_clear
         }
 
 /** One of several presets, or none of them once a value was changed. The chosen one has a check, not only a color. */
