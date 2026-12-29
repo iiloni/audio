@@ -4,7 +4,7 @@ import kotlin.math.max
 
 /** The equalizers of these settings added together, at one frequency: the curve a graph shows. Headroom is not in it. */
 fun ProcessingSettings.equalizerGainDb(frequencyHz: Double): Double =
-    (autoEq.curve?.takeIf { autoEq.isOn }?.gainAtDb(frequencyHz) ?: 0.0) +
+    autoEq.gainAtDb(frequencyHz) +
         (graphicEq.curve.takeIf { graphicEq.isOn }?.gainAtDb(frequencyHz) ?: 0.0) +
         (bassTuner.takeIf { it.isOn }?.gainAtDb(frequencyHz) ?: 0.0)
 

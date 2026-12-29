@@ -7,6 +7,7 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import org.iloni.swell.R
 import org.iloni.swell.data.SpectrumDelays
+import org.iloni.swell.dsp.AutoEqSettings
 import org.iloni.swell.dsp.BassTunerSettings
 import org.iloni.swell.dsp.ChannelBalance
 import org.iloni.swell.dsp.DynamicsRange
@@ -41,6 +42,7 @@ enum class ValueUnit(
     Frequency(R.string.value_hz, 0),
     Time(R.string.value_ms, 0),
     Ratio(R.string.value_ratio, 1),
+    Percent(R.string.value_percent, 0),
 }
 
 /** How a slider spreads its values. */
@@ -184,6 +186,13 @@ data class ValueSpec(
         /** Less than any step, and more than what a float is off by. */
         private const val TINY = 1e-4f
 
+        val Strength =
+            ValueSpec(
+                range =
+                    AutoEqSettings.STRENGTH_RANGE_PERCENT.run { first.toFloat()..last.toFloat() },
+                unit = ValueUnit.Percent,
+                step = 1f,
+            )
         val EqBand = ValueSpec(GraphicEqSettings.GAIN_RANGE_DB, ValueUnit.Gain)
         val BassCutoff = ValueSpec(BassTunerSettings.CUTOFF_RANGE_HZ, ValueUnit.Frequency, SliderScale.Logarithmic)
         val BassGain = ValueSpec(BassTunerSettings.GAIN_RANGE_DB, ValueUnit.Gain)
@@ -236,7 +245,7 @@ fun ValueUnit.number(
         when (this) {
             ValueUnit.Gain -> "+0.0;-0.0"
             ValueUnit.Level, ValueUnit.Ratio -> "0.0"
-            ValueUnit.Frequency, ValueUnit.Time -> "0"
+            ValueUnit.Frequency, ValueUnit.Time, ValueUnit.Percent -> "0"
         }
     // Neither "-0.0" nor "+0.0".
     val shown = if (abs(value) < 0.05f) 0f else value

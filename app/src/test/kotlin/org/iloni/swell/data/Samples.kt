@@ -26,6 +26,7 @@ val tuned =
                 isOn = false,
                 curve = autoEqCurve { (it % 13) / 3f - 2 },
                 reference = CurveReference("Sony WF-1000XM4", "oratory1990, GRAS 43AG-7"),
+                strengthPercent = 65,
             ),
         bandDynamics =
             BandDynamicsSettings(
@@ -54,6 +55,9 @@ val tuned =
                 postGainDb = 1.2f,
             ),
     )
+
+/** [tuned] as a version before the strength of AutoEq knew it. */
+val tunedAtFullStrength = tuned.copy(autoEq = tuned.autoEq.copy(strengthPercent = 100))
 
 // All addresses in tests are invented.
 val buds = Connection.Bluetooth(BluetoothAddress.parse("AA:BB:CC:00:00:01"), "Buds")

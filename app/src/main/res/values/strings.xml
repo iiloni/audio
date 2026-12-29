@@ -453,6 +453,7 @@
     <string name="value_khz">%1$s kHz</string>
     <string name="value_ms">%1$s ms</string>
     <string name="value_ratio">%1$s : 1</string>
+    <string name="value_percent">%1$s%%</string>
     <string name="value_enter">enter value</string>
     <string name="value_range">%1$s to %2$s</string>
     <string name="value_invalid">Enter a value from %1$s to %2$s</string>
@@ -514,6 +515,10 @@
     <string name="autoeq_change">Change</string>
     <string name="autoeq_import">Import .txt</string>
     <string name="autoeq_import_help">Loads a curve from a GraphicEQ.txt file made by AutoEq instead.</string>
+    <string name="autoeq_strength">Strength</string>
+    <string name="autoeq_strength_help">Sets how much of the curve is applied, from none to all of it.</string>
+    <!-- The headphones, or an imported curve, with a strength below 100%: "HD 600, 50%". -->
+    <string name="autoeq_at_strength">%1$s, %2$d%%</string>
     <string name="autoeq_remove">Remove</string>
     <string name="autoeq_unnamed">Imported curve</string>
     <string name="autoeq_bands">%1$d-band mode</string>

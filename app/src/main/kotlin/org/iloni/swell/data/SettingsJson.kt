@@ -100,6 +100,8 @@ internal class StoredFormat(
                 newAppSetting("spectrumNormalized", JsonPrimitive(false)),
                 // 4: the chosen preset of the graphic equalizer, and Custom.
                 FormatUpgrade(settings = ::withCustomGains),
+                // 5: the strength of the AutoEq curve.
+                FormatUpgrade(settings = ::withFullStrength),
             )
 
         /** The presets of version 3, which had only gains. These stay as they are when a preset gets others. */
@@ -120,6 +122,12 @@ internal class StoredFormat(
             val preset = PRESETS_OF_3.entries.find { it.value == gainsDb }?.key
             val added = mapOf("preset" to JsonPrimitive(preset), "customDb" to if (preset == null) stored else JsonNull)
             return JsonObject(old + ("graphicEq" to JsonObject(equalizer + added)))
+        }
+
+        /** Until version 5 a curve was always applied as it is. */
+        private fun withFullStrength(old: JsonObject): JsonObject {
+            val autoEq = old["autoEq"] as? JsonObject ?: return old
+            return JsonObject(old + ("autoEq" to JsonObject(autoEq + ("strengthPercent" to JsonPrimitive(100)))))
         }
 
         /** An older backup gets [value], the default, for a setting it does not know. */
@@ -150,7 +158,13 @@ internal class SettingsDto(
         ProcessingSettings(
             headroom = HeadroomSettings(headroom.automatic, headroom.safetyMarginDb, headroom.manualGainDb),
             balance = ChannelBalance(balance.leftDb, balance.rightDb),
-            autoEq = AutoEqSettings(autoEq.on, autoEq.curve?.toCurve(), autoEq.curve?.toReference()),
+            autoEq =
+                AutoEqSettings(
+                    isOn = autoEq.on,
+                    curve = autoEq.curve?.toCurve(),
+                    reference = autoEq.curve?.toReference(),
+                    strengthPercent = autoEq.strengthPercent,
+                ),
             bandDynamics = BandDynamicsSettings(bandDynamics.on, bandDynamics.ranges.map(RangeDto::toRange)),
             graphicEq = graphicEq.toSettings(),
             bassTuner = BassTunerSettings(bassTuner.on, bassTuner.cutoffHz, bassTuner.gainDb),
@@ -171,7 +185,12 @@ internal class SettingsDto(
                 SettingsDto(
                     headroom = HeadroomDto(headroom.isAutomatic, headroom.safetyMarginDb, headroom.manualGainDb),
                     balance = BalanceDto(balance.leftDb, balance.rightDb),
-                    autoEq = AutoEqDto(autoEq.isOn, autoEq.curve?.let { CurveDto.of(it, autoEq.reference) }),
+                    autoEq =
+                        AutoEqDto(
+                            on = autoEq.isOn,
+                            strengthPercent = autoEq.strengthPercent,
+                            curve = autoEq.curve?.let { CurveDto.of(it, autoEq.reference) },
+                        ),
                     bandDynamics = BandDynamicsDto(bandDynamics.isOn, bandDynamics.ranges.map(RangeDto::of)),
                     graphicEq = GraphicEqDto.of(graphicEq),
                     bassTuner = BassTunerDto(bassTuner.isOn, bassTuner.cutoffHz, bassTuner.gainDb),
@@ -205,6 +224,7 @@ internal class BalanceDto(
 @Serializable
 internal class AutoEqDto(
     val on: Boolean,
+    val strengthPercent: Int,
     val curve: CurveDto?,
 )
 

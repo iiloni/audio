@@ -55,9 +55,26 @@ data class AutoEqSettings(
     val curve: EqCurve? = null,
     /** What [curve] is a copy of, or null if that is unknown. It changes nothing about the sound. */
     val reference: CurveReference? = null,
+    /** How much of each of the [curve]'s gains in dB is applied. */
+    val strengthPercent: Int = FULL_STRENGTH_PERCENT,
 ) {
     init {
         require(curve != null || reference == null) { "Curve reference is missing its curve" }
+        require(strengthPercent in STRENGTH_RANGE_PERCENT) { "Strength out of range: $strengthPercent%" }
+    }
+
+    /**
+     * What the module does to the sound at one frequency, and 0 while it is off or has no curve. Whatever needs the correction
+     * takes it from here and never from the [curve], which does not have the strength in it.
+     */
+    fun gainAtDb(frequencyHz: Double): Double =
+        if (isOn && curve != null) curve.gainAtDb(frequencyHz) * (strengthPercent / 100.0) else 0.0
+
+    companion object {
+        const val FULL_STRENGTH_PERCENT = 100
+
+        /** Not more than the whole curve, which would overdo the correction and take more headroom. */
+        val STRENGTH_RANGE_PERCENT = 0..FULL_STRENGTH_PERCENT
     }
 }
 

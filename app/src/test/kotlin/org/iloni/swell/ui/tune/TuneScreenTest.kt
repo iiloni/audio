@@ -677,6 +677,39 @@ class TuneScreenTest {
     }
 
     @Test
+    fun `AutoEq's strength moves in whole percents, and goes back to all with the curve`() {
+        val curve = autoEqCurve { 6f }
+        settings = ProcessingSettings(autoEq = AutoEqSettings(curve = curve, reference = CurveReference("HD 600")))
+        show()
+        // Also while it is off, when it has no action to find it by.
+        val strength =
+            compose.onNode(
+                hasContentDescription("Strength") and
+                    SemanticsMatcher.keyIsDefined(SemanticsProperties.StateDescription),
+            )
+        title("AutoEq").assert(hasText("HD 600"))
+        open("AutoEq")
+        slider("Strength").performScrollTo().assert(says("100%"))
+        slider("Strength").performSemanticsAction(SemanticsActions.SetProgress) { it(0.504f) }
+
+        slider("Strength").assert(says("50%"))
+        assertEquals(50, settings.autoEq.strengthPercent)
+        assertEquals("the curve is kept as it is", curve, settings.autoEq.curve)
+        assertEquals(1, stored)
+        title("AutoEq").assert(hasText("HD 600"))
+        compose.closeCard()
+        title("AutoEq").assert(hasText("HD 600, 50%"))
+
+        open("AutoEq")
+        switchOf("AutoEq").performClick()
+        strength.assertIsNotEnabled()
+        switchOf("AutoEq").performClick()
+        slider("Strength").assertIsEnabled()
+        button("Remove").performScrollTo().performClick()
+        strength.assertIsNotEnabled().assert(says("100%"))
+    }
+
+    @Test
     fun `headroom says what it does now, and by hand goes on from there`() {
         settings = ProcessingSettings(bassTuner = BassTunerSettings(gainDb = 6f))
         show()

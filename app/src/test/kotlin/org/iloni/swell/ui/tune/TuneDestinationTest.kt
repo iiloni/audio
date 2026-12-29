@@ -281,6 +281,19 @@ class TuneDestinationTest {
     }
 
     @Test
+    fun `another curve keeps the profile's strength`() {
+        file = GraphicEqResult.Success(AutoEqCurve(listOf(AutoEqPoint(20f, -3f), AutoEqPoint(20_000f, 2f))))
+        show()
+        importFile()
+        compose
+            .onNode(hasContentDescription("Strength") and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+            .performSemanticsAction(SemanticsActions.SetProgress) { it(0.4f) }
+        importFile()
+
+        assertEquals(40, profiles.settings(home.id)?.autoEq?.strengthPercent)
+    }
+
+    @Test
     fun `a file that is none of these says why, until one is`() {
         show()
         importFile()

@@ -227,11 +227,11 @@ private class CurveLoader(
             }
         }
 
-    /** Turns the module on as well: who picks a curve wants to hear it. */
+    /** Turns the module on as well: who picks a curve wants to hear it. The strength is the user's, and stays for other curves. */
     private fun apply(settings: AutoEqSettings) {
         error = null
         val id = profile ?: return
-        sources.editor.change(id) { it.copy(autoEq = settings) }
+        sources.editor.change(id) { it.copy(autoEq = settings.copy(strengthPercent = it.autoEq.strengthPercent)) }
         sources.editor.save()
     }
 }
