@@ -22,7 +22,7 @@ CERT = "5a3a2207543003f9cb4e91fa0ff899f7420ba106e3a08fbe5f6feff9f5cd9b12"
 VERSION, CODE = "0.1.0", 1_300_000_007
 
 # What the tools printed for a stableRelease that was signed with a throwaway key.
-BADGING = f"""package: name='org.iloni.audio' versionCode='{CODE}' versionName='{VERSION}' platformBuildVersionName='17'
+BADGING = f"""package: name='org.iloni.swell' versionCode='{CODE}' versionName='{VERSION}' platformBuildVersionName='17'
 minSdkVersion:'34'
 application-label:'Audio'
 application: label='Audio' icon='res/E4.xml'
@@ -42,7 +42,7 @@ Signer #1 certificate SHA-1 digest: c823fcd9159bcfed92f19b28891dfd56edbff2a8
 R8 = b'\x00~~R8{"backend":"dex","compilation-mode":"release","min-api":34,"r8-mode":"full","version":"9.5.29"}\x00'
 D8 = b'\x00~~D8{"backend":"dex","compilation-mode":"debug","min-api":34,"version":"9.5.29"}\x00'
 METADATA = {
-    "applicationId": "org.iloni.audio",
+    "applicationId": "org.iloni.swell",
     "variantName": "stableRelease",
     "elements": [
         {"type": "SINGLE", "filters": [], "versionCode": CODE, "versionName": VERSION, "outputFile": "app-stable-release.apk"}
@@ -98,7 +98,7 @@ class VersionTest(Scratch):
             with self.refuses("start Release anew on v0.11.0"):
                 check("v0.11.0", code)
 
-    def test_version_codes_stay_in_audios_range(self):
+    def test_version_codes_stay_in_swells_range(self):
         self.assertEqual(release.version_code("1"), 1_300_000_001)
         self.assertEqual(release.version_code("99999999"), 1_399_999_999)
         for run in ("0", "-1", "01", "1e3", "100000000", "", None):
@@ -305,29 +305,29 @@ class ApkTest(Scratch):
 
     def test_the_assets_are_the_contract_with_the_updater(self):
         self.package()
-        apk = self.out / "audio-0.1.0.apk"
-        self.assertEqual(sorted(path.name for path in self.out.iterdir()), ["audio-0.1.0.apk", "audio-0.1.0.apk.sha256", "audio-release.json"])
+        apk = self.out / "swell-0.1.0.apk"
+        self.assertEqual(sorted(path.name for path in self.out.iterdir()), ["swell-0.1.0.apk", "swell-0.1.0.apk.sha256", "swell-release.json"])
         digest = release.sha256_file(apk)
-        self.assertEqual((self.out / "audio-0.1.0.apk.sha256").read_text(encoding="utf-8"), f"{digest}  audio-0.1.0.apk\n")
+        self.assertEqual((self.out / "swell-0.1.0.apk.sha256").read_text(encoding="utf-8"), f"{digest}  swell-0.1.0.apk\n")
         self.assertEqual(
-            json.loads((self.out / "audio-release.json").read_text(encoding="utf-8")),
+            json.loads((self.out / "swell-release.json").read_text(encoding="utf-8")),
             {
                 "schemaVersion": 1,
                 "tag": "v0.1.0",
                 "version": "0.1.0",
                 "channel": "stable",
-                "applicationId": "org.iloni.audio",
+                "applicationId": "org.iloni.swell",
                 "versionCode": 1_300_000_007,
                 "commit": SHA,
                 "signingCertSha256": CERT,
-                "apks": [{"abi": "universal", "name": "audio-0.1.0.apk", "sha256": digest, "size": apk.stat().st_size}],
+                "apks": [{"abi": "universal", "name": "swell-0.1.0.apk", "sha256": digest, "size": apk.stat().st_size}],
             },
         )
 
     def test_any_other_apk_is_refused_and_leaves_nothing_to_publish(self):
         element = METADATA["elements"][0]
         cases = {
-            "not org.iloni.audio": {"badging": BADGING.replace("audio'", "audio.dev'")},
+            "not org.iloni.swell": {"badging": BADGING.replace("swell'", "swell.dev'")},
             r"is version 0\.1\.0 \(1300000008\)": {"badging": BADGING.replace("007'", "008'")},
             r"is version 0\.1\.1 ": {"badging": BADGING.replace("Name='0.1.0'", "Name='0.1.1'")},
             "no package": {"badging": ""},
@@ -346,7 +346,7 @@ class ApkTest(Scratch):
             "not optimized the APK": {"dex": (R8.replace(b'"full"', b'"compatibility"'),)},
             "no code": {"dex": ()},
             "built stableDebug": {"metadata": {**METADATA, "variantName": "stableDebug"}},
-            r"of org\.iloni\.audio\.dev": {"metadata": {**METADATA, "applicationId": "org.iloni.audio.dev"}},
+            r"of org\.iloni\.swell\.dev": {"metadata": {**METADATA, "applicationId": "org.iloni.swell.dev"}},
             "several APKs": {"metadata": {**METADATA, "elements": [element, element]}},
             "several APKs,": {"metadata": {**METADATA, "elements": [{**element, "filters": [{"filterType": "ABI"}]}]}},
             "did not build version": {"code": CODE + 1},
@@ -380,12 +380,12 @@ class CommandLineTest(Scratch):
         self.assertEqual(self.call("metadata", GITHUB_REF_NAME="main", GITHUB_RUN_NUMBER="3").returncode, 1)
 
     def test_require_newest_reads_githubs_releases(self):
-        described = {"tag_name": "v0.1.0", "draft": False, "assets": [{"name": "x.apk", "id": 1}, {"name": "audio-release.json", "id": 2}]}
+        described = {"tag_name": "v0.1.0", "draft": False, "assets": [{"name": "x.apk", "id": 1}, {"name": "swell-release.json", "id": 2}]}
         answers = {"repos/o/r/releases?per_page=100": [[described], []], "repos/o/r/releases/assets/2": {"versionCode": CODE}}
         environment = {"GITHUB_REPOSITORY": "o/r", "RELEASE_TAG": "v0.2.0", "GITHUB_OUTPUT": ""}
 
         def call(code):
-            with mock.patch.dict(os.environ, {**environment, "AUDIO_VERSION_CODE": str(code)}), redirect_stdout(io.StringIO()) as printed:
+            with mock.patch.dict(os.environ, {**environment, "SWELL_VERSION_CODE": str(code)}), redirect_stdout(io.StringIO()) as printed:
                 with mock.patch.object(release, "gh_api", side_effect=lambda *args: answers[args[-1]]):
                     release.main(["require-newest"])
             return printed.getvalue()
@@ -394,7 +394,7 @@ class CommandLineTest(Scratch):
         with self.refuses("not above"):
             call(CODE)
         described["assets"].pop()
-        with self.refuses("has no audio-release.json"):
+        with self.refuses("has no swell-release.json"):
             call(CODE + 1)
 
     def test_a_failure_is_one_message(self):

@@ -40,7 +40,7 @@ Package, version, signature and whether it is debuggable are read from the APK. 
 
 ### The app updates itself
 
-It reads `audio-release.json` from GitHub and hands the APK to Android's installer, as Fetch does. That is built separately. This record and [releases.md](../releases.md)
+It reads `swell-release.json` from GitHub and hands the APK to Android's installer, as Fetch does. That is built separately. This record and [releases.md](../releases.md)
 settle only what it can rely on.
 
 ## Consequences

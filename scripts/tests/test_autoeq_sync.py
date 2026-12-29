@@ -100,7 +100,7 @@ class SearchTermsTest(unittest.TestCase):
         self.assertEqual(sync.search_terms("+"), [])
 
     def test_the_app_has_the_same_length_limit(self):
-        app = (ROOT / "app/src/main/kotlin/org/iloni/audio/autoeq/SearchTerms.kt").read_text(encoding="utf-8")
+        app = (ROOT / "app/src/main/kotlin/org/iloni/swell/autoeq/SearchTerms.kt").read_text(encoding="utf-8")
         self.assertIn(f"const val MAX_LENGTH = {sync.MAX_TERM}\n", app)
         self.assertEqual(max(map(len, sync.search_terms("Sennheiser " * 10))), sync.MAX_TERM)
 

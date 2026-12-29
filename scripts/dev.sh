@@ -51,8 +51,8 @@ git_dir() {
 # How many slots the pool has: the same rule in every repo.
 count_slots() {
     local setting="The detected slot count" cpus mem_kb
-    if [[ -n ${AUDIO_TEST_SLOTS+x} ]]; then
-        slots=$AUDIO_TEST_SLOTS setting=AUDIO_TEST_SLOTS
+    if [[ -n ${SWELL_TEST_SLOTS+x} ]]; then
+        slots=$SWELL_TEST_SLOTS setting=SWELL_TEST_SLOTS
     elif [[ -n ${DEV_TEST_SLOTS+x} ]]; then
         slots=$DEV_TEST_SLOTS setting=DEV_TEST_SLOTS
     else
@@ -64,7 +64,7 @@ count_slots() {
         fi
     fi
     if [[ ! $slots =~ ^[1-9][0-9]*$ ]]; then
-        echo "$setting must be a positive integer (AUDIO_TEST_SLOTS takes precedence over DEV_TEST_SLOTS)." >&2
+        echo "$setting must be a positive integer (SWELL_TEST_SLOTS takes precedence over DEV_TEST_SLOTS)." >&2
         return 2
     fi
 }
@@ -110,7 +110,7 @@ claim_slot() {
 build_memory() {
     # Nobody else is on GitHub's runners.
     [[ -z ${GITHUB_ACTIONS:-} ]] && command -v python3 >/dev/null || return 0
-    AUDIO_TURN_DIR=$turn_dir AUDIO_SLOT_LOCK=${slot_lock:-} AUDIO_RUN_SIZE=$run_size \
+    SWELL_TURN_DIR=$turn_dir SWELL_SLOT_LOCK=${slot_lock:-} SWELL_RUN_SIZE=$run_size \
         python3 -I "$repo_root/scripts/build-memory.py" "$@" 7>&- 8>&- 9>&-
 }
 
@@ -131,7 +131,7 @@ wait_for_turn() {
         return 2
     fi
 
-    exec 8>>"$(git_dir)/audio-turn.lock"
+    exec 8>>"$(git_dir)/swell-turn.lock"
     if ! flock -n 8; then
         echo "Waiting for another run in $repo_root."
         flock 8
@@ -161,7 +161,7 @@ wait_for_turn() {
 # Always the last lock taken, so a run that is still queued for a slot does not hold up `android`.
 lock_build() {
     command -v flock >/dev/null || return 0
-    exec 4>>"$(git_dir)/audio-build.lock"
+    exec 4>>"$(git_dir)/swell-build.lock"
     if ! flock -n 4; then
         echo "Waiting for the build in progress in $repo_root."
         flock 4 8>&- 9>&-
@@ -305,7 +305,7 @@ Usage: ./scripts/dev.sh <command>
                        Assemble an APK, devDebug by default. devRelease is signed with the debug
                        key. stableRelease is unsigned unless ANDROID_KEYSTORE_PATH,
                        ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
-                       AUDIO_VERSION_CODE and AUDIO_VERSION_NAME are set
+                       SWELL_VERSION_CODE and SWELL_VERSION_NAME are set
   android [--target <device>] [--static] [gradle args]
                        Build Audio Dev, install it on the device named by --target or
                        ANDROID_SERIAL, and open it. A name is a serial, the start of one, or
@@ -321,8 +321,8 @@ check, test, lint and build queue for a host-wide pool of dev test slots shared 
 other repos ($DEV_TURN_DIR, default $XDG_RUNTIME_DIR/dev-turn-slots-<uid>), after waiting for up to
 an hour until there is memory for a build: 9 GB for a debug APK or named tests, 10 GB for anything
 else, or half of a smaller machine's. android never waits for either, only for a build in progress in
-this checkout. DEV_TEST_SLOTS (or AUDIO_TEST_SLOTS, which wins) sets the number of slots, and
-AUDIO_BUILD_MEMORY_MB the memory to wait for, where 0 turns that off. WORKTREES.md has the details.
+this checkout. DEV_TEST_SLOTS (or SWELL_TEST_SLOTS, which wins) sets the number of slots, and
+SWELL_BUILD_MEMORY_MB the memory to wait for, where 0 turns that off. WORKTREES.md has the details.
 USAGE
         ;;
     *)

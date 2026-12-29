@@ -21,7 +21,7 @@ defaults:
 
 # One at a time, so that each bump sees the tag of the one before.
 concurrency:
-  group: audio-tag-release
+  group: swell-tag-release
   queue: max
   cancel-in-progress: false
 

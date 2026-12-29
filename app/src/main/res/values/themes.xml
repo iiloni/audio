@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Only the window before Compose draws; AudioTheme styles everything else. -->
-    <style name="Theme.Audio" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- Only the window before Compose draws; SwellTheme styles everything else. -->
+    <style name="Theme.Swell" parent="android:Theme.Material.Light.NoActionBar" />
 </resources>

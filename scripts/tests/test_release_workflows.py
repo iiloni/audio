@@ -258,13 +258,13 @@ class ReleaseTest(unittest.TestCase):
 class ContractTest(unittest.TestCase):
     def test_the_workflows_and_the_documentation_use_the_same_names(self):
         documentation = (ROOT / "docs" / "releases.md").read_text(encoding="utf-8")
-        for name in ("audio-<version>.apk", "audio-<version>.apk.sha256", "audio-release.json", "RELEASES_ENABLED", *SECRETS):
+        for name in ("swell-<version>.apk", "swell-<version>.apk.sha256", "swell-release.json", "RELEASES_ENABLED", *SECRETS):
             with self.subTest(name):
                 self.assertIn(f"`{name}`", documentation)
         upload = named(load("release.yml")["jobs"]["publish"], "Create or resume the draft")["run"]
         self.assertEqual(
             re.findall(r"release-assets/([^\s\"]+)", upload),
-            ["audio-$VERSION.apk", "audio-$VERSION.apk.sha256", "audio-release.json"],
+            ["swell-$VERSION.apk", "swell-$VERSION.apk.sha256", "swell-release.json"],
         )
 
 

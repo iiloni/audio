@@ -24,7 +24,7 @@ UPSTREAM = "https://github.com/jaakkopasanen/AutoEq.git"
 COMMIT = "7ae0f56d53074872b028649617a22bbb4232feb7"
 
 ROOT = Path(__file__).resolve().parents[2]
-SCHEMAS = ROOT / "app/schemas/org.iloni.audio.autoeq.AutoEqDatabase"
+SCHEMAS = ROOT / "app/schemas/org.iloni.swell.autoeq.AutoEqDatabase"
 ASSETS = ROOT / "app/src/main/assets/autoeq"
 
 RESULT = re.compile(r"results/(?P<source>[^/]+)/(?P<rig>[^/]+)/(?P<name>[^/]+)/(?P=name) GraphicEQ\.txt")

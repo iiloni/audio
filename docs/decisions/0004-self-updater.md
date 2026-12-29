@@ -14,7 +14,7 @@ It is the first thing in Audio that uses the network. It also installs software,
 
 ### What goes online
 
-Only requests to GitHub, over HTTPS, without an account or cookies. The `User-Agent` is `Audio-Updater`, in place of Android's own, which names the device's model. GitHub still sees the IP address.
+Only requests to GitHub, over HTTPS, without an account or cookies. The `User-Agent` is `Swell-Updater`, in place of Android's own, which names the device's model. GitHub still sees the IP address.
 
 | Request | When |
 | --- | --- |

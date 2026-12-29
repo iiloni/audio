@@ -8,7 +8,7 @@ Obtainium rely on. It never creates or pushes a tag, and never publishes anythin
     release.py next-tag <major|minor|patch>    the tag that Tag release would create for HEAD
     release.py changelog [vX.Y.Z]              a release's notes, or the changes since the last one
     release.py metadata                        (workflow: GITHUB_REF_NAME, GITHUB_RUN_NUMBER)
-    release.py require-newest                  (workflow: GITHUB_REPOSITORY, RELEASE_TAG, AUDIO_VERSION_CODE)
+    release.py require-newest                  (workflow: GITHUB_REPOSITORY, RELEASE_TAG, SWELL_VERSION_CODE)
     release.py wait-for-ci                     (workflow: GITHUB_REPOSITORY, GITHUB_SHA, DEFAULT_BRANCH)
     release.py require-tag                     (workflow: GITHUB_REPOSITORY, GITHUB_SHA, RELEASE_TAG)
     release.py keytool-sha256                  the fingerprint that `keytool -list -v` prints, from stdin
@@ -31,13 +31,13 @@ import zipfile
 from pathlib import Path
 from typing import Callable, Iterable
 
-APPLICATION_ID = "org.iloni.audio"
+APPLICATION_ID = "org.iloni.swell"
 CHANNEL = "stable"
 VARIANT = "stableRelease"
 # 1,300,000,000 plus the Release workflow's run number (ADR 0003). app/build.gradle.kts has the same range.
 VERSION_CODE_BASE = 1_300_000_000
 MAX_RUN_NUMBER = 99_999_999
-MANIFEST_NAME = "audio-release.json"
+MANIFEST_NAME = "swell-release.json"
 MANIFEST_SCHEMA_VERSION = 1
 CI_WORKFLOW = "ci.yml"
 # The jobs of ci.yml that must have passed on a commit of main.
@@ -344,7 +344,7 @@ def wait_for_ci_command() -> None:
 def require_newest_command() -> None:
     repository = required_env("GITHUB_REPOSITORY", REPOSITORY_PATTERN)
     tag = required_env("RELEASE_TAG", TAG_PATTERN)
-    code = int(required_env("AUDIO_VERSION_CODE", re.compile(r"[0-9]{1,10}")))
+    code = int(required_env("SWELL_VERSION_CODE", re.compile(r"[0-9]{1,10}")))
     pages = gh_api("--paginate", "--slurp", f"repos/{repository}/releases?per_page=100")
 
     def published_code(release: dict) -> int:
@@ -476,7 +476,7 @@ def package_command(args: argparse.Namespace) -> None:
     out = Path(args.out)
     # A directory of its own: all that is in it gets published.
     out.mkdir(parents=True)
-    name = f"audio-{version}.apk"
+    name = f"swell-{version}.apk"
     shutil.copyfile(built, out / name)
     digest = sha256_file(out / name)
     (out / f"{name}.sha256").write_text(f"{digest}  {name}\n", encoding="utf-8")

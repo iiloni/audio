@@ -31,7 +31,7 @@
             android:exported="true"
             android:label="Audio updates demo"
             android:launchMode="singleTask"
-            android:taskAffinity="org.iloni.audio.updates">
+            android:taskAffinity="org.iloni.swell.updates">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -45,7 +45,7 @@
             android:label="Audio probes"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
-            android:taskAffinity="org.iloni.audio.probe"
+            android:taskAffinity="org.iloni.swell.probe"
             android:turnScreenOn="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

@@ -364,7 +364,7 @@ app, which Android does not tell.
 
 ### 5.5 Updates
 
-Audio updates itself from its [GitHub Releases](https://github.com/iiloni/audio/releases). Why it works as it does is in [ADR 0004](decisions/0004-self-updater.md).
+Audio updates itself from its [GitHub Releases](https://github.com/iiloni/swell/releases). Why it works as it does is in [ADR 0004](decisions/0004-self-updater.md).
 
 - **This is all that Audio uses the internet for.** When the app is opened, at most once a day, it asks GitHub for the newest version, and for its release notes if that is newer. It downloads the
   update only when the user taps Update. Nothing in a request is about the user or the device, but GitHub sees the IP address, as any website does.

@@ -2,14 +2,14 @@
   "source": "iiloni/foundation",
   "commit": "2089d7d8300e50bae16eb698ddb48f12cf0d275f",
   "app": {
-    "slug": "audio",
-    "name": "Audio",
-    "env": "AUDIO",
-    "javaPackage": "org.iloni.audio",
+    "slug": "swell",
+    "name": "Swell",
+    "env": "SWELL",
+    "javaPackage": "org.iloni.swell",
     "records": "profiles"
   },
   "files": {
-    "scripts/android-device.sh": "c7cbbdfb284347e5290fa12abe072df71aba3ca44b9f083c45f8d813f9f79b7d"
+    "scripts/android-device.sh": "b619902b7641becddc453f6818337807bec3f25b22fa781f9935b50282ef756a"
   },
   "forks": {}
 }

@@ -3,8 +3,8 @@
     build-memory.py wait <seconds waited before> <command> [its arguments]
     build-memory.py check <command> [its arguments]
 
-AUDIO_TURN_DIR is the shared queue's directory, and AUDIO_SLOT_LOCK the slot this run holds, if any.
-AUDIO_RUN_SIZE is `light` for a run that dev.sh knows to need less.
+SWELL_TURN_DIR is the shared queue's directory, and SWELL_SLOT_LOCK the slot this run holds, if any.
+SWELL_RUN_SIZE is `light` for a run that dev.sh knows to need less.
 `wait` returns once there is enough, and gives up with status 1 after LIMIT. `check` looks once, and
 answers with status 75 if there is not. WORKTREES.md says when dev.sh calls which.
 
@@ -27,7 +27,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-PROC = Path(os.environ.get("AUDIO_PROC") or "/proc")
+PROC = Path(os.environ.get("SWELL_PROC") or "/proc")
 GRADLE_HOME = Path(os.environ.get("GRADLE_USER_HOME") or Path.home() / ".gradle")
 
 
@@ -52,7 +52,7 @@ EMULATOR_MB = 7 * 1024
 MAX_SHARE = 0.5
 
 # Seconds.
-POLL = float(os.environ.get("AUDIO_POLL") or 2)
+POLL = float(os.environ.get("SWELL_POLL") or 2)
 REMIND = 5 * 60
 LIMIT = 60 * 60
 
@@ -249,7 +249,7 @@ def held_slots() -> list[Path]:
     Only looks at the kernel's list of locks. Trying the locks themselves would take a free slot from
     another repo's run for a moment.
     """
-    directory, own = Path(os.environ["AUDIO_TURN_DIR"]), os.environ.get("AUDIO_SLOT_LOCK")
+    directory, own = Path(os.environ["SWELL_TURN_DIR"]), os.environ.get("SWELL_SLOT_LOCK")
     try:
         locks = (PROC / "locks").read_text()
     except OSError:
@@ -302,16 +302,16 @@ def grows_to(size: Size) -> int:
 
 
 def own_size() -> Size:
-    return LIGHT if os.environ.get("AUDIO_RUN_SIZE") == "light" else HEAVY
+    return LIGHT if os.environ.get("SWELL_RUN_SIZE") == "light" else HEAVY
 
 
 def needed() -> int:
     """What this run's build needs."""
-    chosen = os.environ.get("AUDIO_BUILD_MEMORY_MB")
+    chosen = os.environ.get("SWELL_BUILD_MEMORY_MB")
     if chosen is None:
         return at_most_a_share(own_size().need)
     if not re.fullmatch(r"[0-9]+", chosen):
-        raise SystemExit("AUDIO_BUILD_MEMORY_MB must be a number of megabytes; 0 turns the check off.")
+        raise SystemExit("SWELL_BUILD_MEMORY_MB must be a number of megabytes; 0 turns the check off.")
     return int(chosen)
 
 
@@ -373,7 +373,7 @@ def wait(settings: Settings, need: int, command: str, waited: float) -> bool:
         if minutes * 60 >= LIMIT:
             print(f"Gave up after {minutes:.0f} minutes without enough memory for {command} ({now}):", file=sys.stderr)
             print("\n".join(now.lines), file=sys.stderr)
-            print("AUDIO_BUILD_MEMORY_MB sets how much a build waits for; 0 turns this off.", file=sys.stderr)
+            print("SWELL_BUILD_MEMORY_MB sets how much a build waits for; 0 turns this off.", file=sys.stderr)
             return False
         if not is_waiting or time.monotonic() - told >= REMIND:
             start = f"Still waiting for memory after {minutes:.0f} minutes" if is_waiting else "Waiting for memory"

@@ -11,7 +11,7 @@ changing architecture. If the spec or a decision no longer holds, update it in t
 
 | Path | What lives there |
 | --- | --- |
-| `app` | The only module, `org.iloni.audio`. `src/main` has the app, `src/dev` what only Audio Dev has, `src/test` the unit tests. |
+| `app` | The only module, `org.iloni.swell`. `src/main` has the app, `src/dev` what only Audio Dev has, `src/test` the unit tests. |
 | `scripts` | `dev.sh` (every build command), `worktree.sh`, `build-memory.py`, the CI gate, and their tests (`scripts/tests`). |
 | `foundation.json` | The files copied from `iiloni/foundation`, now `scripts/android-device.sh`. Never edit those here (`docs/rules/ci-releases.md`). |
 | `tools` | `autoeq-sync`, which makes the committed AutoEq catalog. Its README says how to update that. |
@@ -37,10 +37,10 @@ file's `paths:`, but not when a shell command does.
 
 | What | Value |
 | --- | --- |
-| Application ID | `org.iloni.audio` (Audio), `org.iloni.audio.dev` (Audio Dev) |
-| Namespace | `org.iloni.audio` |
+| Application ID | `org.iloni.swell` (Audio), `org.iloni.swell.dev` (Audio Dev) |
+| Namespace | `org.iloni.swell` |
 | Product flavors | `dev` (the default) and `stable`. There is no preview channel. |
-| Environment variables | `AUDIO_*` (`AUDIO_VERSION_CODE`, `AUDIO_VERSION_NAME`, `AUDIO_TEST_SLOTS`, `AUDIO_BUILD_MEMORY_MB`) |
+| Environment variables | `SWELL_*` (`SWELL_VERSION_CODE`, `SWELL_VERSION_NAME`, `SWELL_TEST_SLOTS`, `SWELL_BUILD_MEMORY_MB`) |
 | Version codes | 1,300,000,001 to 1,399,999,999, reserved for Audio |
 
 ## Commands
@@ -70,7 +70,7 @@ What must never happen, as others build and test on the same machine and devices
 - Never stop Gradle daemons: `./gradlew --stop` ends other checkouts' builds.
 - Never run Gradle's `connected*` or `install*` tasks: they act on every attached device, and can uninstall Audio Dev with
   its data.
-- Never install a debug build under `org.iloni.audio`: that removes the installed app and its data.
+- Never install a debug build under `org.iloni.swell`: that removes the installed app and its data.
 - Keep large files out of `/tmp`, which can be RAM: use a directory under `~/.cache` and delete it when finished.
 
 ## Clean room

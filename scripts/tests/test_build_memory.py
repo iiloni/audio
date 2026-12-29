@@ -34,7 +34,7 @@ class BuildMemoryTest(unittest.TestCase):
         self.fetch = self.machine.checkout("fetch", "fetch-a")
         self.other = root / "throw-a"
         self.other.mkdir()
-        environment = {"AUDIO_TURN_DIR": str(self.turns), "AUDIO_RUN_SIZE": "light", "JAVA_HOME": str(Path(JAVA).parents[1])}
+        environment = {"SWELL_TURN_DIR": str(self.turns), "SWELL_RUN_SIZE": "light", "JAVA_HOME": str(Path(JAVA).parents[1])}
         for patch in (
             mock.patch.object(memory, "PROC", self.machine.proc),
             mock.patch.object(memory, "GRADLE_HOME", self.machine.gradle_home),
@@ -42,7 +42,7 @@ class BuildMemoryTest(unittest.TestCase):
         ):
             patch.start()
             self.addCleanup(patch.stop)
-        for name in ("AUDIO_SLOT_LOCK", "AUDIO_BUILD_MEMORY_MB", "GRADLE_OPTS"):
+        for name in ("SWELL_SLOT_LOCK", "SWELL_BUILD_MEMORY_MB", "GRADLE_OPTS"):
             os.environ.pop(name, None)
 
     def hold(self, name: str, note: str) -> Path:
@@ -63,14 +63,14 @@ class BuildMemoryTest(unittest.TestCase):
 
     def test_what_a_run_needs_goes_by_its_size_and_the_machines(self):
         self.assertEqual(memory.needed(), 9 * GB)
-        with mock.patch.dict(os.environ, AUDIO_RUN_SIZE="heavy"):
+        with mock.patch.dict(os.environ, SWELL_RUN_SIZE="heavy"):
             self.assertEqual(memory.needed(), 10 * GB)
             self.machine.total_gb = 16
             self.machine.set_available(12)
             self.assertEqual(memory.needed(), 8 * GB)
-        with mock.patch.dict(os.environ, AUDIO_BUILD_MEMORY_MB="123"):
+        with mock.patch.dict(os.environ, SWELL_BUILD_MEMORY_MB="123"):
             self.assertEqual(memory.needed(), 123)
-        with mock.patch.dict(os.environ, AUDIO_BUILD_MEMORY_MB="lots"), self.assertRaises(SystemExit):
+        with mock.patch.dict(os.environ, SWELL_BUILD_MEMORY_MB="lots"), self.assertRaises(SystemExit):
             memory.needed()
 
     def test_an_idle_daemon_that_the_run_will_be_given_counts(self):
@@ -109,7 +109,7 @@ class BuildMemoryTest(unittest.TestCase):
         own = self.hold("slot-1.lock", f"test in {self.audio} since 01:02\n")
         (self.turns / "slot-2.lock").write_text(f"test in {self.audio} since 01:02\n")
         self.hold("slot-3.lock", f"check in {self.other} since 01:02\n")
-        with mock.patch.dict(os.environ, AUDIO_SLOT_LOCK=str(own)):
+        with mock.patch.dict(os.environ, SWELL_SLOT_LOCK=str(own)):
             self.assertAlmostEqual(self.have(), 12, 2)
 
     def test_the_emulator_of_fetchs_tests_has_its_memory_set_aside(self):

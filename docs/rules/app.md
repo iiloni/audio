@@ -7,7 +7,7 @@ paths:
 
 ## Packages
 
-One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, which goes with their first file.
+One job each, all under `org.iloni.swell`. Those still empty hold a `.gitkeep`, which goes with their first file.
 
 | Package | What belongs there |
 | --- | --- |
@@ -57,10 +57,10 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 
 - Strings live in resources. Design for touch first: targets of at least 48 dp, primary controls at the bottom, edge-to-edge with
   window insets handled.
-- Colors, type, shapes and motion come from `MaterialTheme` inside `AudioTheme`: Material 3 Expressive, with dynamic color on by
+- Colors, type, shapes and motion come from `MaterialTheme` inside `SwellTheme`: Material 3 Expressive, with dynamic color on by
   default. No raw colors in a screen and no design system of our own.
-- `AudioApp` holds the place in the app, and `AppShell` puts the navigation and the profile button around it. A destination is a
-  `DestinationScaffold`, which has no title, and `MainActivity` gives it to `AudioApp` with what it works on. A page inside a destination is a `PageScaffold`.
+- `SwellApp` holds the place in the app, and `AppShell` puts the navigation and the profile button around it. A destination is a
+  `DestinationScaffold`, which has no title, and `MainActivity` gives it to `SwellApp` with what it works on. A page inside a destination is a `PageScaffold`.
 - The status bar and the floating toolbar lie over the content. What scrolls takes the padding that the scaffold gives it inside of the scrolling, as `ScrollingColumn` does, and never around it.
   A test that taps something further down uses its click action, as the toolbar can cover it. `openCard()` in the tests of Tune does so.
 - Compose's tests settle after every step, and so miss what goes wrong between laying out and composing. For what moves, draw every frame, as `OpenCardTest` does.

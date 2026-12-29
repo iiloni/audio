@@ -17,7 +17,7 @@ defaults:
 
 # One at a time, so that each knows what the one before has published.
 concurrency:
-  group: audio-release
+  group: swell-release
   queue: max
   cancel-in-progress: false
 
@@ -87,7 +87,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.ref_name }}
-          AUDIO_VERSION_CODE: ${{ steps.version.outputs.version_code }}
+          SWELL_VERSION_CODE: ${{ steps.version.outputs.version_code }}
         run: python3 -I scripts/release.py require-newest
       # Written again to publish them. Here, a failure costs no build.
       - name: Preview the release notes
@@ -121,8 +121,8 @@ jobs:
     outputs:
       cert_sha256: ${{ steps.certificate.outputs.sha256 }}
     env:
-      AUDIO_VERSION_NAME: ${{ needs.version.outputs.version }}
-      AUDIO_VERSION_CODE: ${{ needs.version.outputs.version_code }}
+      SWELL_VERSION_NAME: ${{ needs.version.outputs.version }}
+      SWELL_VERSION_CODE: ${{ needs.version.outputs.version_code }}
       BUILD_TOOLS_VERSION: 36.0.0
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -176,8 +176,8 @@ jobs:
           CERT_SHA256: ${{ steps.certificate.outputs.sha256 }}
         run: |
           python3 -I scripts/release.py package \
-            --version "$AUDIO_VERSION_NAME" \
-            --version-code "$AUDIO_VERSION_CODE" \
+            --version "$SWELL_VERSION_NAME" \
+            --version-code "$SWELL_VERSION_CODE" \
             --apk-dir app/build/outputs/apk/stable/release \
             --out "$RUNNER_TEMP/release-assets" \
             --build-tools "$ANDROID_HOME/build-tools/$BUILD_TOOLS_VERSION" \
@@ -201,7 +201,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       RELEASE_TAG: ${{ github.ref_name }}
       VERSION: ${{ needs.version.outputs.version }}
-      AUDIO_VERSION_CODE: ${{ needs.version.outputs.version_code }}
+      SWELL_VERSION_CODE: ${{ needs.version.outputs.version_code }}
       CERT_SHA256: ${{ needs.android.outputs.cert_sha256 }}
     steps:
       # The release notes come from the history.
@@ -217,7 +217,7 @@ jobs:
       - name: Check the downloaded APK
         run: |
           cd release-assets
-          sha256sum --check --strict -- "audio-$VERSION.apk.sha256"
+          sha256sum --check --strict -- "swell-$VERSION.apk.sha256"
       - name: Write the release notes
         run: |
           python3 -I scripts/release.py changelog "$RELEASE_TAG" > "$RUNNER_TEMP/release-notes.md"
@@ -225,15 +225,15 @@ jobs:
 
           ## Release details
 
-          Android package: \`org.iloni.audio\`
+          Android package: \`org.iloni.swell\`
 
-          Android version code: $AUDIO_VERSION_CODE
+          Android version code: $SWELL_VERSION_CODE
 
           Signing certificate SHA-256: \`$CERT_SHA256\`
 
           Source commit: \`$GITHUB_SHA\`
 
-          Install \`audio-$VERSION.apk\`, for Android 14 and newer. The \`.sha256\` file has its checksum, and \`audio-release.json\` describes the release for the app's updater.
+          Install \`swell-$VERSION.apk\`, for Android 14 and newer. The \`.sha256\` file has its checksum, and \`swell-release.json\` describes the release for the app's updater.
           EOF
       # The commit that was built may no longer be what the tag names.
       - name: Require the tag at the built commit
@@ -252,7 +252,7 @@ jobs:
             gh release create "$RELEASE_TAG" --verify-tag --draft --title "Audio $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
           gh release upload "$RELEASE_TAG" --clobber -- \
-            "release-assets/audio-$VERSION.apk" "release-assets/audio-$VERSION.apk.sha256" release-assets/audio-release.json
+            "release-assets/swell-$VERSION.apk" "release-assets/swell-$VERSION.apk.sha256" release-assets/swell-release.json
       - name: Publish the release
         run: |
           python3 -I scripts/release.py require-tag

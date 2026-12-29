@@ -17,7 +17,7 @@ Native Android, non-root audio DSP app built on Android's `DynamicsProcessing` a
 ## Updates and privacy
 
 Audio needs no account and has no ads or statistics. It uses the internet for one thing: updating itself from this repository's
-[releases](https://github.com/iiloni/audio/releases).
+[releases](https://github.com/iiloni/swell/releases).
 
 - When you open the app, at most once a day, it asks GitHub for the newest version. You can turn that off in Settings, under Updates.
 - It downloads an update only when you tap Update, checks that it is the published file with the same signature, and leaves installing to Android,

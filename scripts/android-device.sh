@@ -214,7 +214,7 @@ android_forward_port() {
 android_installed_apk() {
     local answer
     # pm fails without a word when there is no app, and adb fails when there is no connection.
-    answer=$(adb shell "pm path org.iloni.audio.dev; echo asked" 2>/dev/null) || return 2
+    answer=$(adb shell "pm path org.iloni.swell.dev; echo asked" 2>/dev/null) || return 2
     answer=${answer//$'\r'/}
     [[ $answer == *asked ]] || return 2
     [[ $answer == package:* ]] || return 1
@@ -326,7 +326,7 @@ android_install() {
 # Opens the dev app, the only one dev.sh installs.
 android_launch() {
     local output status=0
-    output=$(adb shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity 2>&1) || status=$?
+    output=$(adb shell am start -n org.iloni.swell.dev/org.iloni.swell.MainActivity 2>&1) || status=$?
     # On some versions of Android, am reports an error and still succeeds.
     if ((status != 0)) || [[ $output == *Error* ]]; then
         printf '%s\n' "$output" >&2
@@ -739,9 +739,9 @@ emulator_main() {
             ;;
     esac
     repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)
-    avd=audio-$(printf %s "$repo_root" | sha256sum | cut -c 1-10)
+    avd=swell-$(printf %s "$repo_root" | sha256sum | cut -c 1-10)
     # On disk, as /tmp can be in memory.
-    cache=${XDG_CACHE_HOME:-$HOME/.cache}/audio-emulator
+    cache=${XDG_CACHE_HOME:-$HOME/.cache}/swell-emulator
     home=$cache/$avd
     sdk=${ANDROID_HOME:-$HOME/Android/Sdk}
     find_turns || return
@@ -750,7 +750,7 @@ emulator_main() {
         return
     fi
     checkout=$(git -C "$repo_root" rev-parse --absolute-git-dir) || return
-    exec 8>>"$checkout/audio-emulator.lock"
+    exec 8>>"$checkout/swell-emulator.lock"
     "${1}_emulator"
 }
 
