@@ -8,7 +8,7 @@ paths:
 
 ## Packages
 
-One job each, all under `org.iloni.swell`. Those still empty hold a `.gitkeep`, which goes with their first file.
+One job each, all under `org.iloni.swell`.
 
 | Package | What belongs there |
 | --- | --- |
