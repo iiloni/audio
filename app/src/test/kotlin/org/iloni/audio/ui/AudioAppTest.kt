@@ -15,7 +15,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.platform.WindowInfo
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -61,12 +64,15 @@ import org.iloni.audio.ui.profiles.ProfileSwitcherActions
 import org.iloni.audio.ui.profiles.ProfileSwitcherState
 import org.iloni.audio.ui.theme.AudioTheme
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 private const val COVER = "w360dp-h840dp"
 private const val COVER_ON_ITS_SIDE = "w840dp-h360dp-land"
@@ -85,6 +91,9 @@ class AudioAppTest {
     private var power by mutableStateOf(PowerState(PowerStatus.On))
     private val powered = mutableListOf<Boolean>()
     private val selected = mutableListOf<String>()
+    private var mayInterrupt = false
+    private var isInFront by mutableStateOf(true)
+    private var viewUpdate = {}
 
     private val button get() = compose.onNodeWithContentDescription("Active profile", substring = true)
 
@@ -96,7 +105,14 @@ class AudioAppTest {
 
     private fun show(fontScale: Float = 1f) =
         compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
+            val window = LocalWindowInfo.current
+            CompositionLocalProvider(
+                LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                LocalWindowInfo provides
+                    object : WindowInfo by window {
+                        override val isWindowFocused get() = isInFront && window.isWindowFocused
+                    },
+            ) {
                 AudioTheme {
                     AudioApp(
                         power = power,
@@ -110,7 +126,17 @@ class AudioAppTest {
                                 }
                             }
                         },
-                        settings = { DestinationScaffold(Destination.Settings) { Text("All settings") } },
+                        settings = { isAskedForUpdates, onShowUpdates ->
+                            DestinationScaffold(Destination.Settings) { insets ->
+                                TextButton(onShowUpdates, Modifier.padding(insets)) {
+                                    Text(if (isAskedForUpdates) "Updates" else "All settings")
+                                }
+                            }
+                        },
+                        announcement = { canInterrupt, onView ->
+                            mayInterrupt = canInterrupt
+                            viewUpdate = onView
+                        },
                     ) { onOpenSwitcher ->
                         DestinationScaffold(Destination.Tune) { insets ->
                             TextButton(onOpenSwitcher, Modifier.padding(insets)) { Text("The screen Tune") }
@@ -391,6 +417,86 @@ class AudioAppTest {
         back()
         item("Tune").assertIsSelected()
         assertTrue(!compose.activity.isFinishing)
+    }
+
+    @Test
+    fun `an announcement waits until the user has left the screen alone for a moment`() {
+        show()
+        assertFalse(mayInterrupt)
+        waitFor(3.seconds)
+        assertTrue(mayInterrupt)
+
+        val screen = compose.onNodeWithText("The screen Tune")
+        screen.performTouchInput { down(center) }
+        waitFor(3.seconds)
+        assertFalse("while it is touched", mayInterrupt)
+        screen.performTouchInput {
+            moveBy(Offset(500f, 500f))
+            up()
+        }
+        waitFor(1.seconds)
+        assertFalse("right after", mayInterrupt)
+        waitFor(2.seconds)
+        assertTrue(mayInterrupt)
+
+        item("Settings").performClick()
+        waitFor(3.seconds)
+        assertFalse("in Settings", mayInterrupt)
+    }
+
+    @Test
+    fun `an announcement waits while a dialog, sheet or window over the app has the focus`() {
+        show()
+        waitFor(3.seconds)
+        assertTrue(mayInterrupt)
+
+        isInFront = false
+        waitFor(3.seconds)
+        assertFalse("while it is open", mayInterrupt)
+
+        isInFront = true
+        waitFor(1.seconds)
+        assertFalse("right after", mayInterrupt)
+        waitFor(2.seconds)
+        assertTrue(mayInterrupt)
+    }
+
+    @Test
+    fun `an announcement waits while the switcher is open, and for a moment after`() {
+        show()
+        waitFor(3.seconds)
+        assertTrue(mayInterrupt)
+
+        button.performClick()
+        waitFor(3.seconds)
+        switcher.assertIsDisplayed()
+        assertFalse("while it is open", mayInterrupt)
+
+        item("Car").performClick()
+        waitFor(1.seconds)
+        switcher.assertDoesNotExist()
+        assertFalse("right after", mayInterrupt)
+        waitFor(2.seconds)
+        assertTrue(mayInterrupt)
+    }
+
+    private fun waitFor(time: Duration) {
+        compose.mainClock.advanceTimeBy(time.inWholeMilliseconds)
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `an announcement leads to the updates, and only once`() {
+        show()
+
+        compose.runOnIdle { viewUpdate() }
+        item("Settings").assertIsSelected()
+        item("Updates").performClick()
+        item("All settings").assertIsDisplayed()
+
+        item("Tune").performClick()
+        item("Settings").performClick()
+        item("All settings").assertIsDisplayed()
     }
 }
 
