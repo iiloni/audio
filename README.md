@@ -1,6 +1,4 @@
-# audio
-
-> Working alias — final name and branding are deferred.
+# <img src="branding/swell-brand/stable/swell-icon-stable.svg" alt="" width="40" align="top"> Swell
 
 Native Android, non-root audio DSP app built on Android's `DynamicsProcessing` and `Visualizer` APIs (Kotlin, Jetpack Compose, Material 3 Expressive).
 
@@ -16,8 +14,8 @@ Native Android, non-root audio DSP app built on Android's `DynamicsProcessing` a
 
 ## Updates and privacy
 
-Audio needs no account and has no ads or statistics. It uses the internet for one thing: updating itself from this repository's
-[releases](https://github.com/iiloni/audio/releases).
+Swell needs no account and has no ads or statistics. It uses the internet for one thing: updating itself from this repository's
+[releases](https://github.com/iiloni/swell/releases).
 
 - When you open the app, at most once a day, it asks GitHub for the newest version. You can turn that off in Settings, under Updates.
 - It downloads an update only when you tap Update, checks that it is the published file with the same signature, and leaves installing to Android,
@@ -29,7 +27,7 @@ Audio needs no account and has no ads or statistics. It uses the internet for on
 Needs JDK 21 and the Android SDK with `platforms;android-37.2`.
 
 ```bash
-./scripts/dev.sh build                       # the Audio Dev APK
+./scripts/dev.sh build                       # the Swell Dev APK
 ./scripts/dev.sh android                     # install it on your phone and open it
 ./scripts/dev.sh check                       # everything CI checks
 ```

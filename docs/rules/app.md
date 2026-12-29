@@ -1,13 +1,14 @@
 ---
 paths:
   - "app/src/**"
+  - "branding/**"
 ---
 
 # The app and its screens
 
 ## Packages
 
-One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, which goes with their first file.
+One job each, all under `org.iloni.swell`. Those still empty hold a `.gitkeep`, which goes with their first file.
 
 | Package | What belongs there |
 | --- | --- |
@@ -42,7 +43,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - Read ADR 0004 before changing them: a mistake can lock every installed app out of later updates, or let a foreign file in.
 - Nothing but `HttpUpdateClient` goes online, and only to a `ReleaseAddress`. A new request belongs in the ADR, the spec, the README and the text on the Updates page.
 - The network permission is only in `src/stable`. `updates` never touches `service` or `dsp`: an update must leave the processing's setting as it is.
-- Audio Dev shows none of it, so devDebug has "Audio updates demo" in the launcher, with an invented release.
+- Swell Dev shows none of it, so devDebug has "Swell updates demo" in the launcher, with an invented release.
 
 ## The user's data
 
@@ -57,10 +58,10 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 
 - Strings live in resources. Design for touch first: targets of at least 48 dp, primary controls at the bottom, edge-to-edge with
   window insets handled.
-- Colors, type, shapes and motion come from `MaterialTheme` inside `AudioTheme`: Material 3 Expressive, with dynamic color on by
-  default. No raw colors in a screen and no design system of our own.
-- `AudioApp` holds the place in the app, and `AppShell` puts the navigation and the profile button around it. A destination is a
-  `DestinationScaffold`, which has no title, and `MainActivity` gives it to `AudioApp` with what it works on. A page inside a destination is a `PageScaffold`.
+- Colors, type, shapes and motion come from `MaterialTheme` inside `SwellTheme`: Material 3 Expressive, with dynamic color on by
+  default or Swell's own scheme (`SwellColors.kt`). No raw colors in a screen and no design system of our own.
+- `SwellApp` holds the place in the app, and `AppShell` puts the navigation and the profile button around it. A destination is a
+  `DestinationScaffold`, which has no title, and `MainActivity` gives it to `SwellApp` with what it works on. A page inside a destination is a `PageScaffold`.
 - The status bar and the floating toolbar lie over the content. What scrolls takes the padding that the scaffold gives it inside of the scrolling, as `ScrollingColumn` does, and never around it.
   A test that taps something further down uses its click action, as the toolbar can cover it. `openCard()` in the tests of Tune does so.
 - Compose's tests settle after every step, and so miss what goes wrong between laying out and composing. For what moves, draw every frame, as `OpenCardTest` does.
@@ -90,11 +91,16 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - Buttons name the action. TalkBack labels state what the element is or does, without "button" or "tap to".
 - Keep strings concise enough for large font sizes and narrow windows, and keep placeholders, plurals, and escapes intact.
 
-## Audio Dev
+## The brand
 
-- The light blue (`dev_*` in `res/values/colors.xml`) marks the dev build in all of the owner's apps. It belongs to the launcher
-  icon in `src/dev/res` alone, and never replaces the theme's colors.
-- Whatever only the dev flavor has goes in `src/dev`, so that Audio does not ship it.
+- It is the name, the launcher icons, and the emerald that `SwellColors.kt` was computed from. Its colors themselves go into no screen and no role of the theme.
+- `primary` is green in that scheme. What has to be told apart from it, such as the graph's ranges, takes `tertiary`, and a problem `error`.
+- `branding/make_drawables.py` makes all of `ic_launcher_*` from the brand package. Change them there (`branding/README.md`): `check` compares them.
+
+## Swell Dev
+
+- The light blue marks the dev build in all of the owner's apps. It belongs to the launcher icon in `src/dev/res` alone, and never replaces the theme's colors.
+- Whatever only the dev flavor has goes in `src/dev`, so that Swell does not ship it.
 
 ## Tests
 

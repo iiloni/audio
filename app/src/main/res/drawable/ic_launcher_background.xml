@@ -1,4 +1,29 @@
 <?xml version="1.0" encoding="utf-8"?>
-<shape xmlns:android="http://schemas.android.com/apk/res/android">
-    <solid android:color="@color/launcher_background" />
-</shape>
+<!-- Made by branding/make_drawables.py. Change it there, or in the brand package. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:pathData="M0,0H1024V1024H0Z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:endX="805.67"
+                android:endY="931.41"
+                android:startX="218.33"
+                android:startY="92.59"
+                android:type="linear">
+                <item
+                    android:color="#FF52D17C"
+                    android:offset="0" />
+                <item
+                    android:color="#FF269E52"
+                    android:offset="0.55" />
+                <item
+                    android:color="#FF146633"
+                    android:offset="1" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

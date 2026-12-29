@@ -17,7 +17,7 @@ class WorktreeTest(unittest.TestCase):
         self.root = Path(folder.name).resolve()
         identity = {f"GIT_{who}_{what}": "a@example.org" for who in ("AUTHOR", "COMMITTER") for what in ("NAME", "EMAIL")}
         self.env = {**os.environ, **identity, "GIT_CONFIG_GLOBAL": "/dev/null"}
-        self.primary = self.root / "audio"
+        self.primary = self.root / "swell"
         self.git(self.root, "init", "-q", "-b", "main", str(self.primary))
         (self.primary / "scripts").mkdir()
         shutil.copy(SCRIPT, self.primary / "scripts")
@@ -38,7 +38,7 @@ class WorktreeTest(unittest.TestCase):
     def create(self, branch: str) -> Path:
         code, output = self.worktree(self.primary, "create", branch)
         self.assertEqual(code, 0, output)
-        return self.root / f"audio-{branch.replace('/', '-')}"
+        return self.root / f"swell-{branch.replace('/', '-')}"
 
     def test_a_worktree_removes_itself_with_its_build_output_and_keeps_the_branch(self):
         created = self.create("feat/x")

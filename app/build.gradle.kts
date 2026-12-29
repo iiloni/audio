@@ -6,19 +6,19 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// The range reserved for Audio, so that no two of the owner's apps ever share a version code.
+// The range reserved for Swell, so that no two of the owner's apps ever share a version code.
 val versionCodes = 1_300_000_001..1_399_999_999
-val audioVersionCode =
+val swellVersionCode =
     providers
-        .environmentVariable("AUDIO_VERSION_CODE")
+        .environmentVariable("SWELL_VERSION_CODE")
         .map { value ->
-            val code = requireNotNull(value.trim().toIntOrNull()) { "AUDIO_VERSION_CODE must be an integer: $value" }
+            val code = requireNotNull(value.trim().toIntOrNull()) { "SWELL_VERSION_CODE must be an integer: $value" }
             require(code in versionCodes) {
-                "AUDIO_VERSION_CODE must be between ${versionCodes.first} and ${versionCodes.last}: $code"
+                "SWELL_VERSION_CODE must be between ${versionCodes.first} and ${versionCodes.last}: $code"
             }
             code
         }.orElse(versionCodes.first)
-val audioVersionName = providers.environmentVariable("AUDIO_VERSION_NAME").orElse("0.1.0")
+val swellVersionName = providers.environmentVariable("SWELL_VERSION_NAME").orElse("0.1.0")
 
 // Only a stableRelease build that has ANDROID_KEYSTORE_PATH is signed with the release key; without it,
 // it stays unsigned, and dev keeps the debug key (docs/rules/builds.md). The owner's other apps read
@@ -38,13 +38,13 @@ val releaseKeystorePath =
             require(file(path).isFile) { "ANDROID_KEYSTORE_PATH does not name a file." }
             // A signed build must not carry the default version by accident.
             val unset =
-                listOf("AUDIO_VERSION_CODE", "AUDIO_VERSION_NAME")
+                listOf("SWELL_VERSION_CODE", "SWELL_VERSION_NAME")
                     .filter { providers.environmentVariable(it).orNull.isNullOrBlank() }
             require(unset.isEmpty()) { "A signed release also needs $unset." }
         }
 
 android {
-    namespace = "org.iloni.audio"
+    namespace = "org.iloni.swell"
     compileSdk {
         version =
             release(libs.versions.compileSdk.get().toInt()) {
@@ -64,11 +64,11 @@ android {
     }
 
     defaultConfig {
-        applicationId = "org.iloni.audio"
+        applicationId = "org.iloni.swell"
         minSdk = libs.versions.minSdk.get().toInt()
         targetSdk = libs.versions.targetSdk.get().toInt()
-        versionCode = audioVersionCode.get()
-        versionName = audioVersionName.get()
+        versionCode = swellVersionCode.get()
+        versionName = swellVersionName.get()
     }
 
     flavorDimensions += "channel"
@@ -78,14 +78,14 @@ android {
             isDefault = true
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
-            resValue("string", "app_name", "Audio Dev")
+            resValue("string", "app_name", "Swell Dev")
             // Never published. With the debug key on devRelease too, `./scripts/dev.sh android --static`
             // installs over devDebug and keeps its data.
             signingConfig = signingConfigs.getByName("debug")
         }
         create("stable") {
             dimension = "channel"
-            resValue("string", "app_name", "Audio")
+            resValue("string", "app_name", "Swell")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }

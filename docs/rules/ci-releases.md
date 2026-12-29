@@ -30,7 +30,7 @@ paths:
 - **`foundation.json` lists the files copied from `iiloni/foundation`**, which the owner's other apps share, with the commit and each
   file's hash. Never edit one here: `check` fails (`scripts/tests/test_foundation.py`). Change it in Foundation, whose sync PRs bring
   it here. `scripts/android-device.sh` is the owner's one exception to sharing no code, so take no further file without their approval.
-- Of `android-device.sh`, only the functions that `dev.sh android` calls work here. Its emulator half needs files that Audio does not take.
+- Of `android-device.sh`, only the functions that `dev.sh android` calls work here. Its emulator half needs files that Swell does not take.
 - `dev.sh build dev debug`, `dev.sh android --target <serial> [--static]` and `worktree.sh create|self-remove` are called by scripts outside
   this repository. Keep their form and what they print to those who wait.
 - `dev.sh android` takes no slot and waits for no memory, and touches a device only by its serial (`ANDROID_SERIAL`) through `adb`.
@@ -42,7 +42,7 @@ paths:
 
 - **Never without the owner's specific approval:** running Tag release or Release, pushing a tag, changing `RELEASES_ENABLED`, a secret or a setting, and
   creating a signing key. Try signing with a throwaway key in a temporary directory.
-- The names of the assets and the fields of `audio-release.json` are a contract with every installed app. Do not change them.
+- The names of the assets and the fields of `swell-release.json` are a contract with every installed app. Do not change them.
 - Never rename or replace `release.yml`: its run number is in the version code.
 - `release.py` runs with the runner's Python alone, and never tags or publishes. The job that creates the tag checks out no code.
 - No action runs while the signing key is on the runner, and no job output contains the app's name, which could be part of a secret.

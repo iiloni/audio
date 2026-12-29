@@ -80,7 +80,7 @@ class DevTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         self.machine = FakeMachine(self.root, available_gb=30)
-        self.checkout = self.machine.checkout("audio", "checkout")
+        self.checkout = self.machine.checkout("swell", "checkout")
         for name in ("dev.sh", "android-device.sh", "build-memory.py"):
             executable(self.checkout / "scripts" / name, (SCRIPTS / name).read_text(encoding="utf-8"))
         shutil.copytree(SCRIPTS.parent / "gradle/wrapper", self.checkout / "gradle/wrapper")
@@ -97,13 +97,13 @@ class DevTest(unittest.TestCase):
             "DEV_TURN_DIR": str(self.turns),
             "DEV_TEST_SLOTS": "1",
             "GRADLE_USER_HOME": str(self.machine.gradle_home),
-            "AUDIO_PROC": str(self.machine.proc),
-            "AUDIO_POLL": "0.05",
+            "SWELL_PROC": str(self.machine.proc),
+            "SWELL_POLL": "0.05",
             "FAKE_LOG": str(self.log),
             "FAKE_DEVICES": "\n".join(DEVICES.values()),
-            "FAKE_BUILD_LOCK": str(self.checkout / ".git/audio-build.lock"),
+            "FAKE_BUILD_LOCK": str(self.checkout / ".git/swell-build.lock"),
         }
-        for name in (*AGENT_VARIABLES, "JAVA_HOME", "ANDROID_SERIAL", "GITHUB_ACTIONS", "AUDIO_TEST_SLOTS", "AUDIO_BUILD_MEMORY_MB"):
+        for name in (*AGENT_VARIABLES, "JAVA_HOME", "ANDROID_SERIAL", "GITHUB_ACTIONS", "SWELL_TEST_SLOTS", "SWELL_BUILD_MEMORY_MB"):
             self.env.pop(name, None)
 
     def start(self, *args: str, **env: str) -> subprocess.Popen:
@@ -248,7 +248,7 @@ class DevTest(unittest.TestCase):
             "import os, sys\n"
             "if sys.argv[1] == 'check':\n"
             f"    with open({str(looks)!r}, 'a+') as looks:\n"
-            "        looks.write(open(os.environ['AUDIO_SLOT_LOCK']).read())\n"
+            "        looks.write(open(os.environ['SWELL_SLOT_LOCK']).read())\n"
             "        looks.seek(0)\n"
             "        sys.exit(75 if len(looks.readlines()) == 1 else 0)\n",
         )
@@ -260,7 +260,7 @@ class DevTest(unittest.TestCase):
 
     def test_the_number_of_slots_must_be_one(self):
         self.assertEqual(self.run_dev("lint", DEV_TEST_SLOTS="none")[0], 2)
-        self.assertEqual(self.run_dev("lint", DEV_TEST_SLOTS="none", AUDIO_TEST_SLOTS="1")[0], 0)
+        self.assertEqual(self.run_dev("lint", DEV_TEST_SLOTS="none", SWELL_TEST_SLOTS="1")[0], 0)
 
     # --- Commands ---
 
@@ -299,7 +299,7 @@ class DevTest(unittest.TestCase):
         return [
             "gradle :app:assembleDevDebug",
             f"{serial} install -r -t --fastdeploy {self.apk()}",
-            f"{serial} shell am start -n org.iloni.audio.dev/org.iloni.audio.MainActivity",
+            f"{serial} shell am start -n org.iloni.swell.dev/org.iloni.swell.MainActivity",
         ]
 
     def test_android_neither_queues_nor_waits_for_memory(self):

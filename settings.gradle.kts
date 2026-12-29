@@ -26,7 +26,6 @@ dependencyResolutionManagement {
     }
 }
 
-// scripts/build-memory.py knows an Audio checkout by this name.
-rootProject.name = "audio"
+rootProject.name = "swell"
 
 include(":app")

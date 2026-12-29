@@ -10,7 +10,7 @@ paths:
 
 ## The host's contract
 
-- `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` and `org.gradle.daemon.idletimeout` in `gradle.properties` are not Audio's alone. The
+- `org.gradle.jvmargs`, `kotlin.daemon.jvmargs` and `org.gradle.daemon.idletimeout` in `gradle.properties` are not Swell's alone. The
   host's monitoring recognizes these builds' daemons by exactly `-Xmx3g` and `-Xmx2g`, and `scripts/build-memory.py` counts on what
   builds hold with them. Fetch has the same options and Gradle version, so both apps' builds can share daemons.
 - Change them only when the owner has agreed to it for the host, and measure `LIGHT` and `HEAVY` in `build-memory.py` again.
@@ -29,11 +29,11 @@ paths:
 ## Variants
 
 - `dev` and `stable` are the only flavors. `devDebug` is what everyone builds.
-- `AUDIO_VERSION_CODE` must be in Audio's reserved range, and defaults to its first. `AUDIO_VERSION_NAME` defaults to `0.1.0`.
+- `SWELL_VERSION_CODE` must be in Swell's reserved range, and defaults to its first. `SWELL_VERSION_NAME` defaults to `0.1.0`.
 
 ## Signing
 
 - `dev` always has the debug key, `devRelease` too, so that `dev.sh android --static` replaces `devDebug` and keeps its data.
 - `stableRelease` is signed only when that very variant is requested and `ANDROID_KEYSTORE_PATH`, `ANDROID_KEYSTORE_PASSWORD`,
-  `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set. It then also needs both `AUDIO_VERSION_*`. Otherwise it is unsigned.
+  `ANDROID_KEY_ALIAS` and `ANDROID_KEY_PASSWORD` are set. It then also needs both `SWELL_VERSION_*`. Otherwise it is unsigned.
 - Never put a signing config on the release build type: it would override the flavors'.

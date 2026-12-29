@@ -25,13 +25,13 @@
     </queries>
 
     <application>
-        <!-- Audio Dev has no updates, so this shows what Audio does. It reads nothing from its intent, and never goes online. -->
+        <!-- Swell Dev has no updates, so this shows what Swell does. It reads nothing from its intent, and never goes online. -->
         <activity
             android:name=".updates.UpdatesDemoActivity"
             android:exported="true"
-            android:label="Audio updates demo"
+            android:label="Swell updates demo"
             android:launchMode="singleTask"
-            android:taskAffinity="org.iloni.audio.updates">
+            android:taskAffinity="org.iloni.swell.updates">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
@@ -42,10 +42,10 @@
         <activity
             android:name=".probe.ProbeActivity"
             android:exported="true"
-            android:label="Audio probes"
+            android:label="Swell probes"
             android:launchMode="singleTask"
             android:showWhenLocked="true"
-            android:taskAffinity="org.iloni.audio.probe"
+            android:taskAffinity="org.iloni.swell.probe"
             android:turnScreenOn="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />

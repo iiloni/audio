@@ -46,7 +46,7 @@
 
     <!-- Not backed up: device bindings hold Bluetooth addresses. Profiles move between devices as JSON (docs/spec.md). -->
     <application
-        android:name=".AudioApplication"
+        android:name=".SwellApplication"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:enableOnBackInvokedCallback="true"
@@ -54,7 +54,7 @@
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Audio">
+        android:theme="@style/Theme.Swell">
 
         <!-- Folding, rotating and resizing only lay the app out anew, so what is on screen keeps running. -->
         <activity

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 220" width="760" height="220">
+  <!-- Editable wordmark source. Run tools/outline-wordmark.py with Manrope-ExtraBold.ttf
+       to bake shared/swell-wordmark-outlined.svg before final release packaging. -->
+  <text x="12" y="168"
+        font-family="'Manrope', 'Noto Sans', sans-serif"
+        font-size="188"
+        font-weight="800"
+        letter-spacing="-0.03em"
+        fill="#292B2D">Swell</text>
+</svg>

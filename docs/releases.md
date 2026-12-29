@@ -1,18 +1,18 @@
 # Releases
 
-Audio is published as a signed APK on [GitHub Releases](https://github.com/iiloni/audio/releases), with its checksum and a small description that the
+Swell is published as a signed APK on [GitHub Releases](https://github.com/iiloni/swell/releases), with its checksum and a small description that the
 app's own updater reads. Why it works this way is in [ADR 0003](decisions/0003-releases.md).
 
 **Publishing is off** until the owner has done the [one-time setup](#one-time-setup) and the repository variable `RELEASES_ENABLED` is `true`. Until then both workflows fail at
-their first step. Once it is on, every run of Tag release and every pushed `v*` tag publishes to all who have Audio installed, so each needs the owner's specific approval.
+their first step. Once it is on, every run of Tag release and every pushed `v*` tag publishes to all who have Swell installed, so each needs the owner's specific approval.
 
 ## Versions
 
-- There is one channel, `stable` (`org.iloni.audio`). Audio Dev is never published.
+- There is one channel, `stable` (`org.iloni.swell`). Swell Dev is never published.
 - A release is a tag such as `v0.1.0` on a commit of `main`: plain SemVer, without suffixes. **A tag is never moved or used again.** If something is wrong with a release, the
   next version puts it right.
 - The version name is the tag without its `v`.
-- The version code is **1,300,000,000 plus the run number of the Release workflow**, so from 1,300,000,001 to 1,399,999,999, the range reserved for Audio.
+- The version code is **1,300,000,000 plus the run number of the Release workflow**, so from 1,300,000,001 to 1,399,999,999, the range reserved for Swell.
   `scripts/release.py` and `app/build.gradle.kts` both check it. Running a run again keeps its number.
 - **Never rename or replace `release.yml`:** the count would begin again at 1, and Android refuses an update with a lower code.
 
@@ -22,9 +22,9 @@ Exactly these three files. The names and fields are a contract with the updater 
 
 | File | What it is |
 | --- | --- |
-| `audio-<version>.apk` | The app, for all processor types |
-| `audio-<version>.apk.sha256` | Its checksum as `sha256sum` writes it: 64 lowercase hex digits, two spaces, the APK's name, a line break |
-| `audio-release.json` | The description below |
+| `swell-<version>.apk` | The app, for all processor types |
+| `swell-<version>.apk.sha256` | Its checksum as `sha256sum` writes it: 64 lowercase hex digits, two spaces, the APK's name, a line break |
+| `swell-release.json` | The description below |
 
 ```json
 {
@@ -32,20 +32,20 @@ Exactly these three files. The names and fields are a contract with the updater 
   "tag": "v0.1.0",
   "version": "0.1.0",
   "channel": "stable",
-  "applicationId": "org.iloni.audio",
+  "applicationId": "org.iloni.swell",
   "versionCode": 1300000001,
   "commit": "<the source commit, 40 hex digits>",
   "signingCertSha256": "<the certificate's digest, 64 hex digits>",
   "apks": [
-    { "abi": "universal", "name": "audio-0.1.0.apk", "sha256": "<64 hex digits>", "size": 4981629 }
+    { "abi": "universal", "name": "swell-0.1.0.apk", "sha256": "<64 hex digits>", "size": 4981629 }
   ]
 }
 ```
 
 - `schemaVersion` changes only when an updater that knows the old one could no longer read the file. Such a change locks out every installed app that has not
   been updated before.
-- The description of the latest release is always at `https://github.com/iiloni/audio/releases/latest/download/audio-release.json`.
-- **Obtainium:** add `https://github.com/iiloni/audio`. No filter is needed, as there is one APK.
+- The description of the latest release is always at `https://github.com/iiloni/swell/releases/latest/download/swell-release.json`.
+- **Obtainium:** add `https://github.com/iiloni/swell`. No filter is needed, as there is one APK.
 
 ## One-time setup
 
@@ -55,35 +55,35 @@ These steps are the owner's. An agent does none of them without specific approva
 
    ```bash
    umask 077
-   mkdir -p ~/.local/share/audio-signing
+   mkdir -p ~/.local/share/swell-signing
    keytool -genkeypair -storetype PKCS12 \
-     -keystore ~/.local/share/audio-signing/release.keystore \
-     -alias audio-signing -dname 'CN=Audio' \
+     -keystore ~/.local/share/swell-signing/release.keystore \
+     -alias swell-signing -dname 'CN=Swell' \
      -keyalg RSA -keysize 3072 -validity 10000
    ```
 
-   The name in `-dname` is public in every APK. The key is Audio's alone, not one of another app.
+   The name in `-dname` is public in every APK. The key is Swell's alone, not one of another app.
 2. **Back up the file and its password** in two places, such as a password manager and an offline copy. Android takes updates only from the same key: if it is lost, everyone
-   has to uninstall Audio, with their profiles, to get a newer version.
+   has to uninstall Swell, with their profiles, to get a newer version.
 3. **Set four repository secrets.** The last three commands ask for the value without showing it:
 
    ```bash
-   base64 -w 0 ~/.local/share/audio-signing/release.keystore | gh secret set ANDROID_KEYSTORE_BASE64 -R iiloni/audio
-   gh secret set ANDROID_KEYSTORE_PASSWORD -R iiloni/audio
-   gh secret set ANDROID_KEY_ALIAS -R iiloni/audio
-   gh secret set ANDROID_KEY_PASSWORD -R iiloni/audio
+   base64 -w 0 ~/.local/share/swell-signing/release.keystore | gh secret set ANDROID_KEYSTORE_BASE64 -R iiloni/swell
+   gh secret set ANDROID_KEYSTORE_PASSWORD -R iiloni/swell
+   gh secret set ANDROID_KEY_ALIAS -R iiloni/swell
+   gh secret set ANDROID_KEY_PASSWORD -R iiloni/swell
    ```
 
    | Secret | Value |
    | --- | --- |
    | `ANDROID_KEYSTORE_BASE64` | The keystore file, as Base64 |
    | `ANDROID_KEYSTORE_PASSWORD` | The password |
-   | `ANDROID_KEY_ALIAS` | `audio-signing` |
+   | `ANDROID_KEY_ALIAS` | `swell-signing` |
    | `ANDROID_KEY_PASSWORD` | The same password again: a PKCS12 file has only one |
 
 4. **Protect the tags:** *Settings › Rules › Rulesets › New tag ruleset*, active, for the pattern `v*`, with *Restrict updates* and *Restrict deletions*. Leave
    *Restrict creations* off, or the workflow cannot tag. The ruleset that protects `main` does not cover tags.
-5. **Turn publishing on:** `gh variable set RELEASES_ENABLED -R iiloni/audio --body true`. Any other value, `TRUE` included, turns it off again.
+5. **Turn publishing on:** `gh variable set RELEASES_ENABLED -R iiloni/swell --body true`. Any other value, `TRUE` included, turns it off again.
 
 The repository has to stay public, as the updater and Obtainium download without an account. No access token is needed: the workflows use the one that GitHub gives each run.
 
@@ -93,7 +93,7 @@ After the owner's approval:
 
 ```bash
 python3 -I scripts/release.py changelog            # what would be in it; fetch the tags first
-gh workflow run tag-release.yml -R iiloni/audio --ref main -f version_type=minor
+gh workflow run tag-release.yml -R iiloni/swell --ref main -f version_type=minor
 ```
 
 `version_type` is `patch`, `minor` or `major`, counted from the highest version so far. The first release takes `minor`, which gives `v0.1.0`.
@@ -109,7 +109,7 @@ gh workflow run tag-release.yml -R iiloni/audio --ref main -f version_type=minor
 
    | Check | How |
    | --- | --- |
-   | It is `org.iloni.audio`, with the tag's version and the run's version code | `aapt2` and Gradle's own description of the build |
+   | It is `org.iloni.swell`, with the tag's version and the run's version code | `aapt2` and Gradle's own description of the build |
    | It is signed once, with the release key and scheme v2 or newer, and not with a debug key | `apksigner`, compared with the certificate in the keystore |
    | It is neither debuggable nor for tests only | `aapt2` |
    | It is the optimized `stableRelease`, as one APK | Gradle's description, and the marker that R8 leaves in the code |
@@ -122,7 +122,7 @@ gh workflow run tag-release.yml -R iiloni/audio --ref main -f version_type=minor
 | Where | What to do |
 | --- | --- |
 | Tag release, at CI | Nothing was tagged. Run CI again until it passes, or merge a fix, then start Tag release again. |
-| Release did not start | `gh workflow run release.yml -R iiloni/audio --ref v0.1.0`, with the tag that Tag release has created |
+| Release did not start | `gh workflow run release.yml -R iiloni/swell --ref v0.1.0`, with the tag that Tag release has created |
 | Release, at a build or a download | Run the failed jobs of the same run again: `gh run rerun <run> --failed`. The version code stays the same. |
 | Release, at a check of the APK | Merge a fix and release the next version. The tag stays without a release. |
 | Release, while publishing | Run the failed jobs again, and it goes on with its draft. After a week the built APK is gone: then run all jobs, without `--failed`. |

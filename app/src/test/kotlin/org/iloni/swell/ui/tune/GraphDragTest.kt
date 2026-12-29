@@ -1,0 +1,151 @@
+package org.iloni.swell.ui.tune
+
+import androidx.compose.ui.geometry.Offset
+import org.iloni.swell.dsp.BassTunerSettings
+import org.iloni.swell.dsp.GraphicEqPreset
+import org.iloni.swell.dsp.GraphicEqSettings
+import org.iloni.swell.dsp.ProcessingSettings
+import org.iloni.swell.dsp.dynamicsOf
+import org.iloni.swell.dsp.range
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class GraphDragTest {
+    // Ten octaves of 30, and 1 dB of level for each 5.
+    private val scale = GraphScale(width = 300f, height = 360f)
+    private val layout = GraphLayout(Offset(10f, 10f), scale)
+    private val settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150), range(1_000, 8_000)))
+
+    private fun handleAt(
+        hz: Double,
+        isVertical: Boolean,
+        mode: GraphMode = GraphMode.Dynamics,
+        y: Float = 180f,
+        settings: ProcessingSettings = this.settings,
+        canGrabAnywhere: Boolean = true,
+    ) = layout.handleAt(Offset(scale.x(hz), y), isVertical, settings, mode, REACH, canGrabAnywhere)
+
+    @Test
+    fun `the scale has the ends of the spectrum at its ends, and levels and gains on the same lines`() {
+        assertEquals(0f, scale.x(20.0), 1e-3f)
+        assertEquals(300f, scale.x(20_000.0), 1e-3f)
+        assertEquals(1_234.0, scale.frequencyHz(scale.x(1_234.0)), 0.1)
+        assertEquals(scale.levelY(-18f), scale.gainY(6f), 1e-3f)
+        assertEquals(scale.levelY(-36f), scale.gainY(0f), 1e-3f)
+    }
+
+    @Test
+    fun `the gain scale is as narrow as the curve allows`() {
+        assertEquals(12f, GraphScale.gainSpanFor(floatArrayOf(0f, -3f)))
+        assertEquals(18f, GraphScale.gainSpanFor(floatArrayOf(2f, -12.5f)))
+        assertEquals(84f, GraphScale.gainSpanFor(floatArrayOf(-84f)))
+    }
+
+    @Test
+    fun `in the equalizer a finger holds the nearest band, and only to move it up or down`() {
+        assertEquals(GraphHandle.EqBand(1), handleAt(70.0, isVertical = true, GraphMode.Equalizer))
+        assertEquals(GraphHandle.EqBand(9), handleAt(20_000.0, isVertical = true, GraphMode.Equalizer))
+        assertNull(handleAt(70.0, isVertical = false, GraphMode.Equalizer))
+    }
+
+    @Test
+    fun `in a graph that scrolls with the page only what is near the point holds it`() {
+        assertNull(handleAt(70.0, true, GraphMode.Equalizer, y = 20f, canGrabAnywhere = false))
+        assertEquals(
+            GraphHandle.EqBand(1),
+            handleAt(70.0, true, GraphMode.Equalizer, y = 190f, canGrabAnywhere = false),
+        )
+        assertNull(handleAt(100.0, true, y = 300f, canGrabAnywhere = false))
+    }
+
+    @Test
+    fun `a range is held by an edge, as a whole, or by its threshold`() {
+        assertEquals(GraphHandle.LowEdge(1), handleAt(950.0, isVertical = false))
+        assertEquals(GraphHandle.LowEdge(1), handleAt(1_100.0, isVertical = false))
+        assertEquals(GraphHandle.WholeRange(1), handleAt(2_800.0, isVertical = false))
+        assertEquals(GraphHandle.HighEdge(1), handleAt(9_000.0, isVertical = false))
+        assertEquals(GraphHandle.Threshold(1), handleAt(950.0, isVertical = true))
+        assertNull(handleAt(330.0, isVertical = true))
+    }
+
+    @Test
+    fun `a narrow range can still be moved as a whole`() {
+        assertEquals(GraphHandle.WholeRange(0), handleAt(95.0, isVertical = false))
+    }
+
+    @Test
+    fun `a module that is off cannot be dragged`() {
+        val off =
+            settings.copy(
+                graphicEq = GraphicEqSettings(isOn = false),
+                bandDynamics = settings.bandDynamics.copy(isOn = false),
+            )
+        assertNull(handleAt(100.0, isVertical = true, GraphMode.Equalizer, settings = off))
+        assertNull(handleAt(100.0, isVertical = true, settings = off))
+    }
+
+    @Test
+    fun `a band moves as far as the finger, whatever else is in the curve`() {
+        val start = settings.copy(bassTuner = BassTunerSettings(gainDb = 6f))
+        val change = dragged(start, GraphHandle.EqBand(3), Offset(40f, -60f), scale)
+
+        assertEquals(4f, change(start).graphicEq.gainsDb[3])
+        assertEquals(1, change(start).graphicEq.gainsDb.count { it != 0f })
+        // Past the end of what it can be.
+        val far = dragged(start, GraphHandle.EqBand(3), Offset(0f, 900f), scale)
+        assertEquals(-12f, far(start).graphicEq.gainsDb[3])
+    }
+
+    @Test
+    fun `a drag that ends where it began is no edit`() {
+        fun after(
+            start: ProcessingSettings,
+            vararg steps: Float,
+        ) = steps.fold(start) { now, y -> dragged(start, GraphHandle.EqBand(3), Offset(0f, y), scale)(now) }
+
+        val untouched = settings.copy(graphicEq = GraphicEqSettings().withPreset(GraphicEqPreset.BASS_BOOST))
+        assertNull(after(untouched, -60f).graphicEq.preset)
+        assertEquals(untouched, after(untouched, -60f, 30f, 0f))
+        // A typed gain is not as round as those of a drag.
+        val typed = settings.copy(graphicEq = GraphicEqSettings(gainsDb = List(10) { 3.3f }))
+        assertEquals(typed, after(typed, -60f, 0f))
+
+        // The graph moved half way, and the drag goes on from there.
+        val half = after(untouched, -60f)
+        val back = dragged(half, GraphHandle.EqBand(3), Offset(0f, 60f), scale, began = untouched)
+        assertEquals(untouched, back(half))
+    }
+
+    @Test
+    fun `a drag changes nothing that something else has changed meanwhile`() {
+        val meanwhile = settings.copy(bassTuner = BassTunerSettings(gainDb = 6f))
+        val band = dragged(settings, GraphHandle.EqBand(3), Offset(0f, -60f), scale)
+        val threshold = dragged(settings, GraphHandle.Threshold(0), Offset(0f, 50f), scale)
+
+        assertEquals(6f, band(meanwhile).bassTuner.gainDb)
+        assertEquals(meanwhile.graphicEq, threshold(meanwhile).graphicEq)
+        assertEquals(6f, threshold(meanwhile).bassTuner.gainDb)
+    }
+
+    @Test
+    fun `a range follows the finger`() {
+        fun after(
+            handle: GraphHandle,
+            by: Offset,
+        ) = dragged(settings, handle, by, scale)(settings).bandDynamics.ranges[1]
+
+        // An octave is a tenth of the width, to a hair.
+        val octave = Offset(300f * 0.30103f / 3, 0f)
+        assertEquals(500f, after(GraphHandle.LowEdge(1), -octave).lowHz)
+        assertEquals(16_000f, after(GraphHandle.HighEdge(1), octave).highHz)
+        val moved = after(GraphHandle.WholeRange(1), octave)
+        assertTrue("$moved", moved.lowHz == 2_000f && moved.highHz == 16_000f)
+        assertEquals(-28f, after(GraphHandle.Threshold(1), Offset(0f, 50f)).dynamics.thresholdDb)
+    }
+
+    private companion object {
+        const val REACH = 24f
+    }
+}

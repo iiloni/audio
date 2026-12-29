@@ -21,7 +21,7 @@ defaults:
 
 # One at a time, so that each bump sees the tag of the one before.
 concurrency:
-  group: audio-tag-release
+  group: swell-tag-release
   queue: max
   cancel-in-progress: false
 
@@ -111,7 +111,7 @@ jobs:
             const { data: object } = await github.rest.git.createTag({
               ...context.repo,
               tag,
-              message: `Audio ${tag.slice(1)}`,
+              message: `Swell ${tag.slice(1)}`,
               object: context.sha,
               type: 'commit',
               tagger: {

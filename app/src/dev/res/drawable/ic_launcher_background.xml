@@ -1,26 +1,27 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Made by branding/make_drawables.py. Change it there, or in the brand package. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="108dp"
     android:height="108dp"
-    android:viewportWidth="108"
-    android:viewportHeight="108">
-    <path android:pathData="M0,0H108V108H0Z">
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path android:pathData="M0,0H1024V1024H0Z">
         <aapt:attr name="android:fillColor">
             <gradient
-                android:endX="108"
-                android:endY="108"
-                android:startX="0"
-                android:startY="0"
+                android:endX="805.67"
+                android:endY="931.41"
+                android:startX="218.33"
+                android:startY="92.59"
                 android:type="linear">
                 <item
-                    android:color="@color/dev_background_start"
+                    android:color="#FF9AD6FA"
                     android:offset="0" />
                 <item
-                    android:color="@color/dev_background_mid"
+                    android:color="#FF69B3F4"
                     android:offset="0.55" />
                 <item
-                    android:color="@color/dev_background_end"
+                    android:color="#FF3C86EC"
                     android:offset="1" />
             </gradient>
         </aapt:attr>

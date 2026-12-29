@@ -1,9 +1,9 @@
 ---
 paths:
-  - "app/src/main/kotlin/org/iloni/audio/dsp/**"
-  - "app/src/main/kotlin/org/iloni/audio/service/**"
-  - "app/src/main/kotlin/org/iloni/audio/visualizer/**"
-  - "app/src/main/kotlin/org/iloni/audio/autoeq/**"
+  - "app/src/main/kotlin/org/iloni/swell/dsp/**"
+  - "app/src/main/kotlin/org/iloni/swell/service/**"
+  - "app/src/main/kotlin/org/iloni/swell/visualizer/**"
+  - "app/src/main/kotlin/org/iloni/swell/autoeq/**"
 ---
 
 # Audio processing
