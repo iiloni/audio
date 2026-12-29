@@ -444,6 +444,12 @@ class DevTest(unittest.TestCase):
     def save(self, *paths: str):
         self.saves.write("".join(f"./{path}\n" for path in paths).encode())
 
+    def watched_by(self, process: subprocess.Popen) -> set[int]:
+        """The inodes that the real inotifywait of [process] watches."""
+        children = Path(f"/proc/{process.pid}/task/{process.pid}/children").read_text(encoding="utf-8").split()
+        infos = [info.read_text(encoding="utf-8") for pid in children for info in Path("/proc", pid, "fdinfo").iterdir()]
+        return {int(inode, 16) for info in infos for inode in re.findall(r"^inotify wd:\S+ ino:(\S+)", info, re.M)}
+
     def assert_watcher_ends(self):
         pid = Path(f"{self.log}.watcher").read_text(encoding="utf-8").strip()
         self.wait_until(lambda: not Path("/proc", pid).exists())
@@ -510,6 +516,48 @@ class DevTest(unittest.TestCase):
         self.assertIn("not installed again", self.until(process))
         self.assertEqual(self.logged(), [*self.steps(), self.steps()[0]])
 
+    def test_watch_opens_an_app_that_the_device_already_has(self):
+        self.assertEqual(self.run_dev("android", "--target", PHONE)[0], 0)
+        self.log.unlink()
+        self.until(self.watch())
+        self.assertEqual(self.logged(), [self.steps()[0], self.steps()[2]])
+
+    def test_watch_installs_again_what_another_checkout_replaced(self):
+        process = self.watch()
+        self.until(process)
+        Path(f"{self.log}.installed").write_text("another build", encoding="utf-8")
+        self.save("app/src/main/Screen.kt")
+        self.until(process)
+        self.assertEqual(self.logged(), self.steps() * 2)
+
+    def test_watch_passes_on_what_the_watcher_complains_about(self):
+        process = self.watch()
+        self.until(process)
+        self.saves.write(b"Watching new directory ./app/src/new/\nCouldn't watch new directory ./app/src/new/\n")
+        self.save("app/src/main/Screen.kt")
+        output = self.until(process)
+        self.assertIn("Couldn't watch new directory", output)
+        self.assertNotIn("Watching new directory", output)
+
+    def test_watch_builds_although_the_changes_never_pause(self):
+        process = self.watch()
+        self.until(process)
+        self.save("app/src/main/Screen.kt")
+        ended = threading.Event()
+
+        def keep_writing():
+            while not ended.wait(0.05):
+                self.save("docs/spec.md")
+
+        writer = threading.Thread(target=keep_writing)
+        writer.start()
+        try:
+            self.until(process)
+        finally:
+            ended.set()
+            writer.join()
+        self.assertEqual(self.logged().count("gradle :app:assembleDevDebug"), 2)
+
     def test_watch_ends_with_its_watcher(self):
         for number in (signal.SIGINT, signal.SIGTERM, signal.SIGHUP):
             with self.subTest(number):
@@ -521,8 +569,9 @@ class DevTest(unittest.TestCase):
                     self.until(process, "Stopped watching.")
                     self.assertEqual(process.wait(timeout=20), 130)
                 else:
-                    # Only to the script, which has to end the watcher.
-                    process.send_signal(number)
+                    # Only to the script, which has to end the watcher. Again until it does, as bash misses
+                    # one that comes just before it starts to wait.
+                    self.wait_until(lambda: process.poll() is not None or process.send_signal(number))
                     self.assertEqual(process.wait(timeout=20), -number)
                 self.assert_watcher_ends()
 
@@ -587,6 +636,12 @@ class DevTest(unittest.TestCase):
             (self.checkout / path).parent.mkdir(parents=True, exist_ok=True)
         process = self.start_watch()
         self.until(process)
+        watched = self.watched_by(process)
+        for path in ("app/src/main", "gradle"):
+            self.assertIn((self.checkout / path).stat().st_ino, watched)
+        # A build's many files would fill the pipe while nobody reads it.
+        for path in ("app/build", "app/build/generated", "build", ".git", ".gradle", ".kotlin"):
+            self.assertNotIn((self.checkout / path).stat().st_ino, watched, path)
         for path in inputs:
             with self.subTest(path):
                 # Seen in this order, so any of the others would be the one it names.

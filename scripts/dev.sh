@@ -225,11 +225,13 @@ android_is_input() {
 
 # Has inotifywait print each path that changes to descriptor 5, and returns once it sees every save.
 android_start_watcher() {
-    local line said=''
-    # Without the output of builds and the hidden directories of Git, Gradle and Android Studio. From the
-    # checkout, so that the names of the directories above it do not count.
-    exec 5< <(cd "$repo_root" && exec inotifywait --monitor --recursive --format '%w%f' \
-        --event close_write,create,delete,move --exclude '^\./(\.[^/]+|(app/)?build)(/|$)' . 2>&1)
+    local line said='' ignored=(app/build build .gradle .kotlin .idea .git)
+    # Watching what a build writes could fill the pipe during one, and lose a save. inotifywait's --exclude
+    # only hides such changes. Its @ leaves a directory out, but not one that is created later.
+    (cd "$repo_root" && mkdir -p "${ignored[@]:0:4}")
+    # Bash has it ignore Ctrl+C, but its end is what wakes a `read` that began just as Ctrl+C came.
+    exec 5< <(trap - INT && cd "$repo_root" && exec inotifywait --monitor --recursive --format '%w%f' \
+        --event close_write,create,delete,move "${ignored[@]/#/@./}" . 2>&1)
     android_watcher=$!
     # Bash also runs this when SIGTERM or SIGHUP ends it.
     trap 'kill "$android_watcher" 2>/dev/null || true' EXIT
@@ -244,43 +246,50 @@ android_start_watcher() {
     return 1
 }
 
-# Waits for a save, and for the rest of a burst. Sets changed to the first path. Fails once the watcher
-# has ended.
+# Waits for a save, and for the rest of a burst, but not for long if the changes never pause. Sets changed
+# to the first path. Fails once the watcher has ended.
 android_wait_for_save() {
-    while :; do
-        IFS= read -r changed <&5 || return
-        ! android_is_input "$changed" || break
+    local path limit=0 pause=()
+    changed=''
+    while [[ -z $changed ]] || ((SECONDS < limit)); do
+        IFS= read -r "${pause[@]}" path <&5 || break
+        if [[ $path != ./* ]]; then
+            # The watcher's own words, such as that it can't watch a new directory.
+            [[ $path == "Watching new directory "* ]] || printf '%s\n' "$path" >&2
+        elif [[ -z $changed ]] && android_is_input "$path"; then
+            changed=$path pause=(-t 0.3) limit=$((SECONDS + 3))
+        fi
     done
-    while IFS= read -r -t 0.3 _ <&5; do :; done
+    [[ -n $changed ]]
 }
 
 # Builds, and installs and opens what is new. A failure is only reported, as the next save may mend it.
-# Sets installed to the checksum of the APK that is on the device.
 android_reload() {
-    local apk built
+    local apk
     apk=$(android_apk debug)
-    if ! android_build debug "$@" || ! built=$(cksum <"$apk"); then
+    if ! android_build debug "$@"; then
         echo "The build failed." >&2
         return 0
     fi
-    if [[ $built == "$installed" ]]; then
-        echo "The app is the same as before, so it is not installed again."
-        return 0
-    fi
-    echo "Installing Swell Dev (debug)."
-    # Unknown until it has worked: a failed install can still have replaced the app.
-    installed=''
-    if android_install "$apk"; then
-        installed=$built
-        android_launch
+    # Asks the device, as another checkout may have installed its own build since.
+    if android_has_apk "$apk"; then
+        echo "The device has this very app, so it is not installed again."
+        # Opening it again could lose the screen that is being worked on.
+        ! $opened || return 0
     else
-        echo "The install failed." >&2
+        echo "Installing Swell Dev (debug)."
+        if ! android_install "$apk"; then
+            echo "The install failed." >&2
+            return 0
+        fi
     fi
+    android_launch
+    opened=true
 }
 
 # Never returns: it goes on until it is stopped.
 android_watch() {
-    local changed installed=''
+    local changed opened=false
     # Before the first build, so that a save during it counts.
     android_start_watcher
     while :; do
