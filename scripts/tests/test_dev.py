@@ -80,7 +80,7 @@ class DevTest(unittest.TestCase):
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name).resolve()
         self.machine = FakeMachine(self.root, available_gb=30)
-        self.checkout = self.machine.checkout("audio", "checkout")
+        self.checkout = self.machine.checkout("swell", "checkout")
         for name in ("dev.sh", "android-device.sh", "build-memory.py"):
             executable(self.checkout / "scripts" / name, (SCRIPTS / name).read_text(encoding="utf-8"))
         shutil.copytree(SCRIPTS.parent / "gradle/wrapper", self.checkout / "gradle/wrapper")

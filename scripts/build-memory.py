@@ -108,7 +108,7 @@ def own_processes() -> list[Process]:
 
 
 def native_root(directory: str) -> Path | None:
-    """The checkout of Swell or Fetch that [directory] is in. Swell's project is still named `audio` (settings.gradle.kts)."""
+    """The checkout of Swell or Fetch that [directory] is in. Swell was called Audio, as its older checkouts still are."""
     path = Path(directory)
     for candidate in (path, *path.parents):
         try:

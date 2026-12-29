@@ -30,7 +30,7 @@ class BuildMemoryTest(unittest.TestCase):
         self.machine = FakeMachine(root, available_gb=12)
         self.turns = root / "turns"
         self.turns.mkdir()
-        self.swell = self.machine.checkout("audio", "swell-a")
+        self.swell = self.machine.checkout("swell", "swell-a")
         self.fetch = self.machine.checkout("fetch", "fetch-a")
         self.other = root / "throw-a"
         self.other.mkdir()
@@ -79,7 +79,7 @@ class BuildMemoryTest(unittest.TestCase):
         self.assertAlmostEqual(self.have(), 15, 2)
 
     def test_the_apps_checkouts_are_known_by_their_projects_names(self):
-        # Swell's is still `audio`, and may become `swell`.
+        # Swell's older checkouts are still called `audio`.
         for name in ("audio", "swell", "fetch"):
             checkout = self.machine.checkout(name, f"named-{name}")
             (checkout / "app").mkdir()
