@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Makes the launcher icons' drawables from the brand package. See README.md beside this file.
+"""Makes the drawables of the launcher and notification icons from the brand package. See README.md beside this file.
 
-Vector drawables have the package's exact paths and gradients, and the mark a little smaller (MARK_SIZE). They cannot
+The launcher's vector drawables have the package's exact paths and gradients, and the mark a little smaller (MARK_SIZE). They cannot
 blur, so the soft shadow below the mark is a small image of its own: only its alpha counts, and each flavor gives it its
-strength.
+strength. The notification icon has a simpler mark of its own, as it is so much smaller.
 """
 
 import json
@@ -30,6 +30,14 @@ SCANLINES = 8
 # Of the size that the package's launcher layers have it in, around the center. There it nearly touches the edge of a
 # round icon, so the owner decided on 2026-12-29 to make it smaller.
 MARK_SIZE = 0.85
+
+# The notification icon, in dp: its size, and the mark's width in it, which leaves the usual margin of 1 dp. A status bar
+# draws it at 16 dp or so, where the package's gap between the ribbons blurs shut, so they are moved apart by NOTIFICATION_GAP.
+# NOTIFICATION_TOLERANCE is how far its outline may be from the exact one: less than a tenth of a pixel on any phone.
+NOTIFICATION_SIZE = 24
+NOTIFICATION_MARK = 22
+NOTIFICATION_GAP = 1
+NOTIFICATION_TOLERANCE = 0.02
 
 HEADER = """<?xml version="1.0" encoding="utf-8"?>
 <!-- Made by branding/make_drawables.py. Change it there, or in the brand package. -->
@@ -153,6 +161,50 @@ def outline(path: str) -> list[tuple[float, float]]:
     return polygon
 
 
+def simplified(line: list[tuple[float, float]], tolerance: float) -> list[tuple[float, float]]:
+    """The fewest of the line's points that it needs to stay this close to all of them (Ramer-Douglas-Peucker)."""
+    (x1, y1), (x2, y2) = line[0], line[-1]
+    length = math.dist(line[0], line[-1])
+    distances = [abs((x2 - x1) * (y - y1) - (y2 - y1) * (x - x1)) / length for x, y in line]
+    farthest = max(range(len(line)), key=distances.__getitem__)
+    if distances[farthest] <= tolerance:
+        return [line[0], line[-1]]
+    return simplified(line[: farthest + 1], tolerance)[:-1] + simplified(line[farthest:], tolerance)
+
+
+def notification_drawable() -> str:
+    """Both ribbons are opaque: Android takes only the alpha, and a paler one looks switched off at this size."""
+    rear, front = (outline(ribbon.get("d")) for ribbon in mark("stable")[2])
+    left, right = min(x for x, _ in rear + front), max(x for x, _ in rear + front)
+    scale = NOTIFICATION_MARK / (right - left)
+    rear = [(x, y + NOTIFICATION_GAP / scale) for x, y in rear]
+    top, bottom = min(y for _, y in rear + front), max(y for _, y in rear + front)
+    paths = ""
+    for ribbon in (rear, front):
+        points = [
+            ((x - (left + right) / 2) * scale + NOTIFICATION_SIZE / 2, (y - (top + bottom) / 2) * scale + NOTIFICATION_SIZE / 2)
+            for x, y in ribbon
+        ]
+        # It is closed, so it is simplified in two halves, from its first point to the farthest one and back.
+        half = max(range(len(points)), key=lambda i: math.dist(points[0], points[i]))
+        points = simplified(points[: half + 1], NOTIFICATION_TOLERANCE)[:-1] + simplified(points[half:], NOTIFICATION_TOLERANCE)[:-1]
+        data = "L".join(f"{round(x, 2):g},{round(y, 2):g}" for x, y in points)
+        paths += f"""    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M{data}Z" />
+"""
+    return (
+        HEADER
+        + f"""<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="{NOTIFICATION_SIZE}dp"
+    android:height="{NOTIFICATION_SIZE}dp"
+    android:viewportWidth="{NOTIFICATION_SIZE}"
+    android:viewportHeight="{NOTIFICATION_SIZE}">
+{paths}</vector>
+"""
+    )
+
+
 def fill(image: list[list[float]], polygon: list[tuple[float, float]], opacity: float):
     """Adds how much of each pixel the polygon covers."""
     edges = list(zip(polygon, polygon[1:] + polygon[:1], strict=True))
@@ -212,7 +264,10 @@ def png(alpha: list[bytes]) -> bytes:
 
 def drawables() -> dict[str, str]:
     """All but the shadow, by their path in the app's sources."""
-    made = {"main/res/drawable/ic_launcher_mark.xml": mark_drawable("stable")}
+    made = {
+        "main/res/drawable/ic_launcher_mark.xml": mark_drawable("stable"),
+        "main/res/drawable/ic_notification.xml": notification_drawable(),
+    }
     for source_set, channel in CHANNELS.items():
         if mark_drawable(channel) != made["main/res/drawable/ic_launcher_mark.xml"]:
             raise ValueError(f"{channel} has a mark of its own, which the flavors cannot share")

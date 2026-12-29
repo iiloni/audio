@@ -93,9 +93,9 @@ One job each, all under `org.iloni.swell`.
 
 ## The brand
 
-- It is the name, the launcher icons, and the emerald that `SwellColors.kt` was computed from. Its colors themselves go into no screen and no role of the theme.
+- It is the name, the launcher and notification icons, and the emerald that `SwellColors.kt` was computed from. Its colors themselves go into no screen and no role of the theme.
 - `primary` is green in that scheme. What has to be told apart from it, such as the graph's ranges, takes `tertiary`, and a problem `error`.
-- `branding/make_drawables.py` makes all of `ic_launcher_*` from the brand package. Change them there (`branding/README.md`): `check` compares them.
+- `branding/make_drawables.py` makes `ic_notification` and all of `ic_launcher_*` from the brand package. Change them there (`branding/README.md`): `check` compares them.
 
 ## Swell Dev
 
