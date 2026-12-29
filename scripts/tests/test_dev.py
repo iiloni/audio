@@ -358,7 +358,7 @@ class DevTest(unittest.TestCase):
         for args, env in ((("--target", "slab"), {}), (("--target=R5",), {}), ((), {"ANDROID_SERIAL": "Slab One"})):
             with self.subTest(args=args, env=env):
                 self.log.unlink(missing_ok=True)
-                code, output = self.run_dev("android", *args, **env)
+                code, output = self.run_on_terminal("android", *args, **env)
                 self.assertEqual(code, 0, output)
                 self.assertEqual(self.logged(), self.steps())
 
