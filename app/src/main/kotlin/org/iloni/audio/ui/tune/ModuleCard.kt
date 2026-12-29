@@ -1,8 +1,11 @@
 package org.iloni.audio.ui.tune
 
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -44,6 +47,7 @@ import androidx.compose.ui.layout.Measurable
 import androidx.compose.ui.layout.MeasureResult
 import androidx.compose.ui.layout.MeasureScope
 import androidx.compose.ui.layout.MultiContentMeasurePolicy
+import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalInputModeManager
@@ -84,6 +88,8 @@ data class Fold(
 @Immutable
 data class OpenArea(
     val width: Dp = 0.dp,
+    /** At least what a card has there, in the list and on the way. */
+    val widest: Dp = width,
     /** How much bars cover at its foot if it goes on to the edges of the window. Null if there is a margin around it. */
     val toEdge: Dp? = null,
     /** What the toolbar has otherwise, which is away while a card is open. Null beside a rail, which stays. */
@@ -395,17 +401,50 @@ private fun HeadingText(
     val moving = fold.moving
     val focus = remember { FocusRequester() }
     KeepFocus(fold.isOpen, focus)
-    Row(
+    val interactions = remember { MutableInteractionSource() }
+    Box(
         modifier =
             modifier
                 .focusRequester(focus)
                 .clip(MaterialTheme.shapes.medium)
                 .clickable(
+                    interactionSource = interactions,
+                    indication = null,
                     onClickLabel =
                         stringResource(if (fold.isOpen) R.string.module_close else R.string.module_open),
                     role = Role.Button,
                 ) { fold.onChange(!fold.isOpen) }
                 .heightIn(min = 56.dp),
+        contentAlignment = Alignment.CenterStart,
+    ) {
+        Box(Modifier.matchParentSize().asWideAs(fold.area.widest).indication(interactions, LocalIndication.current))
+        HeadingRow(title, state, stateLines, moving)
+    }
+}
+
+/**
+ * Lets what follows be [width] wide, if that is more. For the ripple: when its surface changes size, as the heading does on
+ * the way, it goes on from the middle of the new one. This way it stays, and the heading only shows more of it. Both have the
+ * same left edge in every language, as that is where a tap is measured from.
+ */
+private fun Modifier.asWideAs(width: Dp): Modifier =
+    layout { part, constraints ->
+        // The least, as there is no most yet while the heading is asked how high it would like to be.
+        val height = constraints.minHeight
+        val placed = part.measure(Constraints.fixed(maxOf(constraints.minWidth, width.roundToPx()), height))
+        layout(constraints.minWidth, height) { placed.place(0, 0) }
+    }
+
+@Composable
+private fun HeadingRow(
+    title: String,
+    state: String,
+    stateLines: Int,
+    moving: OpenCard?,
+    modifier: Modifier = Modifier,
+) {
+    Row(
+        modifier = modifier,
         horizontalArrangement = Arrangement.spacedBy(GAP),
         verticalAlignment = Alignment.CenterVertically,
     ) {

@@ -180,7 +180,7 @@ internal fun TuneLayout(
                     else -> content
                 },
             toEdge = systemBottom.takeIf { isToEdge },
-        )
+        ).let { it.copy(widest = maxOf(it.width, content / arrangement.columns)) }
     val openBottom = if (isToEdge) 0.dp else systemBottom + MARGIN
 
     val cardScroll = rememberScrollState()

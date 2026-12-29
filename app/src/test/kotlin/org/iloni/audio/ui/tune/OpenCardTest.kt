@@ -5,6 +5,10 @@ import android.view.KeyEvent
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.OnBackPressedDispatcher
+import androidx.compose.foundation.IndicationNodeFactory
+import androidx.compose.foundation.LocalIndication
+import androidx.compose.foundation.interaction.InteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.runtime.Composable
@@ -15,6 +19,12 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.positionInRoot
+import androidx.compose.ui.node.DelegatableNode
+import androidx.compose.ui.node.GlobalPositionAwareModifierNode
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
@@ -47,9 +57,11 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.unit.width
 import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import kotlinx.coroutines.launch
 import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.ProcessingSettings
@@ -97,6 +109,8 @@ class OpenCardTest {
     private var window by mutableStateOf(COVER)
     private var isWide by mutableStateOf(false)
 
+    private val highlight = RecordedHighlight()
+
     private val windowInfo =
         object : WindowInfo {
             override val isWindowFocused = true
@@ -115,7 +129,11 @@ class OpenCardTest {
                 LocalDensity provides Density(LocalDensity.current.density, fontScale),
                 LocalWindowInfo provides windowInfo,
             ) {
-                AudioTheme { Box(Modifier.requiredSize(window)) { App() } }
+                AudioTheme {
+                    CompositionLocalProvider(LocalIndication provides highlight) {
+                        Box(Modifier.requiredSize(window)) { App() }
+                    }
+                }
             }
         }
     }
@@ -371,6 +389,36 @@ class OpenCardTest {
     }
 
     @Test
+    fun `the highlight of a tap has one surface all the way there and back, which covers the heading`() {
+        show()
+        listOf(COVER to false, UNFOLDED to true, UNFOLDED to false, COVER_ON_ITS_SIDE to true).forEach { (size, wide) ->
+            window = size
+            isWide = wide
+            compose.waitForIdle()
+            compose.mainClock.autoAdvance = false
+            val surfaces = mutableSetOf<Size>()
+            repeat(2) {
+                highlight.surface = null
+                title("Limiter").performTouchInput { down(centerLeft + Offset(20.dp.toPx(), 0f)) }
+                repeat(10) { nextFrame() }
+                title("Limiter").performTouchInput { up() }
+                repeat(SETTLED) {
+                    nextFrame()
+                    val surface = checkNotNull(highlight.surface)
+                    val heading = title("Limiter").fetchSemanticsNode()
+                    surfaces += surface.size
+                    assertEquals(heading.positionInRoot.x, surface.left, 1f)
+                    assertTrue("$surface over ${heading.size}", surface.width >= heading.size.width)
+                }
+            }
+            compose.mainClock.autoAdvance = true
+            assertList()
+            // A ripple that is under way starts anew from the middle of a surface that changes.
+            assertEquals("$surfaces", 1, surfaces.size)
+        }
+    }
+
+    @Test
     fun `it is one card that grows on the way`() {
         show()
         val from = title("Limiter").getUnclippedBoundsInRoot()
@@ -592,3 +640,29 @@ private val TITLES = listOf("AutoEq", "Graphic EQ", "Bass Tuner", "Band Dynamics
 
 private val BANDS =
     listOf("31 Hz", "62 Hz", "125 Hz", "250 Hz", "500 Hz", "1 kHz", "2 kHz", "4 kHz", "8 kHz", "16 kHz")
+
+/** In place of the ripple. Knows where the one that was pressed last is drawn. */
+private class RecordedHighlight : IndicationNodeFactory {
+    var surface: Rect? = null
+    private var pressed: Any? = null
+
+    override fun create(interactionSource: InteractionSource): DelegatableNode =
+        object : Modifier.Node(), GlobalPositionAwareModifierNode {
+            override fun onAttach() {
+                coroutineScope.launch {
+                    interactionSource.interactions.collect {
+                        if (it is PressInteraction.Press) pressed = interactionSource
+                    }
+                }
+            }
+
+            override fun onGloballyPositioned(coordinates: LayoutCoordinates) {
+                if (pressed !== interactionSource) return
+                surface = Rect(coordinates.positionInRoot(), coordinates.size.toSize())
+            }
+        }
+
+    override fun equals(other: Any?) = this === other
+
+    override fun hashCode() = System.identityHashCode(this)
+}
