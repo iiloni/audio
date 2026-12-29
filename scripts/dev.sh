@@ -195,11 +195,120 @@ static_checks() {
 # installer remove that app and its data. And always through adb with the device's serial, which
 # android_select_device exports as ANDROID_SERIAL: Gradle's install and connected tasks act on every
 # attached device, and uninstall the app after.
+
+# Takes no slot and waits for no memory: whoever runs this is waiting to try the app. The subshell gives
+# the build lock back before the install, and before --watch waits for a save.
+android_build() {
+    (
+        # With &&, as set -e does not count where the caller handles a failure.
+        lock_build && gradle ":app:assembleDev${1^}" "${@:2}"
+    )
+}
+
+android_apk() {
+    printf '%s\n' "$repo_root/app/build/outputs/apk/dev/$1/app-dev-$1.apk"
+}
+
+# Whether the path $1, as the watcher prints it, goes into devDebug.
+android_is_input() {
+    case ${1##*/} in
+        # What editors write beside a file: swap files, backups, and new versions before their rename.
+        .* | *~ | '#'*'#' | 4913 | *.tmp | *.tmp.* | *___jb_tmp___ | *___jb_old___) return 1 ;;
+    esac
+    case $1 in
+        ./app/src/test* | ./app/src/androidTest* | ./app/src/stable*) return 1 ;;
+        ./app/src/* | ./app/build.gradle.kts | ./build.gradle.kts | ./settings.gradle.kts) return 0 ;;
+        ./gradle.properties | ./gradle/libs.versions.toml | ./gradle/wrapper/*) return 0 ;;
+    esac
+    return 1
+}
+
+# Has inotifywait print each path that changes to descriptor 5, and returns once it sees every save.
+android_start_watcher() {
+    local line said='' ignored=(app/build build .gradle .kotlin .idea .git)
+    # Watching what a build writes could fill the pipe during one, and lose a save. inotifywait's --exclude
+    # only hides such changes. Its @ leaves a directory out, but not one that is created later.
+    (cd "$repo_root" && mkdir -p "${ignored[@]:0:4}")
+    # Bash has it ignore Ctrl+C, but its end is what wakes a `read` that began just as Ctrl+C came.
+    exec 5< <(trap - INT && cd "$repo_root" && exec inotifywait --monitor --recursive --format '%w%f' \
+        --event close_write,create,delete,move "${ignored[@]/#/@./}" . 2>&1)
+    android_watcher=$!
+    # Bash also runs this when SIGTERM or SIGHUP ends it.
+    trap 'kill "$android_watcher" 2>/dev/null || true' EXIT
+    # Gradle's client exits by itself on Ctrl+C, after which bash would go on without this.
+    trap 'echo; echo "Stopped watching."; exit 130' INT
+    while IFS= read -r line <&5; do
+        [[ $line != "Watches established." ]] || return 0
+        said+=$line$'\n'
+    done
+    printf '%s' "$said" >&2
+    echo "Could not watch the sources." >&2
+    return 1
+}
+
+# Waits for a save, and for the rest of a burst, but not for long if the changes never pause. Sets changed
+# to the first path. Fails once the watcher has ended.
+android_wait_for_save() {
+    local path limit=0 pause=()
+    changed=''
+    while [[ -z $changed ]] || ((SECONDS < limit)); do
+        IFS= read -r "${pause[@]}" path <&5 || break
+        if [[ $path != ./* ]]; then
+            # The watcher's own words, such as that it can't watch a new directory.
+            [[ $path == "Watching new directory "* ]] || printf '%s\n' "$path" >&2
+        elif [[ -z $changed ]] && android_is_input "$path"; then
+            changed=$path pause=(-t 0.3) limit=$((SECONDS + 3))
+        fi
+    done
+    [[ -n $changed ]]
+}
+
+# Builds, and installs and opens what is new. A failure is only reported, as the next save may mend it.
+android_reload() {
+    local apk
+    apk=$(android_apk debug)
+    if ! android_build debug "$@"; then
+        echo "The build failed." >&2
+        return 0
+    fi
+    # Asks the device, as another checkout may have installed its own build since.
+    if android_has_apk "$apk"; then
+        echo "The device has this very app, so it is not installed again."
+        # Opening it again could lose the screen that is being worked on.
+        ! $opened || return 0
+    else
+        echo "Installing Swell Dev (debug)."
+        if ! android_install "$apk"; then
+            echo "The install failed." >&2
+            return 0
+        fi
+    fi
+    android_launch
+    opened=true
+}
+
+# Never returns: it goes on until it is stopped.
+android_watch() {
+    local changed opened=false
+    # Before the first build, so that a save during it counts.
+    android_start_watcher
+    while :; do
+        # An adb server that this starts would keep the watcher's pipe open.
+        android_reload "$@" 5<&-
+        echo "Waiting for the next save. Ctrl+C stops."
+        android_wait_for_save || break
+        echo "Changed: ${changed#./}"
+    done
+    echo "The watcher ended, so saves are no longer seen." >&2
+    exit 1
+}
+
 android() {
-    local target='' type=debug gradle_args=()
+    local target='' type=debug watch=false gradle_args=()
     while (($#)); do
         case $1 in
             --static) type=release ;;
+            --watch) watch=true ;;
             --target | --target=*)
                 if [[ $1 == --target ]]; then
                     shift
@@ -216,17 +325,21 @@ android() {
         esac
         (($# == 0)) || shift
     done
+    if $watch && [[ $type == release ]]; then
+        echo "--watch builds devDebug only; leave out --static." >&2
+        return 2
+    fi
+    if $watch && ! command -v inotifywait >/dev/null; then
+        echo "--watch needs inotifywait; install inotify-tools." >&2
+        return 1
+    fi
     require_toolchain
     android_select_device "$target"
 
-    # Takes no slot and waits for no memory: whoever runs this is waiting to try the app. The subshell
-    # gives the build lock back before the install.
-    (
-        lock_build
-        gradle ":app:assembleDev${type^}" "${gradle_args[@]}"
-    )
+    ! $watch || android_watch "${gradle_args[@]}"
+    android_build "$type" "${gradle_args[@]}"
     echo "Installing Swell Dev ($type)."
-    android_install "$repo_root/app/build/outputs/apk/dev/$type/app-dev-$type.apk"
+    android_install "$(android_apk "$type")"
     android_launch
 }
 
@@ -306,14 +419,16 @@ Usage: ./scripts/dev.sh <command>
                        key. stableRelease is unsigned unless ANDROID_KEYSTORE_PATH,
                        ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
                        SWELL_VERSION_CODE and SWELL_VERSION_NAME are set
-  android [--target <device>] [--static] [gradle args]
+  android [--target <device>] [--static | --watch] [gradle args]
                        Build Swell Dev, install it on the device named by --target or
                        ANDROID_SERIAL, and open it. A name is a serial, the start of one, or
                        part of the model's name. Without one, a person at a terminal gets the
                        only phone or is asked, and an agent an error. It sends only what
                        changed if it can, and shows the progress for a serial like <ip>:<port>.
                        --static builds the optimized devRelease, which replaces devDebug and
-                       keeps its data
+                       keeps its data. --watch keeps running, and builds, installs and opens
+                       the app again each time a source or Gradle file is saved, until Ctrl+C.
+                       It needs inotifywait (inotify-tools)
 
 ANDROID_HOME defaults to ~/Android/Sdk. JDK 21 or newer is required.
 

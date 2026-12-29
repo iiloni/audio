@@ -58,7 +58,7 @@ These steps are the owner's. An agent does none of them without specific approva
    mkdir -p ~/.local/share/swell-signing
    keytool -genkeypair -storetype PKCS12 \
      -keystore ~/.local/share/swell-signing/release.keystore \
-     -alias swell-signing -dname 'CN=Swell' \
+     -alias swell -dname 'CN=Swell' \
      -keyalg RSA -keysize 3072 -validity 10000
    ```
 
@@ -78,7 +78,7 @@ These steps are the owner's. An agent does none of them without specific approva
    | --- | --- |
    | `ANDROID_KEYSTORE_BASE64` | The keystore file, as Base64 |
    | `ANDROID_KEYSTORE_PASSWORD` | The password |
-   | `ANDROID_KEY_ALIAS` | `swell-signing` |
+   | `ANDROID_KEY_ALIAS` | `swell` |
    | `ANDROID_KEY_PASSWORD` | The same password again: a PKCS12 file has only one |
 
 4. **Protect the tags:** *Settings › Rules › Rulesets › New tag ruleset*, active, for the pattern `v*`, with *Restrict updates* and *Restrict deletions*. Leave

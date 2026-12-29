@@ -40,6 +40,11 @@ same worktree, and gives that lock back before it installs. `format` does not qu
 
 This is `scripts/android-device.sh`, one of the files that `foundation.json` lists: copies from `iiloni/foundation`, never edited here.
 
+With `--watch`, which is `dev.sh`'s own, it keeps running, and builds, installs and opens the app again each time a file that goes into Swell
+Dev is saved, until Ctrl+C. It keeps the device it began with. A failed build or install is reported, and an app that the device already has is
+not installed again. It holds no lock while it waits for a save, so it can stay open. It needs `inotifywait` (`inotify-tools`), and does not
+go with `--static`.
+
 ## Memory
 
 A run also waits until there is memory for its build (`scripts/build-memory.py`).
