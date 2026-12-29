@@ -64,18 +64,15 @@ internal class GraphStyle(
     /** From the foot of the graph to that of the plot. */
     val belowPlot: Dp get() = with(density) { footer.toDp() }
 
-    fun layout(
-        size: Size,
-        gainSpanDb: Float,
-    ) = GraphLayout(
-        origin = Offset(gutter, header),
-        scale =
-            GraphScale(
-                width = (size.width - 2 * gutter).coerceAtLeast(1f),
-                height = (size.height - header - footer).coerceAtLeast(1f),
-                gainSpanDb = gainSpanDb,
-            ),
-    )
+    fun layout(size: Size) =
+        GraphLayout(
+            origin = Offset(gutter, header),
+            scale =
+                GraphScale(
+                    width = (size.width - 2 * gutter).coerceAtLeast(1f),
+                    height = (size.height - header - footer).coerceAtLeast(1f),
+                ),
+        )
 }
 
 @Composable
@@ -352,7 +349,7 @@ private fun DrawScope.drawGainLabels(
     scale: GraphScale,
 ) {
     for (quarter in 0..QUARTERS) {
-        val label = style.gainLabel(scale.gainSpanDb * (1 - 2f * quarter / QUARTERS))
+        val label = style.gainLabel(GraphScale.GAIN_SPAN_DB * (1 - 2f * quarter / QUARTERS))
         val text = style.measurer.measure(label, style.small)
         val y = scale.height * quarter / QUARTERS - text.size.height / 2
         drawText(text, style.curve, Offset(scale.width + LABEL_GAP.toPx(), y))

@@ -1,10 +1,12 @@
 package org.iloni.swell.ui.tune
 
 import androidx.compose.ui.geometry.Offset
+import org.iloni.swell.dsp.AutoEqSettings
 import org.iloni.swell.dsp.BassTunerSettings
 import org.iloni.swell.dsp.GraphicEqPreset
 import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingSettings
+import org.iloni.swell.dsp.autoEqCurve
 import org.iloni.swell.dsp.dynamicsOf
 import org.iloni.swell.dsp.range
 import org.junit.Assert.assertEquals
@@ -32,15 +34,15 @@ class GraphDragTest {
         assertEquals(0f, scale.x(20.0), 1e-3f)
         assertEquals(300f, scale.x(20_000.0), 1e-3f)
         assertEquals(1_234.0, scale.frequencyHz(scale.x(1_234.0)), 0.1)
-        assertEquals(scale.levelY(-18f), scale.gainY(6f), 1e-3f)
+        assertEquals(scale.levelY(-18f), scale.gainY(12f), 1e-3f)
         assertEquals(scale.levelY(-36f), scale.gainY(0f), 1e-3f)
     }
 
     @Test
-    fun `the gain scale is as narrow as the curve allows`() {
-        assertEquals(12f, GraphScale.gainSpanFor(floatArrayOf(0f, -3f)))
-        assertEquals(18f, GraphScale.gainSpanFor(floatArrayOf(2f, -12.5f)))
-        assertEquals(84f, GraphScale.gainSpanFor(floatArrayOf(-84f)))
+    fun `a point beyond the scale can be held at the edge, where it is drawn`() {
+        val far = ProcessingSettings(autoEq = AutoEqSettings(curve = autoEqCurve { -40f }))
+        val held = handleAt(70.0, true, GraphMode.Equalizer, y = 355f, settings = far, canGrabAnywhere = false)
+        assertEquals(GraphHandle.EqBand(1), held)
     }
 
     @Test
@@ -91,7 +93,7 @@ class GraphDragTest {
         val start = settings.copy(bassTuner = BassTunerSettings(gainDb = 6f))
         val change = dragged(start, GraphHandle.EqBand(3), Offset(40f, -60f), scale)
 
-        assertEquals(4f, change(start).graphicEq.gainsDb[3])
+        assertEquals(8f, change(start).graphicEq.gainsDb[3])
         assertEquals(1, change(start).graphicEq.gainsDb.count { it != 0f })
         // Past the end of what it can be.
         val far = dragged(start, GraphHandle.EqBand(3), Offset(0f, 900f), scale)

@@ -13,7 +13,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -49,7 +48,7 @@ internal class GraphCurves(
         }
 
     /** [gainsDb] as parts of what the graph has room for, up or down. */
-    fun heights(spanDb: Float) = FloatArray(gainsDb.size) { gainsDb[it] / spanDb }
+    val heights = FloatArray(gainsDb.size) { gainsDb[it] / GraphScale.GAIN_SPAN_DB }
 
     /** What brings a level from before the effect to where Band Dynamics compares it with its thresholds. */
     val gainBeforeDynamicsDb: (Double) -> Float = { hz -> plan?.gainBeforeDynamicsDb(hz) ?: 0f }
@@ -107,12 +106,8 @@ internal fun FrequencyGraph(
 ) {
     val curves = remember(settings, plan) { GraphCurves(settings, plan) }
     var held by remember { mutableStateOf<GraphHandle?>(null) }
-    // The scale stays as it is under a finger, which would otherwise lose what it holds.
-    val span = remember { mutableFloatStateOf(0f) }
-    if (held == null) span.floatValue = GraphScale.gainSpanFor(curves.gainsDb)
-    val heights = remember(curves, span.floatValue) { curves.heights(span.floatValue) }
     // Before this is drawn, so that the new curve is not seen for a moment first.
-    SideEffect { line.aimAt(heights, profileKey) }
+    SideEffect { line.aimAt(curves.heights, profileKey) }
     val style = rememberGraphStyle()
     val spectrum = rememberGraphSpectrum(frame)
     val paths = remember { GraphPaths() }
@@ -131,7 +126,7 @@ internal fun FrequencyGraph(
         GraphDrags(
             settings = settings,
             mode = mode,
-            layout = { size -> style.layout(size, span.floatValue) },
+            layout = style::layout,
             canGrabAnywhere = canGrabAnywhere,
             actions = actions,
             onHold = { held = it },
@@ -149,7 +144,7 @@ internal fun FrequencyGraph(
     ) {
         Canvas(Modifier.matchParentSize()) {
             spectrum.observe()
-            val layout = style.layout(size, span.floatValue)
+            val layout = style.layout(size)
             drawGraph(style, layout, paths, curves, line, mode, spectrum, held, label, caution)
         }
         if (onTurnSpectrumOn != null) SpectrumOffer(onTurnSpectrumOn, Modifier.padding(bottom = style.belowPlot))

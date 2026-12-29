@@ -9,13 +9,12 @@ import kotlin.math.pow
 /**
  * Where frequencies and levels are in a graph of this size, in pixels from its top left.
  *
- * Levels in dBFS go from 0 at the top to [LOWEST_LEVEL_DB]. Gains have their 0 in the middle and [gainSpanDb] on either side.
+ * Levels in dBFS go from 0 at the top to [LOWEST_LEVEL_DB]. Gains have their 0 in the middle and [GAIN_SPAN_DB] on either side.
  * Both are quarters of the height at the same lines.
  */
 data class GraphScale(
     val width: Float,
     val height: Float,
-    val gainSpanDb: Float = GAIN_SPANS_DB.first(),
 ) {
     fun x(frequencyHz: Double): Float = (width * ln(frequencyHz / LOW_HZ) / ln(HIGH_HZ / LOW_HZ)).toFloat()
 
@@ -28,24 +27,23 @@ data class GraphScale(
 
     fun levelsOver(dy: Float): Float = LOWEST_LEVEL_DB * dy / height
 
-    fun gainY(gainDb: Float): Float = lineY(gainDb / gainSpanDb)
+    fun gainY(gainDb: Float): Float = lineY(gainDb / GAIN_SPAN_DB)
 
-    /** Where a gain is that is this [part] of [gainSpanDb]. */
+    /** Where a gain is that is this [part] of [GAIN_SPAN_DB]. */
     fun lineY(part: Float): Float = height / 2 * (1 - part)
 
-    fun gainsOver(dy: Float): Float = -2 * gainSpanDb * dy / height
+    fun gainsOver(dy: Float): Float = -2 * GAIN_SPAN_DB * dy / height
 
     companion object {
         const val LOW_HZ = 20.0
         const val HIGH_HZ = 20_000.0
         const val LOWEST_LEVEL_DB = -72f
-        private val GAIN_SPANS_DB = listOf(12f, 18f, 24f, 36f, 48f, 60f, 84f)
 
-        /** The narrowest span that has all of [gainsDb]. */
-        fun gainSpanFor(gainsDb: FloatArray): Float {
-            val highest = gainsDb.maxOfOrNull { abs(it) } ?: 0f
-            return GAIN_SPANS_DB.find { it >= highest } ?: GAIN_SPANS_DB.last()
-        }
+        /**
+         * The same for every curve, so that two can be compared by eye. The graphic equalizer and Bass Tuner together get this
+         * far, and so do all but about 1 in 80 of the catalog's curves. What goes further runs along the edge.
+         */
+        const val GAIN_SPAN_DB = 24f
     }
 }
 
