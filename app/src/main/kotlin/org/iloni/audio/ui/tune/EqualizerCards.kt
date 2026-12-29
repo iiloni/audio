@@ -139,6 +139,14 @@ fun GraphicEqCard(
         changed(change)
         actions.onDone()
     }
+    var isImporting by rememberSaveable { mutableStateOf(false) }
+    // The last time that Custom was replaced, for as long as nothing else has changed.
+    var replaced by remember { mutableStateOf<ReplacedCustom?>(null) }
+
+    fun replaceCustom(gainsDb: List<Float>) {
+        replaced = ReplacedCustom(settings, settings.replacingCustom(gainsDb))
+        set { it.replacingCustom(gainsDb) }
+    }
 
     ModuleCard(
         title = stringResource(R.string.graphic_eq_title),
@@ -167,7 +175,21 @@ fun GraphicEqCard(
                 val label = if (areBandsShown) R.string.graphic_eq_bands_hide else R.string.graphic_eq_bands_show
                 Text(stringResource(label))
             }
-            ReplaceCustom(shown, onSet = ::set)
+            if (areBandsShown) {
+                TextButton(onClick = { isImporting = true }, enabled = settings.isOn) {
+                    Text(stringResource(R.string.band_import))
+                }
+            }
+            ReplaceCustom(
+                settings = shown,
+                replaced = replaced,
+                onReplace = { replaceCustom(shown.gainsDb) },
+                onUndo = { before ->
+                    replaced = null
+                    set { before.copy(isOn = it.isOn) }
+                },
+                onOver = { replaced = null },
+            )
         }
         AnimatedVisibility(visible = areBandsShown) {
             DisposableEffect(Unit) { onDispose { began = null } }
@@ -191,35 +213,41 @@ fun GraphicEqCard(
             }
         }
     }
+    if (isImporting) {
+        BandImportSheet(
+            customDb = settings.customDb,
+            onImport = ::replaceCustom,
+            onDismissRequest = { isImporting = false },
+        )
+    }
 }
+
+/** What the graphic equalizer was [before] Custom was replaced, and right [after]. */
+private data class ReplacedCustom(
+    val before: GraphicEqSettings,
+    val after: GraphicEqSettings,
+)
 
 /**
  * Saves the edited gains of a preset as Custom. There only while that would replace something, and then in the same place to
- * take it back, until something else is changed.
+ * take it back, until something else is changed. An import is taken back here too.
  */
 @Composable
 private fun ReplaceCustom(
     settings: GraphicEqSettings,
-    onSet: ((GraphicEqSettings) -> GraphicEqSettings) -> Unit,
+    replaced: ReplacedCustom?,
+    onReplace: () -> Unit,
+    onUndo: (before: GraphicEqSettings) -> Unit,
+    onOver: () -> Unit,
 ) {
-    // From before Custom was replaced, for as long as nothing else has changed.
-    var replaced by remember { mutableStateOf<GraphicEqSettings?>(null) }
-    val before = replaced?.copy(isOn = settings.isOn)
-    val canUndo = before != null && settings == before.replacingCustom()
+    val before = replaced?.before?.copy(isOn = settings.isOn)
+    val canUndo = replaced != null && settings != before && settings == replaced.after.copy(isOn = settings.isOn)
     // The tap is not in the settings yet while they are still those from before.
-    val isOver = before != null && !canUndo && settings != before
-    LaunchedEffect(isOver) { if (isOver) replaced = null }
+    val isOver = replaced != null && !canUndo && settings != before
+    LaunchedEffect(isOver) { if (isOver) onOver() }
     if (!canUndo && !settings.canReplaceCustom) return
     FilledTonalButton(
-        onClick = {
-            if (canUndo) {
-                replaced = null
-                onSet { it.copy(preset = before.preset, customDb = before.customDb) }
-            } else {
-                replaced = settings
-                onSet { it.replacingCustom() }
-            }
-        },
+        onClick = { if (canUndo && before != null) onUndo(before) else onReplace() },
         enabled = settings.isOn,
         contentPadding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight),
     ) {

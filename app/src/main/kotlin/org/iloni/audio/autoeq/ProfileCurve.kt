@@ -17,5 +17,5 @@ fun AutoEqCurve.forProfile(fileName: String?): AutoEqSettings =
     AutoEqSettings(curve = toEqCurve(), reference = fileName?.let { CurveReference(it) })
 
 /** Files may go lower than the effect: older ones of AutoEq's begin with -84 dB at 10 Hz. */
-private fun AutoEqCurve.toEqCurve() =
+internal fun AutoEqCurve.toEqCurve() =
     EqCurve(points.map { EqPoint(it.frequencyHz, it.gainDb.coerceIn(EqPoint.GAIN_RANGE_DB)) })
