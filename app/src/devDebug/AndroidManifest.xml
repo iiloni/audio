@@ -1,5 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The temporary hardware test tool (AUD-7). It is only in devDebug: delete src/devDebug and src/testDevDebug to remove it. -->
+<!--
+    Tools that are only in devDebug: the demo of the updater, and the temporary hardware test tool (AUD-7). To remove that, delete
+    the probe packages in src/devDebug and src/testDevDebug, and all else in this file.
+-->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
@@ -22,6 +25,19 @@
     </queries>
 
     <application>
+        <!-- Audio Dev has no updates, so this shows what Audio does. It reads nothing from its intent, and never goes online. -->
+        <activity
+            android:name=".updates.UpdatesDemoActivity"
+            android:exported="true"
+            android:label="Audio updates demo"
+            android:launchMode="singleTask"
+            android:taskAffinity="org.iloni.audio.updates">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
         <!-- Anyone may open it, so it reads nothing from its intent. -->
         <activity
             android:name=".probe.ProbeActivity"
