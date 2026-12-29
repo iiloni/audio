@@ -83,7 +83,10 @@ class BandConversionTest {
     fun `smooth shapes are met closely`() {
         for (count in listOf(15, 31)) {
             val v = spreadOf(count) { abs(it) * 1.6 - 3 }
-            assertTrue("V of $count: ${v.errorsOf(v.toTenBands().gainsDb)}", v.errorsOf(v.toTenBands().gainsDb).first < 0.8)
+            assertTrue(
+                "V of $count: ${v.errorsOf(v.toTenBands().gainsDb)}",
+                v.errorsOf(v.toTenBands().gainsDb).first < 0.8,
+            )
             val round = spreadOf(count) { -5 * cos(it / 5 * Math.PI) }
             assertTrue("Round V of $count", round.errorsOf(round.toTenBands().gainsDb).first < 0.5)
         }
@@ -100,11 +103,20 @@ class BandConversionTest {
             val sampled = GraphicEqSettings.CENTERS_HZ.map { peak.gainAtDb(it.toDouble()).toFloat() }
             val averaged =
                 GraphicEqSettings.CENTERS_HZ.map { center ->
-                    heard.filter { abs(log2(it / center)) <= 0.5 }.map(peak::gainAtDb).average().toFloat()
+                    heard
+                        .filter { abs(log2(it / center)) <= 0.5 }
+                        .map(peak::gainAtDb)
+                        .average()
+                        .toFloat()
                 }
             val (largest, mean) = peak.errorsOf(fitted)
             assertTrue("$largest", largest < 10)
-            for (other in listOf(sampled, averaged)) assertTrue("$fitted, $other", mean <= peak.errorsOf(other).second + 0.01)
+            for (other in listOf(sampled, averaged)) {
+                assertTrue(
+                    "$fitted, $other",
+                    mean <= peak.errorsOf(other).second + 0.01,
+                )
+            }
         }
     }
 

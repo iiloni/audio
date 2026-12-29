@@ -137,10 +137,20 @@ object BandListParser {
             // The last one may be followed by a separator too.
             if (values.isEmpty() && index < parts.lastIndex) return BandListResult.Failure(BandListError.Missing(at))
             for (value in values) {
-                val quoted = GraphicEqParser.excerpt(value)
-                if (!number.matches(value)) return BandListResult.Failure(BandListError.NotANumber(gains.size + 1, quoted))
-                val gainDb = value.toFloat()
-                if (gainDb !in GAINS_DB) return BandListResult.Failure(BandListError.OutOfRange(gains.size + 1, quoted))
+                val gainDb = if (number.matches(value)) value.toFloat() else null
+                if (gainDb == null || gainDb !in GAINS_DB) {
+                    val quoted = GraphicEqParser.excerpt(value)
+                    val next = gains.size + 1
+                    return BandListResult.Failure(
+                        if (gainDb ==
+                            null
+                        ) {
+                            BandListError.NotANumber(next, quoted)
+                        } else {
+                            BandListError.OutOfRange(next, quoted)
+                        },
+                    )
+                }
                 // Turns -0 into 0, which are not equal in a list.
                 gains += gainDb + 0f
             }
@@ -155,13 +165,20 @@ object BandListParser {
             text.replace("\r\n", "\n").forEach { char ->
                 when {
                     char == '\n' || char == '\r' -> append('\n')
+
                     char.isWhitespace() -> append(' ')
+
                     // Marks for the direction of text, and the one that some files begin with.
                     char.category == CharCategory.FORMAT -> Unit
+
                     char == '\u2212' || char == '\u2013' -> append('-')
+
                     char == '\u066B' -> append('.')
+
                     char == '\u060C' -> append(',')
+
                     char == '\u061B' -> append(';')
+
                     else -> append(char.digitToIntOrNull()?.digitToChar() ?: char)
                 }
             }

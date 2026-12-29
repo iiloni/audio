@@ -34,18 +34,28 @@ data class BandSpread(
         fun assumedFor(count: Int): BandSpread =
             when (count) {
                 // Two octaves apart, with 1 kHz in the middle.
-                5 -> BandSpread(63f, 16_000f)
+                5 -> {
+                    BandSpread(63f, 16_000f)
+                }
 
                 // An octave apart, like our ten without the lowest.
-                9 -> BandSpread(63f, 16_000f)
+                9 -> {
+                    BandSpread(63f, 16_000f)
+                }
 
                 // Two thirds of an octave apart.
-                15 -> BandSpread(25f, 16_000f)
+                15 -> {
+                    BandSpread(25f, 16_000f)
+                }
 
                 // A third of an octave apart.
-                30 -> BandSpread(25f, 20_000f)
+                30 -> {
+                    BandSpread(25f, 20_000f)
+                }
 
-                31 -> BandSpread(20f, 20_000f)
+                31 -> {
+                    BandSpread(20f, 20_000f)
+                }
 
                 // Each band has an equal share of what can be heard and is in its middle, as the 15 are.
                 else -> {

@@ -53,7 +53,8 @@ class BandImportTest {
 
     private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction())
 
-    private fun says(text: String) = compose.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
+    private fun says(text: String) =
+        compose.onNodeWithText(text, substring = true).performScrollTo().assertIsDisplayed()
 
     private fun enter(text: String) = field.performTextReplacement(text)
 

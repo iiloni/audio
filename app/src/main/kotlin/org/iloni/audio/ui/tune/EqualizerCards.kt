@@ -25,6 +25,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
@@ -254,7 +255,8 @@ private fun ReplaceCustom(
     val canUndo = replaced != null && settings != before && settings == replaced.after.copy(isOn = settings.isOn)
     // The tap is not in the settings yet while they are still those from before.
     val isOver = replaced != null && !canUndo && settings != before
-    LaunchedEffect(isOver) { if (isOver) onOver() }
+    val currentOnOver by rememberUpdatedState(onOver)
+    LaunchedEffect(isOver) { if (isOver) currentOnOver() }
     if (!canUndo && !settings.canReplaceCustom) return
     FilledTonalButton(
         onClick = { if (canUndo && before != null) onUndo(before) else onReplace() },
