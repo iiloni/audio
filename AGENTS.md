@@ -15,7 +15,7 @@ changing architecture. If the spec or a decision no longer holds, update it in t
 | `scripts` | `dev.sh` (every build command), `worktree.sh`, `build-memory.py`, the CI gate, and their tests (`scripts/tests`). |
 | `foundation.json` | The files copied from `iiloni/foundation`, now `scripts/android-device.sh`. Never edit those here (`docs/rules/ci-releases.md`). |
 | `tools` | `autoeq-sync`, which makes the committed AutoEq catalog. Its README says how to update that. |
-| `branding` | The brand's sources, for the name and the launcher icons only, and what makes the icons' drawables from them. |
+| `branding` | The brand's sources, and what makes the launcher icons' drawables from them. |
 | `docs` | `spec.md` (the product and its DSP), `releases.md`, `decisions/` (ADRs), `rules/` (below). |
 
 The app's packages, each with one job, are listed in `docs/rules/app.md`.

@@ -58,7 +58,7 @@ One job each, all under `org.iloni.swell`. Those still empty hold a `.gitkeep`, 
 - Strings live in resources. Design for touch first: targets of at least 48 dp, primary controls at the bottom, edge-to-edge with
   window insets handled.
 - Colors, type, shapes and motion come from `MaterialTheme` inside `SwellTheme`: Material 3 Expressive, with dynamic color on by
-  default. No raw colors in a screen and no design system of our own.
+  default or Swell's own scheme (`SwellColors.kt`). No raw colors in a screen and no design system of our own.
 - `SwellApp` holds the place in the app, and `AppShell` puts the navigation and the profile button around it. A destination is a
   `DestinationScaffold`, which has no title, and `MainActivity` gives it to `SwellApp` with what it works on. A page inside a destination is a `PageScaffold`.
 - The status bar and the floating toolbar lie over the content. What scrolls takes the padding that the scaffold gives it inside of the scrolling, as `ScrollingColumn` does, and never around it.
@@ -92,7 +92,8 @@ One job each, all under `org.iloni.swell`. Those still empty hold a `.gitkeep`, 
 
 ## The brand
 
-- It is the name and the launcher icons, and nothing else: none of its colors go into a screen or the theme.
+- It is the name, the launcher icons, and the emerald that `SwellColors.kt` was computed from. Its colors themselves go into no screen and no role of the theme.
+- `primary` is green in that scheme. What has to be told apart from it, such as the graph's ranges, takes `tertiary`, and a problem `error`.
 - `branding/make_drawables.py` makes all of `ic_launcher_*` from the brand package. Change them there (`branding/README.md`): `check` compares them.
 
 ## Swell Dev

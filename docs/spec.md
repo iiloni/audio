@@ -17,12 +17,12 @@ Swell is a native Android app, without root, that replaces Wavelet for its owner
 | Dimension | Decision |
 | --- | --- |
 | Audience | Personal first, and clean enough for others to build and run. No push for the Play Store. |
-| Name | Swell, and Swell Dev for the development version. The brand gives the app this name and its launcher icons, and no colors (5.3). |
+| Name | Swell, and Swell Dev for the development version. The brand gives the app this name and its launcher icons, and a green to choose for the interface (5.3). |
 | License | MIT, clean-room: no GPL code. AOSP (Apache-2.0) may be read, and AutoEq's data (MIT) is bundled. |
 | Android | `minSdk` 34, `targetSdk` 37, `compileSdk` 37.2 |
 | Channels | `dev` and `stable`, installable side by side. No preview. |
 | Processing | `android.media.audiofx.DynamicsProcessing` and `Visualizer` only. No `MediaProjection`, no native engine, no root. |
-| Design | Material 3 Expressive, dynamic color on by default |
+| Design | Material 3 Expressive, with the wallpaper's colors by default or Swell's own |
 
 ### Target hardware
 
@@ -337,9 +337,11 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 ### 5.3 Look
 
-Dynamic color is on by default, with a choice of light, dark or system and a neutral fallback. The launcher icon has the brand's emerald
-in Swell and the owner's shared light blue in Swell Dev, and a layer for themed icons. That is all the brand has in the app: none of its colors are in the
-interface or the theme, and Swell Dev otherwise looks the same.
+The user chooses light, dark or system, and where the colors come from: **Material You**, from the wallpaper, which is the default, or **Swell**, a Material scheme
+computed from the emerald of the icon. Backups have that as `dynamicColor`, true for Material You. Swell Dev has the same emerald.
+
+The launcher icon has the brand's emerald in Swell and the owner's shared light blue in Swell Dev, and a layer for themed icons.
+Swell Dev otherwise looks the same.
 
 ### 5.4 Diagnostics
 

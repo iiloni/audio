@@ -2,12 +2,13 @@
 
 The name is **Swell**, and **Swell Dev** for the development version. `swell-brand/` is the package it came in, unchanged.
 
-**The app takes the name and the launcher icons from it, and nothing else.** Its colors never go into the interface or the theme, which are Material 3
-Expressive with dynamic color.
+**The app takes three things from it:** the name, the launcher icons, and one color to start from. The interface is Material 3 Expressive, in the wallpaper's colors or, if
+the user chooses Swell's, in a scheme that was computed from the emerald `#269E52`. That one is in `SwellColors.kt`, in both Swell and Swell Dev. No other color of the brand, and
+none of these values themselves, go into the interface or the theme.
 
 | From the package | Where it is used |
 | --- | --- |
-| `stable/`, emerald | Swell's launcher icon (`app/src/main/res`), and the icon in the repository's README |
+| `stable/`, emerald | Swell's launcher icon (`app/src/main/res`), the icon in the repository's README, and the seed of `SwellColors.kt` |
 | `dev/`, light blue, as in the owner's other apps | Swell Dev's launcher icon (`app/src/dev/res`) |
 | `shared/`, `specs/`, `tools/` | The mark that both are made from, its specification, and what makes the package's own files |
 | `preview/`, violet | Nowhere: this app has no preview channel |

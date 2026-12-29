@@ -103,7 +103,8 @@ fun SettingsScreen(
                 }
             }
         }
-        Look(state.appearance, actions)
+        ThemeGroup(state.appearance, actions)
+        ColorsGroup(state.appearance, actions)
         RowGroup(title = stringResource(R.string.spectrum_group)) {
             row { shapes ->
                 SwitchRow(
@@ -304,51 +305,70 @@ internal fun EnhancedDetection.text(): String =
     }
 
 @Composable
-private fun Look(
+private fun ThemeGroup(
     appearance: Appearance,
     actions: SettingsActions,
-) = Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-    RowGroup(modifier = Modifier.selectableGroup(), title = stringResource(R.string.theme_group)) {
-        ThemeMode.entries.forEach { mode ->
-            row { shapes ->
-                ThemeRow(mode, isChosen = mode == appearance.themeMode, { actions.onThemeMode(mode) }, shapes)
-            }
-        }
-    }
-    RowGroup {
+) = RowGroup(modifier = Modifier.selectableGroup(), title = stringResource(R.string.theme_group)) {
+    ThemeMode.entries.forEach { mode ->
         row { shapes ->
-            SwitchRow(
-                title = stringResource(R.string.dynamic_color),
-                isOn = appearance.useDynamicColor,
-                onChange = actions.onDynamicColor,
+            ChoiceRow(
+                title =
+                    stringResource(
+                        when (mode) {
+                            ThemeMode.System -> R.string.theme_system
+                            ThemeMode.Light -> R.string.theme_light
+                            ThemeMode.Dark -> R.string.theme_dark
+                        },
+                    ),
+                isChosen = mode == appearance.themeMode,
+                onClick = { actions.onThemeMode(mode) },
                 shapes = shapes,
-                text = stringResource(R.string.dynamic_color_text),
             )
         }
     }
 }
 
+@Composable
+private fun ColorsGroup(
+    appearance: Appearance,
+    actions: SettingsActions,
+) = RowGroup(modifier = Modifier.selectableGroup(), title = stringResource(R.string.colors_group)) {
+    row { shapes ->
+        ChoiceRow(
+            title = stringResource(R.string.colors_material_you),
+            isChosen = appearance.useDynamicColor,
+            onClick = { actions.onDynamicColor(true) },
+            shapes = shapes,
+            text = stringResource(R.string.colors_material_you_text),
+        )
+    }
+    row { shapes ->
+        ChoiceRow(
+            title = stringResource(R.string.colors_swell),
+            isChosen = !appearance.useDynamicColor,
+            onClick = { actions.onDynamicColor(false) },
+            shapes = shapes,
+            text = stringResource(R.string.colors_swell_text),
+        )
+    }
+}
+
+/** One of several, of which one is always chosen. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ThemeRow(
-    mode: ThemeMode,
+private fun ChoiceRow(
+    title: String,
     isChosen: Boolean,
     onClick: () -> Unit,
     shapes: ListItemShapes,
+    text: String? = null,
 ) = SegmentedListItem(
     selected = isChosen,
     onClick = onClick,
     shapes = shapes,
     colors = ListItemDefaults.segmentedColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+    supportingContent = text?.let { { Text(it) } },
     trailingContent = { if (isChosen) Icon(painterResource(R.drawable.ic_check), contentDescription = null) },
 ) {
-    Text(
-        stringResource(
-            when (mode) {
-                ThemeMode.System -> R.string.theme_system
-                ThemeMode.Light -> R.string.theme_light
-                ThemeMode.Dark -> R.string.theme_dark
-            },
-        ),
-    )
+    Text(title)
 }

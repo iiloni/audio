@@ -228,8 +228,11 @@
     <string name="theme_system">Follow system</string>
     <string name="theme_light">Light</string>
     <string name="theme_dark">Dark</string>
-    <string name="dynamic_color">Wallpaper colors</string>
-    <string name="dynamic_color_text">Match your wallpaper, or use neutral colors when off.</string>
+    <string name="colors_group">Colors</string>
+    <string name="colors_material_you">Material You</string>
+    <string name="colors_material_you_text">Matches your wallpaper</string>
+    <string name="colors_swell">Swell</string>
+    <string name="colors_swell_text">The app\'s own green</string>
     <string name="spectrum_group">Spectrum</string>
     <string name="spectrum_fill">Fill graph height</string>
     <string name="spectrum_fill_off">Shows how loud the sound really is.</string>

@@ -11,6 +11,7 @@ import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -167,7 +168,8 @@ class SettingsScreenTest {
 
         row("Dark").assertIsSelected()
         row("Light").performClick()
-        row("Wallpaper colors").assertIsOn().performClick()
+        row("Material You").assertIsSelected()
+        row("Swell").assertIsNotSelected().performClick()
         row("Legacy Mode").assertIsOff().performClick()
         row("Fill graph height").assertIsOff().performClick()
         row("Save backup").performClick()

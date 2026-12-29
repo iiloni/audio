@@ -19,6 +19,6 @@ enum class ThemeMode {
 /** How the app looks, by the user's choice. */
 data class Appearance(
     val themeMode: ThemeMode = ThemeMode.System,
-    /** The wallpaper's colors, rather than the neutral ones. */
+    /** The wallpaper's colors, rather than Swell's own. */
     val useDynamicColor: Boolean = true,
 )

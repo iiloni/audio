@@ -9,7 +9,7 @@ import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.platform.LocalContext
 
-/** Material 3 Expressive in the colors of the user's wallpaper, or neutral ones without [useDynamicColor]. */
+/** Material 3 Expressive in the colors of the user's wallpaper, or in Swell's own without [useDynamicColor]. */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SwellTheme(
@@ -22,8 +22,8 @@ fun SwellTheme(
         when {
             useDynamicColor && isDark -> dynamicDarkColorScheme(context)
             useDynamicColor -> dynamicLightColorScheme(context)
-            isDark -> NeutralDarkColors
-            else -> NeutralLightColors
+            isDark -> SwellDarkColors
+            else -> SwellLightColors
         }
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
