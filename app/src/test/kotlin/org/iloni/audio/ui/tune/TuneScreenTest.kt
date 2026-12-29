@@ -141,7 +141,8 @@ class TuneScreenTest {
 
     private fun slider(name: String) =
         compose.onNode(
-            hasContentDescription(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
+            hasContentDescription(name, substring = true) and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
         )
 
     private fun number(name: String) = compose.onNode(hasContentDescription(name) and hasClickAction())

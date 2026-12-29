@@ -62,9 +62,26 @@ class ValueSpecTest {
                     value = next
                     steps++
                 }
-                assertTrue("$spec: $steps", steps in 10..130)
+                assertTrue("$spec: $steps", steps in 10..240)
             }
         }
+
+    @Test
+    fun `a step of a frequency is round, too small to miss a place by ear, and undone by one back`() {
+        assertEquals(105f, ValueSpec.Edge.next(100f, isUp = true))
+        assertEquals(98f, ValueSpec.Edge.next(100f, isUp = false))
+        assertEquals(1_050f, ValueSpec.Edge.next(1_013f, isUp = true))
+        assertEquals(1_000f, ValueSpec.Edge.next(1_013f, isUp = false))
+        for (spec in listOf(ValueSpec.Edge, ValueSpec.BassCutoff)) {
+            generateSequence(spec.range.start) { spec.next(it, isUp = true).takeIf { next -> next != it } }
+                .zipWithNext()
+                .forEach { (from, to) ->
+                    // A semitone is 5.9 percent.
+                    assertTrue("$from to $to", to / from <= 1.0501f)
+                    assertEquals("back from $to", from, spec.next(to, isUp = false))
+                }
+        }
+    }
 
     @Test
     fun `values are round`() {

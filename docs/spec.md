@@ -279,6 +279,11 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   a compact window has no such row, and none is added for it.
 - **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
   finger drags a point or a slider, the curve stays with the finger. With Android's setting that removes animations it changes at once.
+- **Every value has a minus and a plus button,** on either side of its number. A tap is one step. Holding repeats and speeds up, and counts as one change, as a drag does. The number can be tapped to type one.
+  - A step is 0.5 dB, 6 to 8 percent of a time or ratio, and less than a semitone of a frequency: 1 Hz up to 50 Hz, 2 up to 100, 5 up to 200, 10 up to 500, 20 up to 1 kHz and so on. A step back leads to where the last
+    one began. Arrow keys and screen readers have the same steps.
+  - The number is as wide for every value, so that no button moves away under a finger.
+  - Screen readers have one element for each value, its slider, which also opens the field for typing.
 - **From 600 dp, a toggle below the graph, at the end of the `Equalizer` / `Dynamics` row, gives it the full width,** with the cards under it. Side by side is the default.
   - The cards have as many columns as fit, up to three: two on an unfolded phone and an upright tablet, three on a tablet on its side. They are read one column after the
     other, in their usual order, and each always is in the same column, so opening one moves only those below it.

@@ -125,7 +125,10 @@ class TuneLayoutTest {
     private fun title(text: String) = compose.onNode(hasText(text) and hasClickAction())
 
     private fun slider(name: String) =
-        compose.onNode(hasContentDescription(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        compose.onNode(
+            hasContentDescription(name, substring = true) and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
+        )
 
     private fun boundsOf(title: String) = title(title).getUnclippedBoundsInRoot()
 
