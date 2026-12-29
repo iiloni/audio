@@ -10,7 +10,6 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -62,6 +61,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import org.iloni.audio.R
+import org.iloni.audio.ui.WrappingRow
 import org.iloni.audio.ui.hasRail
 
 /**
@@ -282,7 +282,7 @@ private fun NewOutputCard(
                     stringResource(if (canBind) R.string.new_output_text else R.string.new_output_text_no_profiles),
                 style = MaterialTheme.typography.bodyMedium,
             )
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WrappingRow {
                 // Material's narrower padding, with which both fit beside each other.
                 val padding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
                 if (canBind) {

@@ -294,6 +294,8 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - Without a Custom, choosing it saves what is heard now.
   - What is selected is stored, and not found by comparing gains. So a Custom may equal a preset, and a preset that gets other values in a later version changes no profile: one that has the old values keeps
     them, shown as edited.
+- **The cards have no help text,** as it would take the height that the controls need. The line below a card's title says what the module is set to, open or folded: "Off", "Flat", "Above -6 dB". On an open card
+  a help button beside the title opens a dialog that says what the module does and then what each control does. Band Dynamics has one for all its ranges. Only warnings, errors and current values are on the card itself.
 - With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.
 - Orientation and aspect ratio are never locked, as Android 17 ignores that on large screens.
 
