@@ -1,6 +1,7 @@
 package org.iloni.audio.ui
 
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -42,6 +43,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import kotlin.math.roundToInt
 
 /** From this width on, the navigation is a rail (docs/spec.md, 5.1). */
 private val RAIL_FROM = 600.dp
@@ -72,6 +75,9 @@ internal val LocalToolbarSpace = compositionLocalOf { 0.dp }
 /**
  * The navigation, the [powerButton] and the [profileButton] around a destination: a floating toolbar on compact windows, which the
  * content scrolls behind, and a rail from [RAIL_FROM] on. [content] is the same composition in both, so it keeps its state.
+ *
+ * @param isToolbarAway whether something in the destination has taken over the toolbar's place. The content goes on as if it
+ * were there, so that nothing else moves. A rail takes no height, and stays.
  */
 @Composable
 fun AppShell(
@@ -80,6 +86,7 @@ fun AppShell(
     powerButton: @Composable () -> Unit,
     profileButton: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    isToolbarAway: Boolean = false,
     content: @Composable () -> Unit,
 ) {
     val hasRail = hasRail()
@@ -89,7 +96,15 @@ fun AppShell(
             Scaffold(
                 modifier = Modifier.weight(1f),
                 bottomBar = {
-                    if (!hasRail) FloatingNavigation(destination, onDestinationChange, powerButton, profileButton)
+                    if (!hasRail) {
+                        val away by animateFloatAsState(
+                            if (isToolbarAway) 1f else 0f,
+                            MaterialTheme.motionScheme.defaultSpatialSpec(),
+                        )
+                        SlidDown({ away }) {
+                            FloatingNavigation(destination, onDestinationChange, powerButton, profileButton)
+                        }
+                    }
                 },
                 contentWindowInsets = WindowInsets(),
             ) { covered ->
@@ -108,8 +123,24 @@ fun AppShell(
 }
 
 /**
+ * Takes the same room wherever it is. Once it is all the way down it is not placed, so that it can neither be touched nor found
+ * by a screen reader. That needs a layout: a modifier which does not place what it is on leaves that where it was.
+ */
+@Composable
+private fun SlidDown(
+    share: () -> Float,
+    content: @Composable () -> Unit,
+) = Layout(content) { (part), constraints ->
+    val placed = part.measure(constraints)
+    layout(placed.width, placed.height) {
+        if (share() < 1f) placed.place(0, (placed.height * share()).roundToInt())
+    }
+}
+
+/**
  * Material's floating toolbar with a button beside it. Its own composable lets TalkBack collapse it, and this one is the only
- * way to the other destinations. It never hides either. Touches beside it reach the content.
+ * way to the other destinations. It only leaves for an open card in Tune, which has a way back. Touches beside it reach the
+ * content.
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable

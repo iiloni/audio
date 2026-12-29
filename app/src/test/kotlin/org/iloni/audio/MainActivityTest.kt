@@ -13,6 +13,7 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
@@ -38,6 +39,8 @@ import org.iloni.audio.data.ProfileId
 import org.iloni.audio.data.ThemeMode
 import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.routing.Connection
+import org.iloni.audio.ui.tune.isOpenCard
+import org.iloni.audio.ui.tune.openCard
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -238,7 +241,7 @@ class MainActivityTest {
     @Test
     fun `what is open on Tune outlasts unfolding and a new activity`() {
         awaitTune()
-        item("Limiter").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.openCard("Limiter")
         item("Dynamics").performClick()
 
         RuntimeEnvironment.setQualifiers("w750dp-h830dp")
@@ -252,13 +255,14 @@ class MainActivityTest {
 
     private fun assertPlaceOnTune() {
         item("Dynamics").assertIsOn()
-        item("Limiter").assert(expectValue(SemanticsProperties.StateDescription, "Expanded"))
-        item("Bass Tuner").assert(expectValue(SemanticsProperties.StateDescription, "Collapsed"))
+        item("Limiter").assertIsDisplayed().assert(isOpenCard)
+        item("Bass Tuner").assertIsNotDisplayed()
     }
 
     @Test
     fun `Tune changes the active profile, and what is stored`() {
         awaitTune()
+        compose.openCard("Graphic EQ")
         item("Bass boost").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
         val profiles = (compose.activity.application as AudioApplication).container.profiles

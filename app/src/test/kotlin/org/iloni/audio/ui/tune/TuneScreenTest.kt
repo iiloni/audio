@@ -2,13 +2,13 @@ package org.iloni.audio.ui.tune
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -23,6 +23,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.assertTouchHeightIsEqualTo
+import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
@@ -32,6 +34,7 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -55,7 +58,6 @@ import org.iloni.audio.dsp.EffectLimits
 import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.HeadroomSettings
-import org.iloni.audio.dsp.LimiterSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.RangeDynamics
 import org.iloni.audio.dsp.autoEqCurve
@@ -97,6 +99,7 @@ class TuneScreenTest {
     private var profile by mutableIntStateOf(1)
     private var frame by mutableStateOf<SpectrumFrame?>(null)
     private var isSpectrumOn by mutableStateOf(true)
+    private var isGraphWide by mutableStateOf(false)
     private var changes = 0
     private var stored = 0
     private val asked = mutableListOf<String>()
@@ -114,42 +117,51 @@ class TuneScreenTest {
             onCreateProfile = { asked += "create" },
         )
 
-    private fun show(fontScale: Float = 1f) =
-        compose.setContent {
-            CompositionLocalProvider(LocalDensity provides Density(LocalDensity.current.density, fontScale)) {
-                AudioTheme {
-                    Box {
-                        TuneScreen(
-                            state =
-                                other ?: TuneState.Editable(
-                                    settings,
-                                    settings.plan(certain48, limits),
-                                    limits,
-                                    profileKey = profile,
-                                ),
-                            actions = actions,
-                            isSpectrumOn = isSpectrumOn,
-                            onTurnSpectrumOn = { asked += "spectrum" },
-                            frame = { frame },
-                            isGraphWide = false,
-                            onGraphWideChange = {},
-                        )
-                    }
+    private fun show(fontScale: Float = 1f) = show(compose::setContent, fontScale)
+
+    private fun show(
+        setContent: (@Composable () -> Unit) -> Unit,
+        fontScale: Float? = 1f,
+    ) = setContent {
+        val density = LocalDensity.current
+        CompositionLocalProvider(LocalDensity provides Density(density.density, fontScale ?: density.fontScale)) {
+            AudioTheme {
+                Box {
+                    TuneScreen(
+                        state =
+                            other ?: TuneState.Editable(
+                                settings,
+                                settings.plan(certain48, limits),
+                                limits,
+                                profileKey = profile,
+                            ),
+                        actions = actions,
+                        isSpectrumOn = isSpectrumOn,
+                        onTurnSpectrumOn = { asked += "spectrum" },
+                        frame = { frame },
+                        isGraphWide = isGraphWide,
+                        onGraphWideChange = {},
+                    )
                 }
             }
         }
+    }
 
     private val graph get() = compose.onNodeWithContentDescription("Frequency graph, 20 Hz", substring = true)
 
-    private fun title(text: String) = compose.onNode(hasText(text) and hasClickAction())
+    private fun title(text: String) = compose.onNode(hasText(text) and isCardHeading)
 
     /** Not a card's heading, which can say the same: which preset is chosen. */
-    private fun button(text: String) =
-        compose.onNode(hasText(text) and hasClickAction() and !says("Expanded") and !says("Collapsed"))
+    private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction() and !isCardHeading)
+
+    private fun open(module: String) = compose.openCard(module)
+
+    private val importButton get() = compose.onNodeWithContentDescription("Import values")
 
     private fun slider(name: String) =
         compose.onNode(
-            hasContentDescription(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
+            hasContentDescription(name, substring = true) and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
         )
 
     private fun number(name: String) = compose.onNode(hasContentDescription(name) and hasClickAction())
@@ -200,11 +212,11 @@ class TuneScreenTest {
     }
 
     @Test
-    fun `at first there is something to do with one tap, and every module says what it is set to`() {
+    fun `at first every module is a line that says what it is set to, and so does its open card`() {
         show()
 
-        button("Choose headphones").assertIsDisplayed()
-        button("Bass boost").performScrollTo().assertIsDisplayed()
+        button("Choose headphones").assertDoesNotExist()
+        slider("Range").assertDoesNotExist()
         mapOf(
             "AutoEq" to "No headphones",
             "Graphic EQ" to "Flat",
@@ -214,15 +226,17 @@ class TuneScreenTest {
             "Headroom" to "-1.0 dB",
             "Balance" to "Centered",
         ).forEach { (module, state) ->
+            compose.closeCard()
             title(module).performScrollTo().assert(hasText(state))
-            // Opening changes nothing about that.
-            if (module != "AutoEq" && module != "Graphic EQ") title(module).performClick().assert(hasText(state))
+            open(module)
+            title(module).assertIsDisplayed().assert(hasText(state))
         }
     }
 
     @Test
     fun `a preset sets the curve and is stored`() {
         show()
+        open("Graphic EQ")
         button("Bass boost").performScrollTo().performClick()
 
         assertEquals(GraphicEqPreset.BASS_BOOST, settings.graphicEq.preset)
@@ -237,13 +251,13 @@ class TuneScreenTest {
     fun `Custom brings the user's own gains back, and changes with every edit while it is chosen`() {
         settings = ProcessingSettings(graphicEq = withCustom)
         show()
+        open("Graphic EQ")
         button("Custom").performScrollTo().assertIsSelected()
         button("Bass boost").performScrollTo().performClick()
         button("Bass boost").assertIsSelected()
         button("Custom").performScrollTo().performClick().assertIsSelected()
         assertEquals(withCustom, settings.graphicEq)
 
-        button("Show bands").performScrollTo().performClick()
         slider("1 kHz").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
         assertEquals(12f, settings.graphicEq.customDb!![5])
         button("Custom").performScrollTo().assertIsSelected()
@@ -253,8 +267,8 @@ class TuneScreenTest {
     @Test
     fun `the first edit of a preset creates Custom`() {
         show()
+        open("Graphic EQ")
         button("Bass boost").performScrollTo().performClick()
-        button("Show bands").performScrollTo().performClick()
         slider("1 kHz").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
 
         button("Custom").performScrollTo().assertIsSelected()
@@ -266,6 +280,7 @@ class TuneScreenTest {
     fun `an edited preset leaves Custom alone until the button replaces it, which can be undone`() {
         settings = ProcessingSettings(graphicEq = withCustom.withPreset(GraphicEqPreset.BASS_BOOST))
         show()
+        open("Graphic EQ")
         button("Replace Custom").assertDoesNotExist()
         graph.performTouchInput {
             down(Offset(width * 0.57f, height * 0.3f))
@@ -278,7 +293,7 @@ class TuneScreenTest {
         compose.onNodeWithContentDescription("Bass boost, edited").assertIsSelected()
         title("Graphic EQ").assert(hasText("Bass boost, edited"))
 
-        button("Replace Custom").performScrollTo().performClick()
+        button("Replace Custom").assertIsDisplayed().performClick()
         button("Custom").assertIsSelected()
         button("Replace Custom").assertDoesNotExist()
         assertEquals(edited.gainsDb, settings.graphicEq.gainsDb)
@@ -292,20 +307,34 @@ class TuneScreenTest {
         button("Flat").performScrollTo().performClick()
         button("Undo").assertDoesNotExist()
         // Not even once the same is chosen again.
-        button("Custom").performClick()
+        button("Custom").performScrollTo().performClick()
         button("Undo").assertDoesNotExist()
     }
 
     @Test
-    fun `values are imported from beside the bands, which costs nothing while those are hidden`() {
+    fun `the import is an icon beside the presets, which leave it in view however they are scrolled`() {
         show()
-        button("Import values").assertDoesNotExist()
-        button("Show bands").performScrollTo().performClick()
-        button("Import values").performScrollTo().assertIsDisplayed().assertIsEnabled()
+        importButton.assertDoesNotExist()
+        open("Graphic EQ")
+        importButton
+            .assertIsDisplayed()
+            .assertIsEnabled()
+            .assertTouchHeightIsEqualTo(48.dp)
+            .assertTouchWidthIsEqualTo(48.dp)
+        button("Custom").performScrollTo().assertIsDisplayed()
+        importButton.assertIsDisplayed()
         switchOf("Graphic EQ").performClick()
-        button("Import values").assertIsNotEnabled()
-        button("Hide bands").performClick()
-        button("Import values").assertDoesNotExist()
+        importButton.assertIsNotEnabled()
+    }
+
+    @Test
+    @Config(qualifiers = TABLET)
+    fun `with more width the import says what it is`() {
+        isGraphWide = true
+        show()
+        open("Graphic EQ")
+        button("Import values").assertIsDisplayed()
+        listOf("Flat", "Clear", "Custom").forEach { button(it).assertIsDisplayed() }
     }
 
     @Test
@@ -313,12 +342,11 @@ class TuneScreenTest {
         val before = withCustom.withPreset(GraphicEqPreset.BASS_BOOST).withBand(5, 1f)
         settings = ProcessingSettings(graphicEq = before)
         show()
-        button("Show bands").performScrollTo().performClick()
-        button("Import values").performScrollTo()
+        open("Graphic EQ")
         compose.waitForIdle()
         // The sheet's window has a text field, so it never becomes idle.
         compose.mainClock.autoAdvance = false
-        button("Import values").performClick()
+        importButton.performClick()
         compose.mainClock.advanceTimeBy(1_000)
         compose.onNode(hasSetTextAction()).performTextReplacement("1 2 3 4 5 6 7 8 9 10")
         compose.mainClock.advanceTimeBy(500)
@@ -330,23 +358,29 @@ class TuneScreenTest {
         val gains = List(10) { it + 1f }
         assertEquals(GraphicEqSettings(gainsDb = gains, preset = null), settings.graphicEq)
         button("Custom").performScrollTo().assertIsSelected()
-        button("Undo").performScrollTo().performClick()
+        button("Undo").assertIsDisplayed().performClick()
         assertEquals(before, settings.graphicEq)
         button("Undo").assertDoesNotExist()
     }
 
     @Test
+    @Config(qualifiers = "w752dp-h830dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `the buttons after the chips do not push their lines apart`() = assertEvenLines()
 
     @Test
+    @Config(qualifiers = "w1472dp-h800dp")
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `nor do they with the largest text`() = assertEvenLines(fontScale = 2f)
 
     private fun assertEvenLines(fontScale: Float = 1f) {
         val custom = GraphicEqSettings(gainsDb = List(GraphicEqSettings.CENTERS_HZ.size) { 1f })
         settings = ProcessingSettings(graphicEq = custom.withPreset(GraphicEqPreset.BASS_BOOST).withBand(5, -3f))
+        isGraphWide = true
         show(fontScale)
+        open("Graphic EQ")
 
-        val names = listOf("Flat", "Treble boost", "Vocal boost", "Clear", "Custom", "Show bands", "Replace Custom")
+        val names = listOf("Flat", "Treble boost", "Vocal boost", "Clear", "Custom", "Import values", "Replace Custom")
         val lines =
             names
                 .map { button(it).getUnclippedBoundsInRoot() }
@@ -354,7 +388,7 @@ class TuneScreenTest {
                 .toSortedMap()
                 .values
                 .toList()
-        assertTrue("$lines", lines.size > 1)
+        if (fontScale == 1f) assertTrue("$lines", lines.size > 1)
         lines.zipWithNext { line, next -> assertEquals(8f, (next.first().top - line.first().bottom).value, 1f) }
         lines.forEach { line -> assertEquals("$line", 1, line.distinctBy { it.height.value.roundToInt() }.size) }
     }
@@ -364,7 +398,7 @@ class TuneScreenTest {
         val start = GraphicEqSettings(gainsDb = GraphicEqPreset.BASS_BOOST.gainsDb)
         settings = ProcessingSettings(graphicEq = start)
         show()
-        button("Show bands").performScrollTo().performClick()
+        open("Graphic EQ")
         val slider = slider("1 kHz").performScrollTo()
         slider.performTouchInput {
             down(center)
@@ -447,7 +481,7 @@ class TuneScreenTest {
     fun `a slider says its value and goes in useful steps for a screen reader`() {
         settings = ProcessingSettings(bassTuner = BassTunerSettings(gainDb = 2f))
         show()
-        title("Bass Tuner").performScrollTo().performClick()
+        open("Bass Tuner")
         slider("Bass").performScrollTo().assert(says("+2.0 dB"))
         slider("Cutoff").performScrollTo().assert(says("90 Hz"))
 
@@ -463,7 +497,7 @@ class TuneScreenTest {
     @Test
     fun `every band of the equalizer has a slider and a number`() {
         show()
-        button("Show bands").performScrollTo().performClick()
+        open("Graphic EQ")
 
         listOf("31 Hz", "500 Hz", "1 kHz", "16 kHz").forEach {
             slider(it).performScrollTo().assert(says("0.0 dB"))
@@ -478,6 +512,7 @@ class TuneScreenTest {
         switchOf("Graphic EQ").performScrollTo().assertIsOn().performClick()
 
         switchOf("Graphic EQ").assertIsOff()
+        open("Graphic EQ")
         button("Treble boost").assertIsNotEnabled().assertIsSelected()
         assertEquals(GraphicEqPreset.TREBLE_BOOST, settings.graphicEq.preset)
 
@@ -488,7 +523,7 @@ class TuneScreenTest {
     @Test
     fun `a range is added, tuned and removed again`() {
         show()
-        title("Band Dynamics").performScrollTo().performClick()
+        open("Band Dynamics")
         button("Add range").performScrollTo().performClick()
         assertEquals(listOf(range(60, 150, DynamicsPreset.SOFT_LIMITER.dynamics)), settings.bandDynamics.ranges)
 
@@ -508,15 +543,17 @@ class TuneScreenTest {
     }
 
     @Test
-    fun `it warns of a range that can clip, also from a closed card`() {
+    fun `it warns of a range that can clip, in the list and beside the range`() {
         val loud = RangeDynamics(thresholdDb = -10f, ratio = 1f, attackMs = 1f, releaseMs = 100f, postGainDb = 6f)
         settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150, loud)))
         show()
 
-        compose
-            .onNodeWithText("Loud sound in this range can be up to 5.0 dB too loud", substring = true)
-            .performScrollTo()
-            .assertIsDisplayed()
+        val warning =
+            compose.onNodeWithText("Loud sound in this range can be up to 5.0 dB too loud", substring = true)
+        warning.performScrollTo().assertIsDisplayed()
+        open("Band Dynamics")
+        val warnings = compose.onAllNodes(hasText("can be up to 5.0 dB too loud", substring = true))
+        assertEquals("beside the range", 1, warnings.fetchSemanticsNodes().indices.count { warnings[it].isDisplayed() })
 
         settings = settings.copy(headroom = HeadroomSettings(safetyMarginDb = 6f))
         compose.onNodeWithText("can be up to", substring = true).assertDoesNotExist()
@@ -528,7 +565,7 @@ class TuneScreenTest {
         settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150), range(2_000, 4_000, loud)))
         limits = EffectLimits.FULL.copy(mbcBands = 3)
         show()
-        title("Band Dynamics").performScrollTo().performClick()
+        open("Band Dynamics")
 
         compose.onNodeWithText("The highest range won't be applied", substring = true).assertExists()
         compose.onNodeWithText("can be up to", substring = true).assertDoesNotExist()
@@ -538,7 +575,7 @@ class TuneScreenTest {
     fun `advanced controls stay with their range when another is added or removed`() {
         settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150), range(2_000, 4_000)))
         show()
-        title("Band Dynamics").performScrollTo().performClick()
+        open("Band Dynamics")
         compose.onAllNodes(hasText("Advanced") and hasClickAction())[1].performScrollTo().performClick()
         slider("Range 2, Attack").assertExists()
 
@@ -556,30 +593,30 @@ class TuneScreenTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `an open card explains its module behind a button, which does not fold it`() {
+    fun `an open card explains its module behind a button, which does not close it`() {
         show()
-        listOf("Bass Tuner", "Band Dynamics", "Limiter", "Headroom", "Balance").forEach {
-            help(it).assertDoesNotExist()
-            title(it).performScrollTo().performClick()
-        }
         listOf("AutoEq", "Graphic EQ", "Bass Tuner", "Band Dynamics", "Limiter", "Headroom", "Balance").forEach {
-            help(it).performScrollTo().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+            help(it).assertDoesNotExist()
+            open(it)
+            help(it).assertIsDisplayed().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
         }
+        open("Limiter")
         compose.onNodeWithText("brief peaks", substring = true).assertDoesNotExist()
 
-        help("Limiter").performScrollTo().performClick()
+        help("Limiter").performClick()
         compose.onNodeWithText("brief peaks still pass through", substring = true).assertIsDisplayed()
         compose.onNode(hasText("Ratio") and hasText("1 : 1 does nothing", substring = true)).assertExists()
         button("Close").performClick()
         compose.onNodeWithText("brief peaks", substring = true).assertDoesNotExist()
-        title("Limiter").assert(says("Expanded"))
+        title("Limiter").assert(isOpenCard)
     }
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun `the help stays open when the activity is recreated`() {
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { AudioTheme { LimiterCard(LimiterSettings(), actions, Fold(true) {}) } }
+        show(restoration::setContent)
+        open("Limiter")
         help("Limiter").performClick()
         restoration.emulateSavedInstanceStateRestore()
 
@@ -588,26 +625,23 @@ class TuneScreenTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    @Config(qualifiers = "w320dp-h840dp")
     fun `the button for help makes no heading higher, and has its own line where the title leaves no room`() {
-        var width by mutableStateOf(328.dp)
-        var isOpen by mutableStateOf(false)
-        compose.setContent {
-            AudioTheme {
-                Box(Modifier.width(width)) {
-                    BandDynamicsCard(
-                        TuneState.Editable(settings, settings.plan(certain48)),
-                        actions,
-                        Fold(isOpen) {},
-                    )
-                }
+        var fontScale by mutableFloatStateOf(1f)
+        show({ content ->
+            compose.setContent {
+                CompositionLocalProvider(
+                    LocalDensity provides Density(LocalDensity.current.density, fontScale),
+                    content,
+                )
             }
-        }
-        val folded = title("Band Dynamics").getBoundsInRoot()
-        isOpen = true
-        assertEquals(folded, title("Band Dynamics").getBoundsInRoot())
-        assertTrue(help("Band Dynamics").getBoundsInRoot().top < folded.bottom)
+        }, fontScale = null)
+        val inList = title("Band Dynamics").getBoundsInRoot().height
+        open("Band Dynamics")
+        assertEquals(inList, title("Band Dynamics").getBoundsInRoot().height)
+        assertTrue(help("Band Dynamics").getBoundsInRoot().top < title("Band Dynamics").getBoundsInRoot().bottom)
 
-        width = 200.dp
+        fontScale = 2f
         assertTrue(help("Band Dynamics").getBoundsInRoot().top >= title("Band Dynamics").getBoundsInRoot().bottom)
     }
 
@@ -615,7 +649,7 @@ class TuneScreenTest {
     fun `a device without the effect for ranges says so and offers none`() {
         limits = EffectLimits.FULL.copy(mbcBands = 0)
         show()
-        title("Band Dynamics").performScrollTo().performClick()
+        open("Band Dynamics")
 
         compose.onNodeWithText("Band Dynamics isn't supported", substring = true).assertExists()
         button("Add range").performScrollTo().assertIsNotEnabled()
@@ -630,7 +664,9 @@ class TuneScreenTest {
         limits = EffectLimits.FULL.copy(preEqBands = 32)
         show()
 
-        compose.onNodeWithText("Sony WF-1000XM4, Rtings").assertIsDisplayed()
+        title("AutoEq").assert(hasText("Sony WF-1000XM4"))
+        open("AutoEq")
+        title("AutoEq").assert(hasText("Sony WF-1000XM4, Rtings"))
         compose.onNodeWithText("32-band mode").assertIsDisplayed()
         button("Change").performClick()
         button("Import .txt").performClick()
@@ -644,7 +680,7 @@ class TuneScreenTest {
     fun `headroom says what it does now, and by hand goes on from there`() {
         settings = ProcessingSettings(bassTuner = BassTunerSettings(gainDb = 6f))
         show()
-        title("Headroom").performScrollTo().performClick()
+        open("Headroom")
         val before = settings.plan(certain48).headroom.gainDb
         title("Headroom").assert(hasText("%.1f dB".format(Locale.US, before)))
 
@@ -788,7 +824,7 @@ class TuneScreenTest {
 
         val names = listOf("AutoEq", "Graphic EQ", "Bass Tuner", "Band Dynamics", "Limiter", "Headroom", "Balance")
         names.forEach { title(it).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp) }
-        title("Band Dynamics").performScrollTo().performClick()
+        open("Band Dynamics")
         slider("Range 1, Threshold").performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(100.dp)
         button("Dynamics").assertIsDisplayed()
     }

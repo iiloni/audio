@@ -14,6 +14,7 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isNotDisplayed
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -131,6 +132,7 @@ class TuneDestinationTest {
 
     /** Picks a file, with [meanwhile] while Android's picker is open. */
     private fun importFile(meanwhile: () -> Unit = {}) {
+        if (button("Import .txt").isNotDisplayed()) compose.openCard("AutoEq")
         button("Import .txt").performClick()
         val request = shadowOf(compose.activity).nextStartedActivityForResult
         assertEquals(Intent.ACTION_OPEN_DOCUMENT, request.intent.action)
@@ -152,6 +154,7 @@ class TuneDestinationTest {
     @Test
     fun `it changes the active profile and stores that`() {
         show()
+        compose.openCard("Graphic EQ")
         button("Bass boost").performClick()
         compose.waitForIdle()
 
@@ -252,6 +255,7 @@ class TuneDestinationTest {
             compose.runOnUiThread { profiles.state.update { it?.copy(activeId = id) } }
             compose.waitForIdle()
         }
+        compose.openCard("AutoEq")
         button("Choose headphones").performClick()
         select(car.id)
         select(home.id)

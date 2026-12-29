@@ -102,10 +102,10 @@ class MainActivity : ComponentActivity() {
                             announcement = { canInterrupt, onView ->
                                 UpdateAnnouncement(container.updater, canInterrupt, onView)
                             },
-                        ) { onOpenSwitcher ->
+                        ) { surroundings ->
                             TuneDestination(
                                 sources = container.tuneSources,
-                                onChooseProfile = onOpenSwitcher,
+                                onChooseProfile = surroundings.onOpenSwitcher,
                                 onCreateProfile = {
                                     createProfile {
                                         select(
@@ -113,6 +113,8 @@ class MainActivity : ComponentActivity() {
                                         )
                                     }
                                 },
+                                powerButton = surroundings.powerButton,
+                                onCardOpenChange = surroundings.onCardOpenChange,
                                 notice = { TuneNotice(container.noticeSources) },
                             )
                         }

@@ -3,6 +3,7 @@ package org.iloni.audio.ui.tune
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -45,8 +46,15 @@ fun BandDynamicsCard(
     val settings = state.settings.bandDynamics
     val count = settings.ranges.size
     val isAvailable = state.limits.mbcBands > 0
-    // While the card is closed, what is wrong in it has to show from outside.
-    val risky = if (fold.isOpen) null else settings.ranges.indices.firstNotNullOfOrNull { rangeWarning(state, it) }
+    // In the list, what is wrong in a range has to show from outside.
+    val risky = settings.ranges.indices.firstNotNullOfOrNull { rangeWarning(state, it) }
+    val general =
+        when {
+            !isAvailable -> stringResource(R.string.dynamics_unavailable)
+            state.plan.omittedRanges > 0 -> omittedWarning(state.plan.omittedRanges)
+            else -> null
+        }
+    val isEnabled = settings.isOn && !fold.isBypassed
 
     // By index, as a range has nothing else that stays the same. Kept here, where ranges come and go.
     var advanced by rememberSaveable { mutableStateOf(emptySet<Int>()) }
@@ -70,41 +78,43 @@ fun BandDynamicsCard(
                 changed { it.copy(isOn = on) }
                 actions.onDone()
             },
-        warning =
-            when {
-                !isAvailable -> stringResource(R.string.dynamics_unavailable)
-                state.plan.omittedRanges > 0 -> omittedWarning(state.plan.omittedRanges)
-                else -> risky
-            },
+        warning = general,
+        listWarning = risky.takeIf { general == null },
     ) {
-        settings.ranges.forEachIndexed { index, range ->
-            RangeEditor(
-                index = index,
-                range = range,
-                warning = rangeWarning(state, index),
-                enabled = settings.isOn,
-                isAdvancedShown = index in advanced,
-                onAdvancedChange = { isShown -> advanced = if (isShown) advanced + index else advanced - index },
-                onChange = ::changed,
-                onDone = actions.onDone,
-                onRemove = {
-                    advanced = (advanced - index).mapTo(mutableSetOf()) { if (it > index) it - 1 else it }
-                    changed { it.without(index) }
-                    actions.onDone()
-                },
-            )
-        }
-        val withNew = settings.withNewRange(state.limits)
-        FilledTonalButton(
-            onClick = {
-                val at = withNew?.ranges?.indexOfFirst { it !in settings.ranges } ?: 0
-                advanced = advanced.mapTo(mutableSetOf()) { if (it >= at) it + 1 else it }
-                changed { it.withNewRange(state.limits) ?: it }
-                actions.onDone()
-            },
-            enabled = settings.isOn && withNew != null,
-        ) {
-            Text(stringResource(R.string.range_add))
+        ControlColumns {
+            settings.ranges.forEachIndexed { index, range ->
+                RangeEditor(
+                    index = index,
+                    range = range,
+                    warning = rangeWarning(state, index),
+                    enabled = isEnabled,
+                    isRemovable = !fold.isBypassed,
+                    isAdvancedShown = index in advanced,
+                    onAdvancedChange = { isShown -> advanced = if (isShown) advanced + index else advanced - index },
+                    onChange = ::changed,
+                    onDone = actions.onDone,
+                    onRemove = {
+                        advanced = (advanced - index).mapTo(mutableSetOf()) { if (it > index) it - 1 else it }
+                        changed { it.without(index) }
+                        actions.onDone()
+                    },
+                )
+            }
+            val withNew = settings.withNewRange(state.limits)
+            // In a box, as it would be as wide as the card otherwise.
+            Box(Modifier.wholeLine()) {
+                FilledTonalButton(
+                    onClick = {
+                        val at = withNew?.ranges?.indexOfFirst { it !in settings.ranges } ?: 0
+                        advanced = advanced.mapTo(mutableSetOf()) { if (it >= at) it + 1 else it }
+                        changed { it.withNewRange(state.limits) ?: it }
+                        actions.onDone()
+                    },
+                    enabled = isEnabled && withNew != null,
+                ) {
+                    Text(stringResource(R.string.range_add))
+                }
+            }
         }
     }
 }
@@ -155,6 +165,8 @@ private fun RangeEditor(
     range: DynamicsRange,
     warning: String?,
     enabled: Boolean,
+    /** Also while the module is off, but not in Bypass. */
+    isRemovable: Boolean,
     isAdvancedShown: Boolean,
     onAdvancedChange: (Boolean) -> Unit,
     onChange: ((BandDynamicsSettings) -> BandDynamicsSettings) -> Unit,
@@ -184,11 +196,11 @@ private fun RangeEditor(
                     modifier = Modifier.weight(1f).semantics { heading() },
                     style = MaterialTheme.typography.titleSmall,
                 )
-                IconButton(onClick = onRemove) {
+                IconButton(onClick = onRemove, enabled = isRemovable) {
                     Icon(painterResource(R.drawable.ic_close), stringResource(R.string.range_remove, number))
                 }
             }
-            if (warning != null) Notice(warning)
+            steady(warning)?.let { Notice(it) }
             Choices(
                 options = DynamicsPreset.entries,
                 selected = range.dynamics.preset,
@@ -198,24 +210,6 @@ private fun RangeEditor(
                     onChange { settings -> settings.withDynamics(index) { it.withPreset(preset) } }
                     onDone()
                 },
-            )
-            ValueSlider(
-                label = stringResource(R.string.range_low),
-                value = range.lowHz,
-                spec = ValueSpec.Edge,
-                onChange = { hz -> onChange { it.withLow(index, hz) } },
-                onDone = onDone,
-                description = name(R.string.range_low),
-                enabled = enabled,
-            )
-            ValueSlider(
-                label = stringResource(R.string.range_high),
-                value = range.highHz,
-                spec = ValueSpec.Edge,
-                onChange = { hz -> onChange { it.withHigh(index, hz) } },
-                onDone = onDone,
-                description = name(R.string.range_high),
-                enabled = enabled,
             )
 
             @Composable
@@ -235,14 +229,35 @@ private fun RangeEditor(
             )
 
             val dynamics = range.dynamics
-            DynamicsSlider(R.string.threshold, dynamics.thresholdDb, ValueSpec.Threshold) {
-                copy(thresholdDb = it)
+            // As a single range on a wide card has the width of several.
+            ControlColumns(spacing = 4.dp) {
+                ValueSlider(
+                    label = stringResource(R.string.range_low),
+                    value = range.lowHz,
+                    spec = ValueSpec.Edge,
+                    onChange = { hz -> onChange { it.withLow(index, hz) } },
+                    onDone = onDone,
+                    description = name(R.string.range_low),
+                    enabled = enabled,
+                )
+                ValueSlider(
+                    label = stringResource(R.string.range_high),
+                    value = range.highHz,
+                    spec = ValueSpec.Edge,
+                    onChange = { hz -> onChange { it.withHigh(index, hz) } },
+                    onDone = onDone,
+                    description = name(R.string.range_high),
+                    enabled = enabled,
+                )
+                DynamicsSlider(R.string.threshold, dynamics.thresholdDb, ValueSpec.Threshold) {
+                    copy(thresholdDb = it)
+                }
             }
             TextButton(onClick = { onAdvancedChange(!isAdvancedShown) }) {
                 Text(stringResource(if (isAdvancedShown) R.string.advanced_hide else R.string.advanced_show))
             }
             AnimatedVisibility(visible = isAdvancedShown) {
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                ControlColumns(spacing = 4.dp) {
                     DynamicsSlider(R.string.ratio, dynamics.ratio, ValueSpec.Ratio) {
                         copy(ratio = it)
                     }

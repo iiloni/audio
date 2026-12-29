@@ -2,6 +2,7 @@ package org.iloni.audio.ui
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -20,6 +21,16 @@ import org.iloni.audio.ui.profiles.ProfileSwitcherActions
 import org.iloni.audio.ui.profiles.ProfileSwitcherState
 import org.iloni.audio.ui.profiles.ProfileSwitcherWindow
 
+/** What the screen Tune has to do with the app around it. */
+@Immutable
+class TuneSurroundings(
+    val onOpenSwitcher: () -> Unit,
+    /** The toolbar's, which is away while a card is open. */
+    val powerButton: @Composable () -> Unit,
+    /** Called with whether a card is open. It then has the toolbar's place, and no announcement comes over it. */
+    val onCardOpenChange: (isOpen: Boolean) -> Unit,
+)
+
 /** The whole app. It keeps the place in it, each destination's own state included, as long as the task lives. */
 @Composable
 fun AudioApp(
@@ -33,30 +44,33 @@ fun AudioApp(
     modifier: Modifier = Modifier,
     /** Tells of a new version when it may, and can lead to it. */
     announcement: @Composable (canInterrupt: Boolean, onView: () -> Unit) -> Unit = { _, _ -> },
-    /** The screen Tune, which can open the profile switcher. */
-    tune: @Composable (onOpenSwitcher: () -> Unit) -> Unit,
+    tune: @Composable (TuneSurroundings) -> Unit,
 ) {
     var destination by rememberSaveable { mutableStateOf(Destination.Tune) }
     var isSwitcherOpen by rememberSaveable { mutableStateOf(false) }
     var isAskedForUpdates by rememberSaveable { mutableStateOf(false) }
+    // Tune keeps which one. It is known here too, for the toolbar to be away from the start when the app is back.
+    var isCardOpen by rememberSaveable { mutableStateOf(false) }
     val touches = remember { Touches() }
     var button by remember { mutableStateOf<IntRect?>(null) }
     val destinations = rememberSaveableStateHolder()
+
+    val powerButton = @Composable {
+        PowerButton(
+            state = power,
+            onChange = { isOn ->
+                onPowerChange(isOn)
+                // Only the user can say what to process the sound with.
+                if (isOn && !power.hasProfile) isSwitcherOpen = true
+            },
+        )
+    }
 
     BackHandler(enabled = destination != Destination.Tune) { destination = Destination.Tune }
     AppShell(
         destination = destination,
         onDestinationChange = { destination = it },
-        powerButton = {
-            PowerButton(
-                state = power,
-                onChange = { isOn ->
-                    onPowerChange(isOn)
-                    // Only the user can say what to process the sound with.
-                    if (isOn && !power.hasProfile) isSwitcherOpen = true
-                },
-            )
-        },
+        powerButton = powerButton,
         profileButton = {
             ProfileButton(
                 state = switcher,
@@ -65,17 +79,18 @@ fun AudioApp(
             )
         },
         modifier = modifier.noticeTouches(touches),
+        isToolbarAway = isCardOpen,
     ) {
         destinations.SaveableStateProvider(destination) {
             when (destination) {
-                Destination.Tune -> tune { isSwitcherOpen = true }
+                Destination.Tune -> tune(TuneSurroundings({ isSwitcherOpen = true }, powerButton) { isCardOpen = it })
                 Destination.Profiles -> profiles()
                 Destination.Settings -> settings(isAskedForUpdates) { isAskedForUpdates = false }
             }
         }
     }
     // Settings has a row for it, and whoever is there is after something.
-    announcement(destination != Destination.Settings && isQuiet(touches, isCovered = isSwitcherOpen)) {
+    announcement(destination != Destination.Settings && isQuiet(touches, isBusy = isSwitcherOpen || isCardOpen)) {
         isAskedForUpdates = true
         destination = Destination.Settings
     }

@@ -19,10 +19,12 @@ import java.text.DecimalFormat
 import java.text.DecimalFormatSymbols
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.ceil
 import kotlin.math.exp
 import kotlin.math.floor
 import kotlin.math.ln
 import kotlin.math.log10
+import kotlin.math.log2
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
@@ -63,10 +65,14 @@ data class ValueSpec(
     /** The steps of a linear slider. The others have about two significant digits. */
     val step: Float = 0.5f,
 ) {
-    /** How many steps assistive technology and keys take from one end to the other. */
+    /** About how many steps there are from one end to the other for what goes by [next]. */
     val stepCount: Int
         get() =
-            if (scale == SliderScale.Linear) ((range.endInclusive - range.start) / step).roundToInt() else SCALED_STEPS
+            when {
+                scale == SliderScale.Linear -> ((range.endInclusive - range.start) / step).roundToInt()
+                unit == ValueUnit.Frequency -> (log2(range.endInclusive / range.start) * STEPS_PER_OCTAVE).roundToInt()
+                else -> SCALED_STEPS
+            }
 
     /** Where [value] is on the slider, from 0 to 1. */
     fun fractionOf(value: Float): Float {
@@ -103,16 +109,43 @@ data class ValueSpec(
         start: Float,
     ): Float = round(value).let { if (it == round(start)) start else it }
 
-    /** One step up or down from [value], which always changes it unless it is at the end. */
+    /**
+     * One step up or down from [value], which always changes it unless it is at the end. For the buttons beside a value, for
+     * keys and for assistive technology.
+     */
     fun next(
         value: Float,
         isUp: Boolean,
     ): Float {
+        if (unit == ValueUnit.Frequency) return nextFrequency(value, isUp)
         val sign = if (isUp) 1 else -1
         val next = valueAt(fractionOf(value) + sign * 1f / stepCount)
         val isFurther = if (isUp) next > value else next < value
         // Low values are closer together than their round neighbors.
         return if (isFurther) next else (value + sign * smallest).coerceIn(range)
+    }
+
+    /**
+     * The next multiple of a round step, so that a step back leads to where the last one began. It is less than a semitone, as
+     * a coarser one can be heard to miss the right place: 1 Hz up to 50, 2 up to 100, 5 up to 200, 10 up to 500 and so on.
+     */
+    private fun nextFrequency(
+        value: Float,
+        isUp: Boolean,
+    ): Float {
+        // On the way down, the steps are those of what is below.
+        val from = if (isUp) value else value * (1 - TINY)
+        val digit = 10f.pow(floor(log10(from)) - 1)
+        val step =
+            when {
+                from < 50 -> 1f
+                from / digit < 20 -> digit / 2
+                from / digit < 50 -> digit
+                else -> digit * 2
+            }
+        val steps = value / step
+        val next = if (isUp) floor(steps + TINY) + 1 else ceil(steps - TINY) - 1
+        return (next * step).coerceIn(range)
     }
 
     /** What the user typed, or null if it is no number or out of range. */
@@ -146,6 +179,10 @@ data class ValueSpec(
 
     companion object {
         private const val SCALED_STEPS = 60
+        private const val STEPS_PER_OCTAVE = 24
+
+        /** Less than any step, and more than what a float is off by. */
+        private const val TINY = 1e-4f
 
         val EqBand = ValueSpec(GraphicEqSettings.GAIN_RANGE_DB, ValueUnit.Gain)
         val BassCutoff = ValueSpec(BassTunerSettings.CUTOFF_RANGE_HZ, ValueUnit.Frequency, SliderScale.Logarithmic)

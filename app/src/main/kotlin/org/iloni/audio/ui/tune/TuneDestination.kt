@@ -3,6 +3,8 @@ package org.iloni.audio.ui.tune
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,6 +48,7 @@ import org.iloni.audio.ui.Destination
 import org.iloni.audio.ui.DestinationScaffold
 import org.iloni.audio.ui.Storing
 import org.iloni.audio.ui.autoeq.message
+import org.iloni.audio.ui.hasRail
 import org.iloni.audio.ui.rememberStoring
 import org.iloni.audio.visualizer.SpectrumFrame
 import org.iloni.audio.visualizer.SpectrumSource
@@ -81,6 +84,9 @@ fun TuneDestination(
     onChooseProfile: () -> Unit,
     onCreateProfile: () -> Unit,
     modifier: Modifier = Modifier,
+    /** The one in the toolbar, for where that is away. */
+    powerButton: (@Composable () -> Unit)? = null,
+    onCardOpenChange: (isOpen: Boolean) -> Unit = {},
     /** What the user should know before tuning. */
     notice: (@Composable () -> Unit)? = null,
 ) {
@@ -114,7 +120,7 @@ fun TuneDestination(
                 is ActiveTuning.Editable -> {
                     val limits = effects.limits ?: EffectLimits.FULL
                     val plan = remember(now.settings, effects.rate, limits) { now.settings.plan(effects.rate, limits) }
-                    TuneState.Editable(now.settings, plan, limits, curves.error, isUnsaved, now.id)
+                    TuneState.Editable(now.settings, plan, limits, curves.error, isUnsaved, profileKey = now.id)
                 }
             }
         val picker =
@@ -145,6 +151,9 @@ fun TuneDestination(
             isGraphWide = isWide,
             onGraphWideChange = { storing { sources.graphWidth.setWide(it) } },
             insets = insets,
+            systemBottom = ScaffoldDefaults.contentWindowInsets.asPaddingValues().calculateBottomPadding(),
+            powerButton = powerButton.takeUnless { hasRail() },
+            onCardOpenChange = onCardOpenChange,
         )
         LaunchedEffect(profile?.id) {
             // For good, or it would open again by itself when that profile is back.

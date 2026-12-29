@@ -113,6 +113,7 @@ class TuneLayoutTest {
                         onGraphWideChange = { isWide = it },
                         modifier = Modifier.requiredSize(window).padding(start = if (hasRail) 96.dp else 0.dp),
                         insets = PaddingValues(top = 24.dp, bottom = if (hasRail) 24.dp else 112.dp),
+                        systemBottom = 24.dp,
                     )
                 }
             }
@@ -122,10 +123,17 @@ class TuneLayoutTest {
     private val graph get() = compose.onNodeWithContentDescription("Frequency graph, 20 Hz", substring = true)
     private val toggle get() = compose.onNode(hasContentDescription("Full-width graph") and isToggleable())
 
-    private fun title(text: String) = compose.onNode(hasText(text) and hasClickAction())
+    private fun title(text: String) = compose.onNode(hasText(text) and isCardHeading)
+
+    private fun button(text: String) = compose.onNode(hasText(text) and hasClickAction() and !isCardHeading)
+
+    private fun open(module: String) = compose.openCard(module)
 
     private fun slider(name: String) =
-        compose.onNode(hasContentDescription(name) and SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress))
+        compose.onNode(
+            hasContentDescription(name, substring = true) and
+                SemanticsMatcher.keyIsDefined(SemanticsActions.SetProgress),
+        )
 
     private fun boundsOf(title: String) = title(title).getUnclippedBoundsInRoot()
 
@@ -165,7 +173,6 @@ class TuneLayoutTest {
         // Enough of the cards is in view to change something.
         assertTrue("$bounds", size.height - 24.dp - boundsOf("AutoEq").top > 230.dp)
 
-        TITLES.forEach { title(it).performScrollTo().performClick() }
         TITLES.forEach { title(it).performScrollTo().assertIsDisplayed() }
         assertEquals(bounds, graph.assertIsDisplayed().getBoundsInRoot())
     }
@@ -206,17 +213,15 @@ class TuneLayoutTest {
 
         val bounds = toggle.getBoundsInRoot()
         assertTrue("$bounds", bounds.top >= graph.getBoundsInRoot().bottom)
-        assertTrue("$bounds", bounds.left > boundsOf("Dynamics").right)
+        assertTrue("$bounds", bounds.left > button("Dynamics").getBoundsInRoot().right)
     }
 
     @Test
     fun `the cards go on to the edge of a compact window, and their end is clear of the toolbar`() {
         show(COVER)
-        TITLES.forEach { title(it).performScrollTo().performClick() }
 
         val cards = compose.onAllNodes(hasScrollAction()).fetchSemanticsNodes().map { it.boundsInRoot }
         assertTrue("$cards", cards.any { it.bottom >= with(compose.density) { COVER.height.toPx() } - 1 })
-        title("Balance").performScrollTo().performClick()
         title("Balance").performScrollTo()
         compose.onNode(hasScrollAction() and hasAnyDescendant(hasText("Balance"))).performTouchInput { swipeUp() }
         assertTrue(boundsOf("Balance").bottom <= COVER.height - 112.dp)
@@ -236,18 +241,6 @@ class TuneLayoutTest {
     }
 
     @Test
-    fun `opening a card moves only the cards below it in its column`() {
-        show()
-        val before = TITLES.associateWith(::boundsOf)
-        title("Limiter").performClick()
-
-        listOf("AutoEq", "Graphic EQ", "Bass Tuner", "Band Dynamics", "Limiter").forEach {
-            assertEquals(it, before[it], boundsOf(it))
-        }
-        assertTrue(boundsOf("Headroom").top > before.getValue("Headroom").top)
-    }
-
-    @Test
     fun `a screen reader goes through one column after the other`() {
         show()
 
@@ -260,56 +253,18 @@ class TuneLayoutTest {
     }
 
     @Test
-    fun `open cards, what is unfolded in them and the mode of the graph survive the switch`() {
-        isWide = false
-        show()
-        title("Band Dynamics").performScrollTo().performClick()
-        title("Advanced").performScrollTo().performClick()
-        title("AutoEq").performScrollTo().performClick()
-        title("Dynamics").performClick()
-
-        fun assertKept() {
-            slider("Range 1, Attack").assertExists()
-            title("Choose headphones").assertDoesNotExist()
-            title("Dynamics").assertIsOn()
-        }
-        toggle.performClick()
-        assertKept()
-        window = COVER
-        compose.waitForIdle()
-        assertKept()
-        window = TABLET
-        compose.waitForIdle()
-        assertKept()
-    }
-
-    @Test
     fun `the card at the top stays there when the arrangement changes`() {
         isWide = false
-        show()
-        TITLES.forEach { if (it != "AutoEq" && it != "Graphic EQ") title(it).performScrollTo().performClick() }
-        title("Balance").performScrollTo()
-        val first = "Band Dynamics"
-        title(first).performScrollTo()
-        val before = boundsOf(first)
-
-        toggle.performClick()
-        title(first).assertIsDisplayed()
-        toggle.performClick()
-        assertEquals(before, boundsOf(first))
-    }
-
-    @Test
-    fun `a card further down its column is scrolled to when the arrangement changes`() {
-        show()
-        TITLES.forEach { title(it).performScrollTo().performClick() }
-        title("AutoEq").performScrollTo().performClick()
+        // Large enough text for the list to scroll in one column and in two.
+        show(fontScale = 2f)
         title("Balance").performScrollTo()
         val first = TITLES.first { title(it).isDisplayed() }
+        val before = boundsOf("Balance")
 
         toggle.performClick()
-        title("AutoEq").assertIsNotDisplayed()
         title(first).assertIsDisplayed()
+        toggle.performClick()
+        assertEquals(before, boundsOf("Balance"))
     }
 
     @Test
@@ -361,7 +316,7 @@ class TuneLayoutTest {
 
         toggle.assertIsOn().performClick()
         toggle.assertIsOff()
-        title("Choose profile").assertIsDisplayed()
+        button("Choose profile").assertIsDisplayed()
     }
 
     @Test
@@ -385,8 +340,9 @@ class TuneLayoutTest {
             TITLES.forEach { name ->
                 title(name).performScrollTo().assertIsDisplayed().assertHeightIsAtLeast(48.dp)
             }
-            if (it) title("Band Dynamics").performScrollTo().performClick()
+            open("Band Dynamics")
             slider("Range 1, Threshold").performScrollTo().assertIsDisplayed().assertWidthIsAtLeast(100.dp)
+            compose.closeCard()
         }
     }
 }
