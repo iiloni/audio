@@ -1,4 +1,4 @@
-"""The launcher icons are what branding/make_drawables.py makes from the brand package."""
+"""The launcher and notification icons are what branding/make_drawables.py makes from the brand package."""
 
 import importlib.util
 import struct
