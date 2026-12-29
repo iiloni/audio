@@ -57,6 +57,7 @@ fun TuneScreen(
     var isSettingDelay by rememberSaveable { mutableStateOf(false) }
     var mode by rememberSaveable { mutableStateOf(GraphMode.Equalizer) }
     var open by rememberSaveable { mutableStateOf(FIRST_OPEN) }
+    val places = rememberCardPlaces()
     val profileKey = (state as? TuneState.Editable)?.profileKey
     // Above the profile's key, so that it glides from one profile to the next.
     val line = remember { CurveLine() }
@@ -68,6 +69,7 @@ fun TuneScreen(
     TuneLayout(
         isGraphWide = isGraphWide,
         insets = insets,
+        places = places,
         graph = { arrangement ->
             key(profileKey) {
                 GraphSection(
@@ -92,7 +94,12 @@ fun TuneScreen(
         cards = {
             if (state is TuneState.Editable) {
                 Module.entries.forEach { module ->
-                    val fold = Fold(module in open) { isOpen -> open = if (isOpen) open + module else open - module }
+                    val fold =
+                        Fold(module in open) { isOpen ->
+                            open = if (isOpen) open + module else open - module
+                            // Only here, as a card that is open already when the screen appears doesn't scroll.
+                            if (isOpen) places.bringToTop(module) else places.stay()
+                        }
                     key(profileKey, module) {
                         // Read one column after the other, and not from side to side.
                         val order =

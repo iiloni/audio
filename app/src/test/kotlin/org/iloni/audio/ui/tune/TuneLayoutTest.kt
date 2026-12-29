@@ -36,6 +36,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.Density
@@ -236,15 +237,29 @@ class TuneLayoutTest {
     }
 
     @Test
-    fun `opening a card moves only the cards below it in its column`() {
+    fun `opening a card scrolls all columns, and only pushes down the cards below it in its own`() {
         show()
         val before = TITLES.associateWith(::boundsOf)
         title("Limiter").performClick()
 
-        listOf("AutoEq", "Graphic EQ", "Bass Tuner", "Band Dynamics", "Limiter").forEach {
-            assertEquals(it, before[it], boundsOf(it))
+        val scrolled = before.getValue("Limiter").top - boundsOf("Limiter").top
+        assertTrue("$scrolled", scrolled > 0.dp)
+        listOf("AutoEq", "Graphic EQ", "Bass Tuner", "Band Dynamics").forEach {
+            assertEquals(it, (before.getValue(it).top - scrolled).value, boundsOf(it).top.value, 1f)
         }
-        assertTrue(boundsOf("Headroom").top > before.getValue("Headroom").top)
+        assertTrue(boundsOf("Headroom").top > before.getValue("Headroom").top - scrolled)
+    }
+
+    @Test
+    fun `folding a card does not scroll`() {
+        isWide = false
+        show(COVER)
+        title("Band Dynamics").performScrollTo().performClick()
+        title("AutoEq").performScrollTo()
+        val before = boundsOf("AutoEq")
+        title("Band Dynamics").performSemanticsAction(SemanticsActions.OnClick)
+
+        assertEquals(before, boundsOf("AutoEq"))
     }
 
     @Test

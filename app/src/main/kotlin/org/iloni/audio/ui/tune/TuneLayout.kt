@@ -1,6 +1,9 @@
 package org.iloni.audio.ui.tune
 
+import androidx.compose.animation.core.AnimationSpec
+import androidx.compose.animation.core.animate
 import androidx.compose.foundation.ScrollState
+import androidx.compose.foundation.gestures.stopScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.PaddingValues
@@ -9,10 +12,17 @@ import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.Snapshot
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.changedToDownIgnoreConsumed
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
@@ -24,7 +34,11 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
 import org.iloni.audio.ui.BringIntoViewClearOf
+import kotlin.math.roundToInt
 
 /** Where the graph and the cards are (docs/spec.md, 5.1). */
 internal data class TuneArrangement(
@@ -88,6 +102,7 @@ internal fun columnOf(
  * on when the user or the window changes the arrangement: a drag, what is unfolded in a card, and TalkBack's focus.
  *
  * @param insets what bars lie over. The cards scroll under them.
+ * @param places where the cards are, which also scrolls to one that is opened
  * @param header above the cards, over all columns
  * @param cards one layout node for each of [Module], or nothing
  */
@@ -95,6 +110,7 @@ internal fun columnOf(
 internal fun TuneLayout(
     isGraphWide: Boolean,
     insets: PaddingValues,
+    places: CardPlaces,
     graph: @Composable (TuneArrangement) -> Unit,
     header: @Composable () -> Unit,
     cards: @Composable () -> Unit,
@@ -113,9 +129,6 @@ internal fun TuneLayout(
             fontScale = LocalDensity.current.fontScale,
             isGraphWide = isGraphWide,
         )
-    val cardScroll = rememberScrollState()
-    val pageScroll = rememberScrollState()
-    val places = remember { CardPlaces(cardScroll, pageScroll) }
     // Before the new arrangement is measured, while the places are still those of the old one.
     places.keepFor(arrangement)
     val viewport = constraints.maxHeight
@@ -132,13 +145,16 @@ internal fun TuneLayout(
                     modifier =
                         Modifier
                             .semantics { isTraversalGroup = true }
-                            .then(if (arrangement.graphStays) Modifier.verticalScroll(cardScroll) else Modifier),
+                            .then(if (arrangement.graphStays) Modifier.verticalScroll(places.cardScroll) else Modifier),
                 ) {
                     CardColumns(arrangement.columns, places, underTop, bottom, header, cards)
                 }
             },
             // Always there, as a drag in the graph would end if something around it that takes touches went away.
-            modifier = Modifier.verticalScroll(pageScroll, enabled = !arrangement.graphStays),
+            modifier =
+                Modifier
+                    .onTouch(places::stay)
+                    .verticalScroll(places.pageScroll, enabled = !arrangement.graphStays),
         ) { (graphPart, cardsPart), outer ->
             val margin = MARGIN.roundToPx()
             val left = start.roundToPx() + margin
@@ -186,7 +202,11 @@ private fun CardColumns(
     cards: @Composable () -> Unit,
 ) = Layout(
     contents = listOf(header, cards),
-    modifier = Modifier.onGloballyPositioned { places.restore() },
+    modifier =
+        Modifier.onGloballyPositioned {
+            places.restore()
+            places.follow()
+        },
 ) { (headerParts, cardParts), constraints ->
     val gap = CARD_GAP.roundToPx()
     val width = constraints.maxWidth
@@ -216,13 +236,35 @@ private fun CardColumns(
     }
 }
 
+/** Tells of a finger that comes down anywhere in here, and leaves the touch to whatever is below it. */
+private fun Modifier.onTouch(onDown: () -> Unit): Modifier =
+    pointerInput(onDown) {
+        awaitPointerEventScope {
+            while (true) {
+                val event = awaitPointerEvent(PointerEventPass.Initial)
+                if (event.changes.any { it.changedToDownIgnoreConsumed() }) onDown()
+            }
+        }
+    }
+
+@Composable
+internal fun rememberCardPlaces(): CardPlaces {
+    val cardScroll = rememberScrollState()
+    val pageScroll = rememberScrollState()
+    val scope = rememberCoroutineScope()
+    val motion = rememberUpdatedState(MaterialTheme.motionScheme.defaultSpatialSpec<Float>())
+    return remember(cardScroll, pageScroll, scope) { CardPlaces(cardScroll, pageScroll, scope) { motion.value } }
+}
+
 /**
- * Keeps the first card that is in view there when the arrangement changes: how far the cards are scrolled means something else
- * in columns of another number or width.
+ * Scrolls a card that is opened to the top, and keeps the first card that is in view there when the arrangement changes: how far
+ * the cards are scrolled means something else in columns of another number or width.
  */
-private class CardPlaces(
-    private val cardScroll: ScrollState,
-    private val pageScroll: ScrollState,
+internal class CardPlaces(
+    val cardScroll: ScrollState,
+    val pageScroll: ScrollState,
+    private val scope: CoroutineScope,
+    private val motion: () -> AnimationSpec<Float>,
 ) {
     /** From where the cards begin. Of the last layout, like all that follows. */
     var tops: List<Int> = emptyList()
@@ -243,6 +285,7 @@ private class CardPlaces(
     fun keepFor(next: TuneArrangement) {
         val before = arrangement
         if (next == before) return
+        stay()
         if (before != null && kept == null) {
             val scrolled = Snapshot.withoutReadObservation { scroll.value }
             val y = scrolled - cardsTop
@@ -270,12 +313,71 @@ private class CardPlaces(
         restored = place to scroll.value
     }
 
+    private var movement: Job? = null
+
+    /** The card that is on its way to the top, and how far below that it is. */
+    private var moving: Module? = null
+    private var remaining = 0f
+
+    /**
+     * Scrolls until [module] is at the top, or as far as the cards go. A touch ends that ([stay]).
+     *
+     * The distance is animated, and not the scroll position, as the card's place and the end of the cards both move while cards
+     * grow. It does not hold the scroll state either, which would then take the next tap to stop it, and not to open a card.
+     */
+    fun bringToTop(module: Module) {
+        stay()
+        movement =
+            scope.launch {
+                // Whatever still scrolls, such as to a heading that a mouse has just focused. A finger's drag goes on instead.
+                scroll.stopScroll()
+                val top = tops.getOrNull(module.ordinal) ?: return@launch
+                remaining = (cardsTop + top - scroll.value).toFloat()
+                moving = module
+                animate(remaining, 0f, animationSpec = motion()) { value, _ ->
+                    remaining = value
+                    follow()
+                }
+                awaitGrown()
+                moving = null
+            }
+    }
+
+    /** Ends the movement of [bringToTop] where it is. */
+    fun stay() {
+        moving = null
+        movement?.cancel()
+        movement = null
+    }
+
+    /** Called in each frame and after each layout, so that the card doesn't jump by what the others grew in that frame. */
+    fun follow() {
+        val top = tops.getOrNull((moving ?: return).ordinal)
+        // Something else scrolls, such as a mouse wheel or the keyboard's focus.
+        if (top == null || scroll.isScrollInProgress) return stay()
+        val target = (cardsTop + top - remaining).roundToInt().coerceIn(0, scroll.maxValue)
+        scroll.dispatchRawDelta((target - scroll.value).toFloat())
+    }
+
+    /** The last cards only get as far as they have grown, which can take longer than the way there. */
+    private suspend fun awaitGrown() {
+        var last = heights
+        var still = 0
+        while (still < FRAMES_UNTIL_GROWN) {
+            withFrameNanos {}
+            still = if (heights == last) still + 1 else 0
+            last = heights
+        }
+    }
+
     /** @property card null for the top of what scrolls */
     private data class Place(
         val card: Int?,
         val offset: Int,
     )
 }
+
+private const val FRAMES_UNTIL_GROWN = 6
 
 private val CHOICE_FROM = 600.dp
 

@@ -279,9 +279,12 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   a compact window has no such row, and none is added for it.
 - **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
   finger drags a point or a slider, the curve stays with the finger. With Android's setting that removes animations it changes at once.
+- **Opening a card scrolls it to the top of the cards,** in one movement with the opening: below the graph where that stays above them, and else below the status bar. A card near the end goes up as
+  far as the cards allow, without empty space added for it. With several columns, all scroll together. A touch ends the movement where it is, and a second card opened meanwhile takes over. With Android's setting that
+  removes animations it jumps. Folding a card doesn't scroll, and neither do cards that are open already when the screen, its layout or the profile changes.
 - **From 600 dp, a toggle below the graph, at the end of the `Equalizer` / `Dynamics` row, gives it the full width,** with the cards under it. Side by side is the default.
   - The cards have as many columns as fit, up to three: two on an unfolded phone and an upright tablet, three on a tablet on its side. They are read one column after the
-    other, in their usual order, and each always is in the same column, so opening one moves only those below it.
+    other, in their usual order, and each always is in the same column, so opening one only pushes down those below it.
   - The graph takes about two fifths of the height, from 200 to 440 dp, and stays while the cards scroll. In a window that is too low for that, as on a phone on its side
     or with very large text, it scrolls with them.
   - The choice is remembered for the device and not in backups, as it is about its screen. Compact windows ignore it.
