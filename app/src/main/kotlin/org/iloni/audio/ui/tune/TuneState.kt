@@ -53,5 +53,5 @@ data class TuneActions(
 /** The cards, in the order of the screen: the easiest first, and then what protects the sound. */
 enum class Module { AutoEq, GraphicEq, BassTuner, BandDynamics, Limiter, Headroom, Balance }
 
-/** What is open at first: enough to change the sound with one tap. The others say in a line what they are for. */
+/** What is open at first: enough to change the sound with one tap. The others say in a line what they are set to. */
 val FIRST_OPEN = setOf(Module.AutoEq, Module.GraphicEq)

@@ -2,11 +2,13 @@ package org.iloni.audio.ui.tune
 
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
@@ -27,6 +29,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -46,6 +49,7 @@ import org.iloni.audio.dsp.EffectLimits
 import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.HeadroomSettings
+import org.iloni.audio.dsp.LimiterSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.RangeDynamics
 import org.iloni.audio.dsp.autoEqCurve
@@ -185,17 +189,24 @@ class TuneScreenTest {
     }
 
     @Test
-    fun `at first there is something to do with one tap, and every module says what it is for`() {
+    fun `at first there is something to do with one tap, and every module says what it is set to`() {
         show()
 
         button("Choose headphones").assertIsDisplayed()
         button("Bass boost").performScrollTo().assertIsDisplayed()
-        listOf(
-            "Boosts or reduces deep bass",
-            "Turns down part of the sound when it gets too loud",
-            "Turns down the whole sound when it gets too loud",
-            "Turns down the left or right side",
-        ).forEach { compose.onNodeWithText(it).performScrollTo().assertIsDisplayed() }
+        mapOf(
+            "AutoEq" to "No headphones",
+            "Graphic EQ" to "Flat",
+            "Bass Tuner" to "Flat",
+            "Band Dynamics" to "No ranges",
+            "Limiter" to "Off",
+            "Headroom" to "-1.0 dB",
+            "Balance" to "Centered",
+        ).forEach { (module, state) ->
+            title(module).performScrollTo().assert(hasText(state))
+            // Opening changes nothing about that.
+            if (module != "AutoEq" && module != "Graphic EQ") title(module).performClick().assert(hasText(state))
+        }
     }
 
     @Test
@@ -416,7 +427,6 @@ class TuneScreenTest {
         )
         compose.onNodeWithText("Detector gain (pre-gain)").assertDoesNotExist()
         button("Advanced").performScrollTo().performClick()
-        compose.onNodeWithText("without making the sound louder.", substring = true).assertExists()
         slider("Range 1, Attack").performScrollTo().assert(says("5 ms"))
 
         compose.onNodeWithContentDescription("Remove range 1").performScrollTo().performClick()
@@ -468,14 +478,60 @@ class TuneScreenTest {
         slider("Range 1, Attack").assertDoesNotExist()
     }
 
-    @Test
-    fun `the explanation of a value is read aloud with it`() {
-        show()
-        title("Bass Tuner").performScrollTo().performClick()
+    private fun help(module: String) = compose.onNodeWithContentDescription("Help for $module")
 
-        number("Cutoff. Frequencies below this point are adjusted. Higher values reach beyond deep bass.")
-            .performScrollTo()
-            .assert(says("90 Hz"))
+    @Test
+    fun `an open card explains its module behind a button, which does not fold it`() {
+        show()
+        listOf("Bass Tuner", "Band Dynamics", "Limiter", "Headroom", "Balance").forEach {
+            help(it).assertDoesNotExist()
+            title(it).performScrollTo().performClick()
+        }
+        listOf("AutoEq", "Graphic EQ", "Bass Tuner", "Band Dynamics", "Limiter", "Headroom", "Balance").forEach {
+            help(it).performScrollTo().assertHeightIsAtLeast(48.dp).assertWidthIsAtLeast(48.dp)
+        }
+        compose.onNodeWithText("brief peaks", substring = true).assertDoesNotExist()
+
+        help("Limiter").performClick()
+        compose.onNodeWithText("brief peaks still pass through", substring = true).assertIsDisplayed()
+        compose.onNode(hasText("Ratio") and hasText("1 : 1 does nothing", substring = true)).assertExists()
+        button("Close").performClick()
+        compose.onNodeWithText("brief peaks", substring = true).assertDoesNotExist()
+        title("Limiter").assert(says("Expanded"))
+    }
+
+    @Test
+    fun `the help stays open when the activity is recreated`() {
+        val restoration = StateRestorationTester(compose)
+        restoration.setContent { AudioTheme { LimiterCard(LimiterSettings(), actions, Fold(true) {}) } }
+        help("Limiter").performClick()
+        restoration.emulateSavedInstanceStateRestore()
+
+        compose.onNodeWithText("brief peaks still pass through", substring = true).assertIsDisplayed()
+    }
+
+    @Test
+    fun `the button for help makes no heading higher, and has its own line where the title leaves no room`() {
+        var width by mutableStateOf(328.dp)
+        var isOpen by mutableStateOf(false)
+        compose.setContent {
+            AudioTheme {
+                Box(Modifier.width(width)) {
+                    BandDynamicsCard(
+                        TuneState.Editable(settings, settings.plan(certain48)),
+                        actions,
+                        Fold(isOpen) {},
+                    )
+                }
+            }
+        }
+        val folded = title("Band Dynamics").getBoundsInRoot()
+        isOpen = true
+        assertEquals(folded, title("Band Dynamics").getBoundsInRoot())
+        assertTrue(help("Band Dynamics").getBoundsInRoot().top < folded.bottom)
+
+        width = 200.dp
+        assertTrue(help("Band Dynamics").getBoundsInRoot().top >= title("Band Dynamics").getBoundsInRoot().bottom)
     }
 
     @Test
@@ -513,7 +569,7 @@ class TuneScreenTest {
         show()
         title("Headroom").performScrollTo().performClick()
         val before = settings.plan(certain48).headroom.gainDb
-        compose.onNodeWithText("margin).", substring = true).assertExists()
+        title("Headroom").assert(hasText("-7.0 dB"))
 
         button("Automatic").performScrollTo().performClick()
         assertEquals(before, settings.headroom.manualGainDb, 0.01f)

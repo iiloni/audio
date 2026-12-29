@@ -2,7 +2,6 @@ package org.iloni.audio.ui.tune
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -35,7 +34,6 @@ fun LimiterCard(
     @Composable
     fun LimiterSlider(
         @StringRes label: Int,
-        @StringRes text: Int,
         value: Float,
         spec: ValueSpec,
         change: LimiterSettings.(Float) -> LimiterSettings,
@@ -45,19 +43,26 @@ fun LimiterCard(
         spec = spec,
         onChange = { new -> changed { it.change(new) } },
         onDone = actions.onDone,
-        supportingText = stringResource(text),
         enabled = settings.isOn,
     )
 
     ModuleCard(
         title = stringResource(R.string.limiter_title),
-        summary =
-            if (fold.isOpen || !settings.isOn) {
-                stringResource(R.string.limiter_summary)
-            } else {
+        state =
+            if (settings.isOn) {
                 stringResource(R.string.limiter_value, ValueUnit.Level.format(settings.thresholdDb))
+            } else {
+                stringResource(R.string.module_off)
             },
         fold = fold,
+        help = {
+            HelpText(R.string.limiter_help)
+            HelpItem(R.string.threshold, R.string.threshold_help)
+            HelpItem(R.string.ratio, R.string.ratio_help)
+            HelpItem(R.string.attack, R.string.attack_help)
+            HelpItem(R.string.release, R.string.release_help)
+            HelpItem(R.string.post_gain, R.string.limiter_post_gain_help)
+        },
         modifier = modifier,
         switch =
             ModuleSwitch(settings.isOn) { on ->
@@ -65,27 +70,17 @@ fun LimiterCard(
                 actions.onDone()
             },
     ) {
-        Text(
-            text = stringResource(R.string.limiter_note),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        LimiterSlider(R.string.threshold, R.string.threshold_text, settings.thresholdDb, ValueSpec.Threshold) {
+        LimiterSlider(R.string.threshold, settings.thresholdDb, ValueSpec.Threshold) {
             copy(thresholdDb = it)
         }
-        LimiterSlider(R.string.ratio, R.string.ratio_text, settings.ratio, ValueSpec.Ratio) { copy(ratio = it) }
-        LimiterSlider(R.string.attack, R.string.attack_text, settings.attackMs, ValueSpec.Attack) {
+        LimiterSlider(R.string.ratio, settings.ratio, ValueSpec.Ratio) { copy(ratio = it) }
+        LimiterSlider(R.string.attack, settings.attackMs, ValueSpec.Attack) {
             copy(attackMs = it)
         }
-        LimiterSlider(R.string.release, R.string.release_text, settings.releaseMs, ValueSpec.Release) {
+        LimiterSlider(R.string.release, settings.releaseMs, ValueSpec.Release) {
             copy(releaseMs = it)
         }
-        LimiterSlider(
-            R.string.post_gain,
-            R.string.limiter_post_gain_text,
-            settings.postGainDb,
-            ValueSpec.RangeGain,
-        ) {
+        LimiterSlider(R.string.post_gain, settings.postGainDb, ValueSpec.RangeGain) {
             copy(postGainDb = it)
         }
     }
@@ -104,8 +99,14 @@ fun HeadroomCard(
 
     ModuleCard(
         title = stringResource(R.string.headroom_title),
-        summary = if (fold.isOpen) stringResource(R.string.headroom_summary) else ValueUnit.Level.format(plan.gainDb),
+        state = ValueUnit.Level.format(plan.gainDb),
         fold = fold,
+        help = {
+            HelpText(R.string.headroom_help)
+            HelpItem(R.string.headroom_automatic, R.string.headroom_automatic_help)
+            HelpItem(R.string.headroom_margin, R.string.headroom_margin_help)
+            HelpItem(R.string.headroom_manual, R.string.headroom_manual_help)
+        },
         modifier = modifier,
         warning =
             if (plan.isTooLittle) {
@@ -136,13 +137,6 @@ fun HeadroomCard(
                 spec = ValueSpec.SafetyMargin,
                 onChange = { marginDb -> changed { it.copy(safetyMarginDb = marginDb) } },
                 onDone = actions.onDone,
-                supportingText =
-                    stringResource(
-                        R.string.headroom_now,
-                        ValueUnit.Level.format(plan.gainDb),
-                        ValueUnit.Level.format(plan.maxPositiveGainDb),
-                        ValueUnit.Level.format(settings.safetyMarginDb),
-                    ),
             )
         } else {
             ValueSlider(
@@ -151,7 +145,6 @@ fun HeadroomCard(
                 spec = ValueSpec.ManualHeadroom,
                 onChange = { gainDb -> changed { it.copy(manualGainDb = gainDb) } },
                 onDone = actions.onDone,
-                supportingText = stringResource(R.string.headroom_manual_text),
             )
         }
     }
@@ -171,14 +164,11 @@ private fun AutomaticRow(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Column(modifier = Modifier.weight(1f)) {
-            Text(stringResource(R.string.headroom_automatic), style = MaterialTheme.typography.bodyLarge)
-            Text(
-                text = stringResource(R.string.headroom_automatic_text),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodySmall,
-            )
-        }
+        Text(
+            text = stringResource(R.string.headroom_automatic),
+            modifier = Modifier.weight(1f),
+            style = MaterialTheme.typography.bodyLarge,
+        )
         // The row is the control.
         Switch(checked = isOn, onCheckedChange = null)
     }
@@ -195,9 +185,9 @@ fun BalanceCard(
 
     ModuleCard(
         title = stringResource(R.string.balance_title),
-        summary =
-            if (fold.isOpen || settings == ChannelBalance()) {
-                stringResource(R.string.balance_summary)
+        state =
+            if (settings == ChannelBalance()) {
+                stringResource(R.string.balance_centered)
             } else {
                 stringResource(
                     R.string.balance_value,
@@ -206,6 +196,7 @@ fun BalanceCard(
                 )
             },
         fold = fold,
+        help = { HelpText(R.string.balance_help) },
         modifier = modifier,
     ) {
         ValueSlider(

@@ -441,17 +441,21 @@
     <string name="module_is_closed">Collapsed</string>
     <string name="module_switch">%1$s</string>
     <string name="module_off">Off</string>
+    <!-- %1$s is a module, such as Limiter. -->
+    <string name="help_for">Help for %1$s</string>
+    <string name="help_close">Close</string>
 
     <string name="autoeq_title">AutoEq</string>
-    <string name="autoeq_summary">Corrects headphone sound</string>
-    <string name="autoeq_text">Pick your headphones to apply a measured correction curve for more balanced sound.</string>
+    <string name="autoeq_none">No headphones</string>
+    <string name="autoeq_help">Corrects the sound of your headphones for a more balanced result, with a curve measured for their model.</string>
     <string name="autoeq_choose">Choose headphones</string>
     <string name="autoeq_change">Change</string>
     <string name="autoeq_import">Import .txt</string>
+    <string name="autoeq_import_help">Loads a curve from a GraphicEQ.txt file made by AutoEq instead.</string>
     <string name="autoeq_remove">Remove</string>
     <string name="autoeq_unnamed">Imported curve</string>
     <string name="autoeq_bands">%1$d-band mode</string>
-    <string name="autoeq_bands_text">This device supports %1$d of %2$d curve points, so the curve is slightly smoothed.</string>
+    <string name="autoeq_bands_help">This device supports %1$d of the %2$d points in this curve, so the curve is slightly smoothed.</string>
     <string name="autoeq_no_bands">This device doesn\'t support AutoEq bands, so the curve isn\'t applied.</string>
     <string name="autoeq_search">Search headphones</string>
     <string name="autoeq_search_clear">Clear search</string>
@@ -465,10 +469,12 @@
     <string name="autoeq_attribution">Curves from AutoEq by Jaakko Pasanen (MIT license)</string>
 
     <string name="graphic_eq_title">Graphic EQ</string>
-    <string name="graphic_eq_summary">Raises or lowers 10 bands</string>
+    <string name="graphic_eq_help">Raises or lowers 10 bands, from deep bass at 31 Hz to high treble at 16 kHz. Start with a preset, then change it as you like.</string>
     <string name="graphic_eq_bands_show">Show bands</string>
     <string name="graphic_eq_bands_hide">Hide bands</string>
+    <string name="graphic_eq_bands_help">Has a slider for each band. You can also drag the points in the graph.</string>
     <string name="preset_custom">Custom</string>
+    <string name="preset_custom_help">Keeps your own gains while you try other presets. It changes with every edit while it is chosen.</string>
     <string name="preset_flat">Flat</string>
     <string name="preset_bass_boost">Bass boost</string>
     <string name="preset_treble_boost">Treble boost</string>
@@ -478,18 +484,20 @@
     <string name="preset_edited">%1$s, edited</string>
     <!-- Saves the changed bands as the preset Custom, in place of the ones saved there. -->
     <string name="custom_replace">Replace Custom</string>
+    <string name="custom_replace_help">Saves an edited preset as Custom, in place of the gains saved there.</string>
     <string name="custom_replace_undo">Undo</string>
 
     <string name="bass_title">Bass Tuner</string>
-    <string name="bass_summary">Boosts or reduces deep bass</string>
+    <string name="bass_help">Boosts or reduces deep bass.</string>
     <string name="bass_value">%1$s below %2$s</string>
     <string name="bass_gain">Bass</string>
+    <string name="bass_gain_help">How much deep bass is raised or lowered.</string>
     <string name="bass_cutoff">Cutoff</string>
-    <string name="bass_cutoff_text">Frequencies below this point are adjusted. Higher values reach beyond deep bass.</string>
+    <string name="bass_cutoff_help">Sound below this frequency is changed. Higher values reach beyond deep bass.</string>
 
     <string name="dynamics_title">Band Dynamics</string>
-    <string name="dynamics_summary">Turns down part of the sound when it gets too loud</string>
-    <string name="dynamics_text">Add a frequency range, such as bass, and set a threshold. Sound louder than the threshold is turned down.</string>
+    <string name="dynamics_help">Turns down part of the sound, such as the bass, when it gets too loud. Add a range for each part.\n\nIt measures the average level, so brief peaks still pass through. Headroom is what prevents distortion.</string>
+    <string name="dynamics_no_ranges">No ranges</string>
     <plurals name="dynamics_ranges">
         <item quantity="one">%1$d range</item>
         <item quantity="other">%1$d ranges</item>
@@ -505,48 +513,52 @@
     <string name="range_field">Range %1$d, %2$s</string>
     <string name="range_low">From</string>
     <string name="range_high">To</string>
+    <string name="range_edges">From and To</string>
+    <string name="range_edges_help">Where the range begins and ends.</string>
     <string name="range_preset_hard">Hard limiter</string>
     <string name="range_preset_soft">Soft limiter</string>
     <string name="range_preset_punch">Bass punch</string>
     <string name="range_preset_rumble">Bass rumble</string>
+    <string name="range_presets">Presets</string>
+    <string name="range_presets_help">Hard limiter holds loud sound firmly near the threshold, Soft limiter more gently. Bass punch lets the start of a beat through. Bass rumble brings out what rings on after it.</string>
     <string name="range_can_clip">Loud sound in this range can be up to %1$s too loud and distort. Lower output gain or raise the Headroom safety margin.</string>
     <string name="range_can_clip_most">Loud sound in this range can distort. Lower output gain.</string>
     <string name="advanced_show">Advanced</string>
     <string name="advanced_hide">Hide advanced</string>
 
     <string name="threshold">Threshold</string>
-    <string name="threshold_text">Only sound louder than this is turned down.</string>
+    <string name="threshold_help">Only sound louder than this is turned down.</string>
     <string name="ratio">Ratio</string>
-    <string name="ratio_text">How strongly loud sound is reduced. 1 : 1 does nothing; 20 : 1 limits firmly.</string>
+    <string name="ratio_help">How strongly loud sound is turned down. 1 : 1 does nothing, 20 : 1 limits firmly.</string>
     <string name="attack">Attack</string>
-    <string name="attack_text">How fast it turns down. Measured about every 21 ms, so shorter times sound the same.</string>
+    <string name="attack_help">How fast loud sound is turned down. The level is measured about every 21 ms, so shorter times sound the same.</string>
     <string name="release">Release</string>
-    <string name="release_text">How fast sound returns to normal.</string>
+    <string name="release_help">How fast the sound returns to normal afterwards.</string>
     <string name="knee">Knee</string>
-    <string name="knee_text">How gently it starts turning down around the threshold.</string>
+    <string name="knee_help">How gently it starts around the threshold. 0 dB starts abruptly.</string>
     <string name="pre_gain">Detector gain (pre-gain)</string>
-    <string name="pre_gain_text">Makes this range react sooner or later without making the sound louder.</string>
+    <string name="pre_gain_help">Makes the range react sooner or later, without making it louder.</string>
     <string name="post_gain">Output gain (post-gain)</string>
-    <string name="post_gain_text">Makes this range louder or quieter after it is turned down.</string>
+    <string name="range_post_gain_help">Makes the range louder or quieter at the end. Raising it can distort.</string>
 
     <string name="limiter_title">Limiter</string>
-    <string name="limiter_summary">Turns down the whole sound when it gets too loud</string>
+    <string name="limiter_help">Turns down the whole sound when it gets too loud.\n\nIt measures the average level, so brief peaks still pass through. Headroom is what prevents distortion.</string>
     <string name="limiter_value">Above %1$s</string>
-    <string name="limiter_post_gain_text">Makes everything louder or quieter at the end. Raising it can distort.</string>
-    <string name="limiter_note">Measures average level, so brief peaks still pass through. Use Headroom to prevent distortion.</string>
+    <string name="limiter_post_gain_help">Makes everything louder or quieter at the end. Raising it can distort.</string>
 
     <string name="headroom_title">Headroom</string>
-    <string name="headroom_summary">Turns down the sound so boosts don\'t distort</string>
+    <string name="headroom_help">Turns the sound down before all other effects, so that boosts don\'t distort. The number below the title is by how much right now.</string>
     <string name="headroom_automatic">Automatic</string>
-    <string name="headroom_automatic_text">Matches your boosts, plus the safety margin.</string>
+    <string name="headroom_automatic_help">Turns down by as much as your boosts add up to, plus the safety margin.</string>
     <string name="headroom_margin">Safety margin</string>
+    <string name="headroom_margin_help">A little extra room against distortion.</string>
     <string name="headroom_manual">Input gain</string>
-    <string name="headroom_manual_text">Turns down the sound before all other effects.</string>
-    <string name="headroom_now">Current: %1$s (%2$s for boosts + %3$s margin).</string>
+    <string name="headroom_manual_help">Replaces the safety margin while Automatic is off, to set the amount yourself. Too little can distort.</string>
     <string name="headroom_too_little">Your boosts add up to %1$s, so loud audio can distort. Lower input gain to %2$s or enable Automatic.</string>
 
     <string name="balance_title">Balance</string>
-    <string name="balance_summary">Turns down the left or right side</string>
+    <string name="balance_centered">Centered</string>
+    <string name="balance_help">Turns down the left or right side, to bring the sound back to the middle. It never makes a side louder.</string>
     <string name="balance_left">Left</string>
     <string name="balance_right">Right</string>
     <string name="balance_value">Left %1$s, right %2$s</string>

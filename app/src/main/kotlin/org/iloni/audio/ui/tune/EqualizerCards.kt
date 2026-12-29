@@ -49,33 +49,35 @@ fun AutoEqCard(
     val settings = state.settings.autoEq
     val curve = settings.curve
     val name = curve?.let { settings.reference?.name ?: stringResource(R.string.autoeq_unnamed) }
+    // Null unless the device takes only part of the curve.
+    val fitted = state.plan.autoEq?.takeIf { it.isCapped && it.bands > 0 }
     ModuleCard(
         title = stringResource(R.string.autoeq_title),
-        summary =
+        state =
             when {
-                name == null -> stringResource(R.string.autoeq_summary)
-                fold.isOpen -> listOfNotNull(name, settings.reference?.source).joinToString()
-                settings.isOn -> name
-                else -> stringResource(R.string.module_off)
+                // Also while it is off, as nothing else in the card says which curve it has.
+                fold.isOpen && name != null -> listOfNotNull(name, settings.reference?.source).joinToString()
+                !settings.isOn -> stringResource(R.string.module_off)
+                else -> name ?: stringResource(R.string.autoeq_none)
             },
         fold = fold,
+        help = {
+            HelpText(R.string.autoeq_help)
+            HelpItem(R.string.autoeq_import, R.string.autoeq_import_help)
+            if (curve != null && fitted != null) {
+                HelpItem(
+                    name = stringResource(R.string.autoeq_bands, fitted.bands),
+                    text = stringResource(R.string.autoeq_bands_help, fitted.bands, curve.points.size),
+                )
+            }
+        },
         modifier = modifier,
+        openStateLines = Int.MAX_VALUE,
         switch =
             ModuleSwitch(settings.isOn) { on -> actions.set { it.copy(autoEq = it.autoEq.copy(isOn = on)) } },
         warning = state.importError ?: autoEqWarning(state),
     ) {
-        if (curve == null) {
-            Text(stringResource(R.string.autoeq_text), style = MaterialTheme.typography.bodyMedium)
-        } else {
-            state.plan.autoEq?.takeIf { it.isCapped && it.bands > 0 }?.let { fitted ->
-                Tag(stringResource(R.string.autoeq_bands, fitted.bands))
-                Text(
-                    text = stringResource(R.string.autoeq_bands_text, fitted.bands, curve.points.size),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodySmall,
-                )
-            }
-        }
+        if (curve != null && fitted != null) Tag(stringResource(R.string.autoeq_bands, fitted.bands))
         FlowRow(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -142,14 +144,14 @@ fun GraphicEqCard(
 
     ModuleCard(
         title = stringResource(R.string.graphic_eq_title),
-        summary =
-            when {
-                !fold.isOpen && !settings.isOn -> stringResource(R.string.module_off)
-                shown.isEdited -> shown.preset.name(isEdited = true)
-                fold.isOpen || shown.preset == GraphicEqPreset.FLAT -> stringResource(R.string.graphic_eq_summary)
-                else -> shown.preset.name()
-            },
+        state = if (settings.isOn) shown.preset.name(shown.isEdited) else stringResource(R.string.module_off),
         fold = fold,
+        help = {
+            HelpText(R.string.graphic_eq_help)
+            HelpItem(R.string.graphic_eq_bands_show, R.string.graphic_eq_bands_help)
+            HelpItem(R.string.preset_custom, R.string.preset_custom_help)
+            HelpItem(R.string.custom_replace, R.string.custom_replace_help)
+        },
         modifier = modifier,
         switch =
             ModuleSwitch(settings.isOn) { on -> set { it.copy(isOn = on) } },
@@ -300,14 +302,14 @@ fun BassTunerCard(
 
     ModuleCard(
         title = stringResource(R.string.bass_title),
-        summary =
+        state =
             when {
-                fold.isOpen || (settings.isOn && settings.gainDb == 0f) -> {
-                    stringResource(R.string.bass_summary)
-                }
-
                 !settings.isOn -> {
                     stringResource(R.string.module_off)
+                }
+
+                settings.gainDb == 0f -> {
+                    stringResource(R.string.preset_flat)
                 }
 
                 else -> {
@@ -319,6 +321,11 @@ fun BassTunerCard(
                 }
             },
         fold = fold,
+        help = {
+            HelpText(R.string.bass_help)
+            HelpItem(R.string.bass_gain, R.string.bass_gain_help)
+            HelpItem(R.string.bass_cutoff, R.string.bass_cutoff_help)
+        },
         modifier = modifier,
         switch =
             ModuleSwitch(settings.isOn) { on ->
@@ -340,7 +347,6 @@ fun BassTunerCard(
             spec = ValueSpec.BassCutoff,
             onChange = { cutoffHz -> changed { it.copy(cutoffHz = cutoffHz) } },
             onDone = actions.onDone,
-            supportingText = stringResource(R.string.bass_cutoff_text),
             enabled = settings.isOn,
         )
     }
