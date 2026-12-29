@@ -94,7 +94,7 @@ fun ModuleCard(
         BoxWithConstraints {
             val forSwitch = if (switch == null) 0.dp else SWITCH + GAP
             val besideTitle = helpBesideTitle(title, within = maxWidth - PADDING * 2 - forSwitch)
-            Column(modifier = Modifier.padding(horizontal = PADDING, vertical = 4.dp)) {
+            Column(modifier = Modifier.padding(horizontal = PADDING, vertical = CARD_TOP)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(GAP),
@@ -108,7 +108,9 @@ fun ModuleCard(
                                 title = title,
                                 isVisible = fold.isOpen,
                                 onClick = { isHelpOpen = true },
-                                modifier = Modifier.offset(besideTitle.x, besideTitle.y),
+                                // The card would cut off what is above it, and with that a part of what can be touched.
+                                modifier = Modifier.offset(besideTitle.x, besideTitle.y.coerceAtLeast(-CARD_TOP)),
+                                iconOffset = (besideTitle.y + CARD_TOP).coerceAtMost(0.dp),
                             )
                         }
                     }
@@ -143,6 +145,7 @@ private fun FadingHelpButton(
     title: String,
     isVisible: Boolean,
     onClick: () -> Unit,
+    iconOffset: Dp,
     modifier: Modifier = Modifier,
 ) = AnimatedVisibility(
     visible = isVisible,
@@ -150,7 +153,7 @@ private fun FadingHelpButton(
     enter = fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()),
     exit = fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()),
 ) {
-    HelpButton(title, onClick)
+    HelpButton(title, onClick, iconOffset = iconOffset)
 }
 
 /**
@@ -240,6 +243,7 @@ fun Notice(
 }
 
 private val PADDING = 16.dp
+private val CARD_TOP = 4.dp
 private val GAP = 12.dp
 private val ARROW = 24.dp
 

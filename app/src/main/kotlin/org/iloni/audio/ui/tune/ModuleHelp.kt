@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -18,20 +19,22 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.iloni.audio.R
 
-/** Opens the explanation of the module that is called [title]. */
+/** Opens the explanation of the module that is called [title]. Its icon is [iconOffset] below the middle of what can be touched. */
 @Composable
 internal fun HelpButton(
     title: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    iconOffset: Dp = 0.dp,
 ) = IconButton(onClick = onClick, modifier = modifier.size(HELP_TARGET)) {
     Icon(
         painter = painterResource(R.drawable.ic_help),
         contentDescription = stringResource(R.string.help_for, title),
-        modifier = Modifier.size(HELP_ICON),
+        modifier = Modifier.offset(y = iconOffset).size(HELP_ICON),
         tint = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

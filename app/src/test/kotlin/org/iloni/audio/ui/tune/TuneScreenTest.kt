@@ -524,7 +524,7 @@ class TuneScreenTest {
         }
         compose.onNodeWithText("brief peaks", substring = true).assertDoesNotExist()
 
-        help("Limiter").performClick()
+        help("Limiter").performScrollTo().performClick()
         compose.onNodeWithText("brief peaks still pass through", substring = true).assertIsDisplayed()
         compose.onNode(hasText("Ratio") and hasText("1 : 1 does nothing", substring = true)).assertExists()
         button("Close").performClick()

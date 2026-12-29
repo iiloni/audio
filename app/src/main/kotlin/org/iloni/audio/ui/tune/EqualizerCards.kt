@@ -60,7 +60,9 @@ fun AutoEqCard(
             when {
                 // Also while it is off, as nothing else in the card says which curve it has.
                 fold.isOpen && name != null -> listOfNotNull(name, settings.reference?.source).joinToString()
+
                 !settings.isOn -> stringResource(R.string.module_off)
+
                 else -> name ?: stringResource(R.string.autoeq_none)
             },
         fold = fold,
