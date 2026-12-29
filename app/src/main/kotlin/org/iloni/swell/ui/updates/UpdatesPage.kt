@@ -46,7 +46,7 @@ fun UpdatesPage(
                 state = state,
                 isDaily = memory?.isDaily,
                 lastChecked = memory?.checkedAt?.let { timeSince(it) },
-                // Android refuses to answer an app that does not declare the permission, as Audio Dev.
+                // Android refuses to answer an app that does not declare the permission, as Swell Dev.
                 canInstall =
                     rememberOnResume(state is UpdateState.Ready) {
                         state is UpdateState.Ready && screens.canInstallApps()

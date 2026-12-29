@@ -1,6 +1,6 @@
 # autoeq-sync
 
-Makes the AutoEq catalog that Audio bundles, `app/src/main/assets/autoeq/catalog.db`, from every `GraphicEQ.txt` in the results of
+Makes the AutoEq catalog that Swell bundles, `app/src/main/assets/autoeq/catalog.db`, from every `GraphicEQ.txt` in the results of
 [jaakkopasanen/AutoEq](https://github.com/jaakkopasanen/AutoEq) (MIT), whatever the source or rig.
 
 ```bash

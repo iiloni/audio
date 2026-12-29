@@ -33,7 +33,7 @@ import kotlin.time.Duration.Companion.hours
  * It knows nothing of the processing, and must not: an update ends the process, and the service comes back by itself
  * afterwards only if the setting is still on.
  *
- * @param isSupported false on Audio Dev, where it never does anything.
+ * @param isSupported false on Swell Dev, where it never does anything.
  */
 class AppUpdater(
     private val isSupported: Boolean,

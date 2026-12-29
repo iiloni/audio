@@ -26,7 +26,8 @@ dependencyResolutionManagement {
     }
 }
 
-// scripts/build-memory.py knows an Audio checkout by this name.
+// The app's name before it was Swell, on purpose. When both apps' builds share the machine's memory, Fetch's
+// scripts/build-memory.py knows this app's checkouts by it, as ours does. It can follow once Fetch's knows `swell` too.
 rootProject.name = "audio"
 
 include(":app")

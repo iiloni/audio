@@ -30,7 +30,7 @@ class BuildMemoryTest(unittest.TestCase):
         self.machine = FakeMachine(root, available_gb=12)
         self.turns = root / "turns"
         self.turns.mkdir()
-        self.audio = self.machine.checkout("audio", "audio-a")
+        self.swell = self.machine.checkout("audio", "swell-a")
         self.fetch = self.machine.checkout("fetch", "fetch-a")
         self.other = root / "throw-a"
         self.other.mkdir()
@@ -74,22 +74,30 @@ class BuildMemoryTest(unittest.TestCase):
             memory.needed()
 
     def test_an_idle_daemon_that_the_run_will_be_given_counts(self):
-        self.machine.gradle(10, 2, self.audio, self.fetch)
+        self.machine.gradle(10, 2, self.swell, self.fetch)
         self.machine.kotlin(11, 1, parent=10)
         self.assertAlmostEqual(self.have(), 15, 2)
 
+    def test_the_apps_checkouts_are_known_by_their_projects_names(self):
+        # Swell's is still `audio`, and may become `swell`.
+        for name in ("audio", "swell", "fetch"):
+            checkout = self.machine.checkout(name, f"named-{name}")
+            (checkout / "app").mkdir()
+            self.assertEqual(memory.native_root(str(checkout / "app")), checkout)
+        self.assertIsNone(memory.native_root(str(self.machine.checkout("throw", "named-throw"))))
+
     def test_it_counts_no_more_than_the_run_may_grow_to(self):
-        self.machine.gradle(10, 8, self.audio)
+        self.machine.gradle(10, 8, self.swell)
         self.assertAlmostEqual(self.have(), 12 + 6, 2)
 
     def test_a_daemon_it_may_not_be_given_does_not_count(self):
-        self.machine.gradle(10, 2, self.audio, options=("-Xmx6g",))
+        self.machine.gradle(10, 2, self.swell, options=("-Xmx6g",))
         self.machine.gradle(12, 2, self.other)
         self.machine.gradle(14, 2)
         self.assertAlmostEqual(self.have(), 12, 2)
 
     def test_none_counts_for_a_run_that_picks_its_daemon_itself(self):
-        self.machine.gradle(10, 2, self.audio)
+        self.machine.gradle(10, 2, self.swell)
         self.assertAlmostEqual(self.have("--no-daemon"), 12, 2)
 
     def test_a_build_under_way_has_what_it_may_still_grow_by_set_aside(self):
@@ -99,15 +107,15 @@ class BuildMemoryTest(unittest.TestCase):
         self.assertAlmostEqual(self.have(), 12 - (9 - 4), 2)
 
     def test_a_light_run_that_has_only_a_slot_yet_has_its_own_size_set_aside(self):
-        self.hold("slot-1.lock", f"test (light) in {self.audio} since 01:02\n")
+        self.hold("slot-1.lock", f"test (light) in {self.swell} since 01:02\n")
         self.assertAlmostEqual(self.have(), 12 - 6, 2)
         # The one idle daemon will be that run's.
-        self.machine.gradle(10, 2, self.audio)
+        self.machine.gradle(10, 2, self.swell)
         self.assertAlmostEqual(self.have(), 12 - 6, 2)
 
     def test_its_own_slot_a_free_one_and_another_repos_do_not_count(self):
-        own = self.hold("slot-1.lock", f"test in {self.audio} since 01:02\n")
-        (self.turns / "slot-2.lock").write_text(f"test in {self.audio} since 01:02\n")
+        own = self.hold("slot-1.lock", f"test in {self.swell} since 01:02\n")
+        (self.turns / "slot-2.lock").write_text(f"test in {self.swell} since 01:02\n")
         self.hold("slot-3.lock", f"check in {self.other} since 01:02\n")
         with mock.patch.dict(os.environ, SWELL_SLOT_LOCK=str(own)):
             self.assertAlmostEqual(self.have(), 12, 2)

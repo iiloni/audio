@@ -117,7 +117,7 @@ class MainActivityTest {
         }
         compose
             .onNode(
-                hasText("See what Audio detects", substring = true),
+                hasText("See what Swell detects", substring = true),
             ).performScrollTo()
             .performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(timeoutMillis = 10_000) {

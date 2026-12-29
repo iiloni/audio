@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Builds, checks and installs Audio from this checkout. See WORKTREES.md.
+# Builds, checks and installs Swell from this checkout. See WORKTREES.md.
 set -euo pipefail
 
 repo_root=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
@@ -28,7 +28,7 @@ require_toolchain() {
         exit 1
     fi
     if ((${version%%.*} < 21)); then
-        echo "Audio builds with JDK 21 or newer; found Java $version. Set JAVA_HOME to a JDK 21." >&2
+        echo "Swell builds with JDK 21 or newer; found Java $version. Set JAVA_HOME to a JDK 21." >&2
         exit 1
     fi
 }
@@ -36,7 +36,7 @@ require_toolchain() {
 # --- Taking turns --------------------------------------------------------------------------
 # Tests and builds from several checkouts at once exhaust the machine, so every repo's runs on a host
 # take turns in one pool. The files, their order and what may wait where are a contract between those
-# repos (docs/turn-queue.md in iiloni/foundation): change nothing of it here alone. Audio takes the
+# repos (docs/turn-queue.md in iiloni/foundation): change nothing of it here alone. Swell takes the
 # checkout's own lock (descriptor 8), the gate (7), a slot (9) and the checkout's build lock (4), in that order.
 # The descriptors stay open, in Gradle's client too, until the command ends. Never unlink a lock file: a
 # waiter could still be locking the original inode.
@@ -175,7 +175,7 @@ shellcheck_scripts() {
         [[ $script == */android-device.sh ]] || own+=("$script")
     done
     shellcheck --external-sources --source-path="$repo_root" "${own[@]}"
-    # Foundation's file cannot be changed here. Its emulator half, which Audio does not use, sources two
+    # Foundation's file cannot be changed here. Its emulator half, which Swell does not use, sources two
     # files that are not here (SC1091) and shares variables with them (SC2034, SC2154). SC2013 is a matter
     # of style there.
     shellcheck --exclude=SC1091,SC2013,SC2034,SC2154 "$repo_root/scripts/android-device.sh"
@@ -191,7 +191,7 @@ static_checks() {
 }
 
 # --- android -------------------------------------------------------------------------------
-# Always the separate Audio Dev app: a debug-signed build under the released id would make the
+# Always the separate Swell Dev app: a debug-signed build under the released id would make the
 # installer remove that app and its data. And always through adb with the device's serial, which
 # android_select_device exports as ANDROID_SERIAL: Gradle's install and connected tasks act on every
 # attached device, and uninstall the app after.
@@ -225,7 +225,7 @@ android() {
         lock_build
         gradle ":app:assembleDev${type^}" "${gradle_args[@]}"
     )
-    echo "Installing Audio Dev ($type)."
+    echo "Installing Swell Dev ($type)."
     android_install "$repo_root/app/build/outputs/apk/dev/$type/app-dev-$type.apk"
     android_launch
 }
@@ -307,7 +307,7 @@ Usage: ./scripts/dev.sh <command>
                        ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS, ANDROID_KEY_PASSWORD,
                        SWELL_VERSION_CODE and SWELL_VERSION_NAME are set
   android [--target <device>] [--static] [gradle args]
-                       Build Audio Dev, install it on the device named by --target or
+                       Build Swell Dev, install it on the device named by --target or
                        ANDROID_SERIAL, and open it. A name is a serial, the start of one, or
                        part of the model's name. Without one, a person at a terminal gets the
                        only phone or is asked, and an agent an error. It sends only what

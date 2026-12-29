@@ -1,6 +1,6 @@
 # Parallel development with Git worktrees
 
-Audio is a native Gradle project, so a checkout needs no running services: each worktree builds into its own `build/`
+Swell is a native Gradle project, so a checkout needs no running services: each worktree builds into its own `build/`
 directories and shares Gradle's caches in `~/.gradle`. Several agents can work side by side, each in its own worktree.
 
 ## Taking turns
@@ -20,7 +20,7 @@ between all of them.
   | `swell-build.lock` in the worktree's Git directory | Until the run ends | One build per worktree, `android` included |
 
 - **How many:** a quarter of the logical CPUs, up to four, with at least 12 of them and 24 GiB of RAM; otherwise one. `DEV_TEST_SLOTS` sets it for
-  every repo, and `SWELL_TEST_SLOTS`, which wins, for Audio.
+  every repo, and `SWELL_TEST_SLOTS`, which wins, for Swell.
 - Exiting releases everything. Never delete a lock file. Without `flock`, the commands run at once.
 
 `android` takes no slot and waits for no memory: whoever runs it is waiting to try the app. It waits only for a build in progress in the
@@ -28,7 +28,7 @@ same worktree, and gives that lock back before it installs. `format` does not qu
 
 ## Installing on a device
 
-`./scripts/dev.sh android` installs Audio Dev on one device and opens it.
+`./scripts/dev.sh android` installs Swell Dev on one device and opens it.
 
 - **Which device:** the one that `--target` or `ANDROID_SERIAL` names, by its serial, the start of one, or part of the model's name. Without
   a name, a person at a terminal gets the only phone or tablet, or is asked. An agent gets an error, as the connected phone is
@@ -53,7 +53,7 @@ A machine with less than twice that makes do with half of its memory. These are 
 builds have the same JVM options; the host keeps 9 GB free for either.
 
 - **What counts:** what is available, and what an idle Gradle daemon holds that the run will be given.
-- **What is set aside:** what other builds of Audio and Fetch may still grow by, and Fetch's emulator while it has its turn.
+- **What is set aside:** what other builds of Swell and Fetch may still grow by, and Fetch's emulator while it has its turn.
 - **Where it waits:** before it joins the queue, so that other repos pass. When it is given a slot it looks again, and gives the slot back
   if the memory is gone.
 - **How long:** it says what is missing at once and every five minutes, and gives up after an hour.
@@ -71,7 +71,7 @@ Agents work in the checkout or worktree they are started in, and create or switc
 ./scripts/worktree.sh create feat/band-dynamics ../somewhere-else
 ```
 
-The default place is beside the primary checkout: `audio-feat-band-dynamics` next to `audio`. The branch may exist here, or on `origin` as
+The default place is beside the primary checkout: `swell-feat-band-dynamics` next to `swell`. The branch may exist here, or on `origin` as
 last fetched; otherwise it is created from `HEAD`. Uncommitted changes are not carried over. `./scripts/worktree.sh list` shows every worktree.
 
 ## Remove a worktree

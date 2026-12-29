@@ -249,7 +249,7 @@ jobs:
           if [[ "$HAS_DRAFT" == true ]]; then
             gh release edit "$RELEASE_TAG" --notes-file "$RUNNER_TEMP/release-notes.md"
           else
-            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Audio $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
+            gh release create "$RELEASE_TAG" --verify-tag --draft --title "Swell $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md"
           fi
           gh release upload "$RELEASE_TAG" --clobber -- \
             "release-assets/swell-$VERSION.apk" "release-assets/swell-$VERSION.apk.sha256" release-assets/swell-release.json
@@ -257,4 +257,4 @@ jobs:
         run: |
           python3 -I scripts/release.py require-tag
           gh release edit "$RELEASE_TAG" --draft=false --latest
-          echo "Published [Audio $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG)." >> "$GITHUB_STEP_SUMMARY"
+          echo "Published [Swell $VERSION]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/tag/$RELEASE_TAG)." >> "$GITHUB_STEP_SUMMARY"

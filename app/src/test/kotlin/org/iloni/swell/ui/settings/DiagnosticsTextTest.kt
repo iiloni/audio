@@ -108,7 +108,7 @@ class DiagnosticsTextTest {
 
     private val report =
         DiagnosticsReport(
-            app = AppInfo("Audio", "org.iloni.swell", "1.2.3", 1_300_000_007, false),
+            app = AppInfo("Swell", "org.iloni.swell", "1.2.3", 1_300_000_007, false),
             device =
                 DeviceFacts("samsung SM-X", "17", 37, CaptureFacts(128, 1_024, 20), mapOf("dolby_enable" to "1")),
             effects = DeviceEffects(EffectLimits.FULL.copy(mbcBands = 5), EffectSystem.AIDL),
@@ -171,7 +171,7 @@ class DiagnosticsTextTest {
 
         assertTrue(
             bundle,
-            bundle.startsWith("Audio 1.2.3 (1300000007), org.iloni.swell\nsamsung SM-X, Android 17 (API 37)\n"),
+            bundle.startsWith("Swell 1.2.3 (1300000007), org.iloni.swell\nsamsung SM-X, Android 17 (API 37)\n"),
         )
         assertTrue(bundle, bundle.endsWith("(meaning unconfirmed)\ndolby_enable=1"))
         val plain = report.copy(device = report.device.copy(samsungSettings = emptyMap())).debugBundle(resources)

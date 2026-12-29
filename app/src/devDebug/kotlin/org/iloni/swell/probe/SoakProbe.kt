@@ -32,11 +32,11 @@ private const val CHANNEL = "probes"
 /** Android wants a channel and an icon; the text says which test runs. */
 fun Service.probeNotification(text: String): Notification {
     val manager = getSystemService(NotificationManager::class.java)
-    manager.createNotificationChannel(NotificationChannel(CHANNEL, "Audio probes", NotificationManager.IMPORTANCE_LOW))
+    manager.createNotificationChannel(NotificationChannel(CHANNEL, "Swell probes", NotificationManager.IMPORTANCE_LOW))
     return Notification
         .Builder(this, CHANNEL)
         .setSmallIcon(android.R.drawable.ic_media_play)
-        .setContentTitle("Audio probes")
+        .setContentTitle("Swell probes")
         .setContentText(text)
         .setOngoing(true)
         .build()

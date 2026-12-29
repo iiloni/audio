@@ -5,7 +5,7 @@
 
 ## Context
 
-Audio replaces a closed-source equalizer app on two devices with different audio stacks: a foldable phone on Android 17 and a tablet
+Swell replaces a closed-source equalizer app on two devices with different audio stacks: a foldable phone on Android 17 and a tablet
 that stays on Android 16. It has to process other apps' sound without root, and one person with a few agents builds it.
 
 ## Decisions
@@ -45,13 +45,13 @@ less than a minute. Split one off when build times demand it; the packages' depe
 
 ### A clean room under MIT
 
-Audio is MIT-licensed. The apps closest to it are GPL-3.0, so their code may not be copied or ported. AOSP (Apache-2.0) may be read to learn
+Swell is MIT-licensed. The apps closest to it are GPL-3.0, so their code may not be copied or ported. AOSP (Apache-2.0) may be read to learn
 how the platform's effects behave, and AutoEq's data (MIT) is bundled with attribution. `AGENTS.md`, "Clean room", has the rules.
 
 ### Two flavors
 
 `dev` and `stable`, without a preview channel: there is one release track and hardly any other users. They have separate application IDs, so both
-can be installed. Audio Dev is told apart by the light blue of the owner's other dev builds, in its icon, while the app
+can be installed. Swell Dev is told apart by the light blue of the owner's other dev builds, in its icon, while the app
 itself uses Material 3 Expressive with dynamic color.
 
 ## Consequences

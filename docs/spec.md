@@ -1,6 +1,6 @@
-# Audio: product and DSP specification
+# Swell: product and DSP specification
 
-What Audio is, what v1 contains, and how it processes sound. It is the authority on scope: change it in the same pull request as a decision
+What Swell is, what v1 contains, and how it processes sound. It is the authority on scope: change it in the same pull request as a decision
 that departs from it. Why the foundations are what they are is in [ADR 0001](decisions/0001-architecture.md).
 
 Statements marked **(probe)** are assumptions that have not been tested on the devices yet. The results so far, and what is still open, are in
@@ -8,7 +8,7 @@ Statements marked **(probe)** are assumptions that have not been tested on the d
 
 ## 1. Overview
 
-Audio is a native Android app, without root, that replaces Wavelet for its owner. It matches Wavelet's core modules and adds:
+Swell is a native Android app, without root, that replaces Wavelet for its owner. It matches Wavelet's core modules and adds:
 
 1. Explicit profiles, bound to connections, with a car recognized by its own identity in Android Auto.
 2. A real-time spectrum behind the tuning controls.
@@ -17,7 +17,7 @@ Audio is a native Android app, without root, that replaces Wavelet for its owner
 | Dimension | Decision |
 | --- | --- |
 | Audience | Personal first, and clean enough for others to build and run. No push for the Play Store. |
-| Name | "Audio" is a working name. The final one is a single lowercase verb; name, icon and brand are deferred. |
+| Name | Swell, and Swell Dev for the development version. The brand gives the app this name and its launcher icons, and no colors (5.3). |
 | License | MIT, clean-room: no GPL code. AOSP (Apache-2.0) may be read, and AutoEq's data (MIT) is bundled. |
 | Android | `minSdk` 34, `targetSdk` 37, `compileSdk` 37.2 |
 | Channels | `dev` and `stable`, installable side by side. No preview. |
@@ -337,8 +337,9 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 ### 5.3 Look
 
-Dynamic color is on by default, with a choice of light, dark or system and a neutral fallback. Audio Dev has the owner's shared light blue in its launcher icon,
-and otherwise looks the same.
+Dynamic color is on by default, with a choice of light, dark or system and a neutral fallback. The launcher icon has the brand's emerald
+in Swell and the owner's shared light blue in Swell Dev, and a layer for themed icons. That is all the brand has in the app: none of its colors are in the
+interface or the theme, and Swell Dev otherwise looks the same.
 
 ### 5.4 Diagnostics
 
@@ -364,16 +365,16 @@ app, which Android does not tell.
 
 ### 5.5 Updates
 
-Audio updates itself from its [GitHub Releases](https://github.com/iiloni/swell/releases). Why it works as it does is in [ADR 0004](decisions/0004-self-updater.md).
+Swell updates itself from its [GitHub Releases](https://github.com/iiloni/swell/releases). Why it works as it does is in [ADR 0004](decisions/0004-self-updater.md).
 
-- **This is all that Audio uses the internet for.** When the app is opened, at most once a day, it asks GitHub for the newest version, and for its release notes if that is newer. It downloads the
+- **This is all that Swell uses the internet for.** When the app is opened, at most once a day, it asks GitHub for the newest version, and for its release notes if that is newer. It downloads the
   update only when the user taps Update. Nothing in a request is about the user or the device, but GitHub sees the IP address, as any website does.
 - **The daily check can be turned off.** The app then goes online only when the user asks.
 - **The Updates page in Settings** shows how far an update has got, its release notes, the installed version and the one next step, beside what it is about: check, update, cancel, allow installing, install.
 - **Nothing is installed unchecked.** The file has to be the published one, for this app, newer, and signed with the same key. Otherwise it is deleted. Then Android's installer asks the user.
 - **Each new version is announced once,** by a dialog that waits until the user is not in the middle of something.
 - **Sound processing stays on.** An update ends the app, and the service starts again by itself.
-- **Audio Dev has no updates,** and no permission to go online.
+- **Swell Dev has no updates,** and no permission to go online.
 
 ## 6. Technology
 
@@ -414,6 +415,6 @@ MBC does work on the phone, so Band Dynamics needs no workaround there. Its exac
 
 - **Releases:** signed APKs on GitHub Releases, one for all processor types, in one channel. [releases.md](releases.md) has the details, and
   [ADR 0003](decisions/0003-releases.md) the reasons.
-- **The updater:** Audio checks there for a newer release, downloads its APK, verifies it against the release's description and against the installed app's signature, and hands it to
-  Android's installer. The user confirms every update. This is the only thing Audio uses the network for, and it sends nothing about the user or the device.
-- Audio Dev has no updates.
+- **The updater:** Swell checks there for a newer release, downloads its APK, verifies it against the release's description and against the installed app's signature, and hands it to
+  Android's installer. The user confirms every update. This is the only thing Swell uses the network for, and it sends nothing about the user or the device.
+- Swell Dev has no updates.

@@ -1,6 +1,6 @@
 # What the target devices really do
 
-Measured on the two target devices with the hardware test app, "Audio probes" in Audio Dev, on 2026-12-28. What AOSP's source says is in
+Measured on the two target devices with the hardware test app, "Audio probes" in Audio Dev, on 2026-12-28 (since renamed to "Swell probes" in Swell Dev). What AOSP's source says is in
 [dsp-reference.md](dsp-reference.md); this page says how much of it holds on the devices.
 
 **The tests are not finished.** The owner let the milestones go ahead without the rest, which is listed under [Still open](#still-open). Check that
@@ -113,7 +113,7 @@ On the Fold 7, a `mediaPlayback` service kept an effect on Spotify's session for
 | An effect on Spotify's session, and the service | Tab S8+ | `d`, `e` | The same as on the Fold 7 |
 | The car: Android Auto by cable, Android Auto through a wireless adapter, and plain Bluetooth | Fold 7 | `g`, and the app's event log | Recognizing the car, and how late it appears |
 | Wired and Bluetooth headphones both connected, switched in the system's output switcher | Both | none, in the app itself | Whether the profile follows the output that plays |
-| Another equalizer on the same player: whether it gets loud when one takes over from the other, and whether Audio goes on by itself. **On the speaker at a low volume, never on headphones** | Fold 7 | `other` (`cases=raw` or `app`), then in the app itself with a real one | What [dsp-reference.md](dsp-reference.md#setting-up-an-engine-that-runs-makes-the-player-loud) has from the emulator only |
+| Another equalizer on the same player: whether it gets loud when one takes over from the other, and whether Swell goes on by itself. **On the speaker at a low volume, never on headphones** | Fold 7 | `other` (`cases=raw` or `app`), then in the app itself with a real one | What [dsp-reference.md](dsp-reference.md#setting-up-an-engine-that-runs-makes-the-player-loud) has from the emulator only |
 | Headphones that drop out briefly, and a call | Both | none, in the app itself | The waiting times in the [spec](spec.md#42-connections) |
 
 Headphones can have an equalizer of their own that Android cannot see. Turn it off in their maker's app, or note it, before anything is judged by ear.

@@ -5,9 +5,9 @@ import androidx.compose.material3.lightColorScheme
 import androidx.compose.ui.graphics.Color
 
 /*
- * The colors without the wallpaper's: Material's tones for each role, of a slate seed (#23272F, the placeholder
- * launcher icon's background) with little color in it. Computed once, as Material derives a scheme only from a
- * wallpaper. They go when Audio has a brand.
+ * The colors without the wallpaper's: Material's tones for each role, of a slate seed (#23272F) with little color
+ * in it. Computed once, as Material derives a scheme only from a wallpaper. The brand's colors are for the launcher
+ * icon alone (branding/README.md).
  */
 
 /** The neutral fallback in light mode. */

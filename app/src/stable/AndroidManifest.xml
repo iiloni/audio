@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only for the updater, which Audio Dev does not have. So Audio Dev cannot go online at all. -->
+<!-- Only for the updater, which Swell Dev does not have. So Swell Dev cannot go online at all. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <uses-permission android:name="android.permission.INTERNET" />

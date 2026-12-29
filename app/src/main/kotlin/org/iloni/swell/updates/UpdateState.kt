@@ -15,7 +15,7 @@ sealed interface UpdateState {
     /** The release it is about. */
     val update: AvailableUpdate? get() = null
 
-    /** Audio Dev, which is never published. */
+    /** Swell Dev, which is never published. */
     data object Unsupported : UpdateState
 
     /** Not checked since the app was started. */

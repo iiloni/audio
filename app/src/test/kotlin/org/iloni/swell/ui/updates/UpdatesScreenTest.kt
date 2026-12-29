@@ -75,7 +75,7 @@ class UpdatesScreenTest {
                                 onDaily = { log += "daily $it" },
                                 onOpenPage = { log += it },
                             ),
-                        appInfo = AppInfo("Audio Dev", "org.iloni.swell.dev", "0.1.0", 1_300_000_001, isDev = true),
+                        appInfo = AppInfo("Swell Dev", "org.iloni.swell.dev", "0.1.0", 1_300_000_001, isDev = true),
                         onBack = {},
                     )
                 }
@@ -136,7 +136,7 @@ class UpdatesScreenTest {
     }
 
     @Test
-    fun `Audio Dev says that it never goes online`() {
+    fun `Swell Dev says that it never goes online`() {
         page = UpdatesPageState(UpdateState.Unsupported, isDaily = true)
         show()
 

@@ -51,7 +51,7 @@ class ProbeActivity : ComponentActivity() {
     private fun copyReport() {
         val report = ProbeStore(this).report()
         getSystemService(ClipboardManager::class.java)
-            .setPrimaryClip(ClipData.newPlainText("Audio probe report", report.take(MAX_CLIP)))
+            .setPrimaryClip(ClipData.newPlainText("Swell probe report", report.take(MAX_CLIP)))
     }
 
     companion object {

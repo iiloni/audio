@@ -91,7 +91,7 @@ class SettingsScreenTest {
                                 onOpenDiagnostics = { log += "diagnostics" },
                             ),
                         screens = SystemScreens(compose.activity),
-                        appInfo = AppInfo("Audio", "org.iloni.swell", "1.2.3", 1_300_000_007, true),
+                        appInfo = AppInfo("Swell", "org.iloni.swell", "1.2.3", 1_300_000_007, true),
                     )
                 }
             }
@@ -150,7 +150,7 @@ class SettingsScreenTest {
         state = state.copy(conflicts = listOf(Conflict.SamsungEffects), battery = BatteryUse.Unrestricted)
         showSettings()
 
-        compose.onNodeWithText("Audio can't tell if they're on", substring = true).assertExists()
+        compose.onNodeWithText("Swell can't tell if they're on", substring = true).assertExists()
         row("Don't show again").performClick()
         assertEquals(listOf("dismiss SamsungEffects"), log)
 

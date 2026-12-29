@@ -32,15 +32,15 @@ class InstallTest {
     private val online = listOf(Manifest.permission.INTERNET, Manifest.permission.REQUEST_INSTALL_PACKAGES)
 
     @Test
-    fun `Audio Dev has no permission to go online or to install`() {
+    fun `Swell Dev has no permission to go online or to install`() {
         val info = app.packageManager.getPackageInfo(app.packageName, PackageManager.GET_PERMISSIONS)
 
         assertEquals(emptyList<String>(), info.requestedPermissions.orEmpty().filter { it in online })
     }
 
-    /** Nothing else here is built as Audio, and without them no installed version could ever be updated. */
+    /** Nothing else here is built as Swell, and without them no installed version could ever be updated. */
     @Test
-    fun `Audio has both`() {
+    fun `Swell has both`() {
         val manifest = File("src/stable/AndroidManifest.xml").readText()
 
         online.forEach { assertTrue(it, "<uses-permission android:name=\"$it\" />" in manifest) }

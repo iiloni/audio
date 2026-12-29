@@ -1,4 +1,4 @@
-"""Whether this machine has the memory for one more Audio build, for `./scripts/dev.sh`.
+"""Whether this machine has the memory for one more Swell build, for `./scripts/dev.sh`.
 
     build-memory.py wait <seconds waited before> <command> [its arguments]
     build-memory.py check <command> [its arguments]
@@ -10,7 +10,7 @@ answers with status 75 if there is not. WORKTREES.md says when dev.sh calls whic
 
 A build needs what it grows to, and a margin (LIGHT, HEAVY). Counted towards that is what is
 available, and what an idle Gradle daemon holds that the run will be given, since its build grows into
-that memory instead of asking for more. Builds of Audio and of Fetch, whose daemons have the same
+that memory instead of asking for more. Builds of Swell and of Fetch, whose daemons have the same
 settings, have what they may still grow by set aside, and so has the emulator of Fetch's end-to-end runs.
 
 It only looks, and never stops a daemon. What cannot be read or is not recognized counts as taken.
@@ -40,7 +40,7 @@ class Size:
 
 
 # The host's numbers for a native Android build (orchestrator's place.py keeps 9 GB free for one). They
-# are Fetch's, which has the same JVM options and a larger app, so Audio stays within them.
+# are Fetch's, which has the same JVM options and a larger app, so Swell stays within them.
 LIGHT = Size(9 * 1024, 6 * 1024)
 HEAVY = Size(10 * 1024, 9 * 1024)
 # What dev.sh of either app puts after the command in the note of a light run's slot.
@@ -108,11 +108,11 @@ def own_processes() -> list[Process]:
 
 
 def native_root(directory: str) -> Path | None:
-    """The checkout of Audio or Fetch that [directory] is in."""
+    """The checkout of Swell or Fetch that [directory] is in. Swell's project is still named `audio` (settings.gradle.kts)."""
     path = Path(directory)
     for candidate in (path, *path.parents):
         try:
-            if re.search(r'^rootProject\.name = "(audio|fetch)"', (candidate / "settings.gradle.kts").read_text(), re.M):
+            if re.search(r'^rootProject\.name = "(audio|swell|fetch)"', (candidate / "settings.gradle.kts").read_text(), re.M):
                 return candidate.resolve()
         except OSError:
             continue
@@ -142,7 +142,7 @@ class Daemon:
 
     @property
     def is_native(self) -> bool:
-        """Whether only Audio and Fetch have used it. A checkout that is gone has no use for it now."""
+        """Whether only Swell and Fetch have used it. A checkout that is gone has no use for it now."""
         return bool(self.directories) and all(native_root(name) or not Path(name).exists() for name in self.directories)
 
     def memory(self, with_kotlin: bool = True) -> int:
@@ -261,7 +261,7 @@ def held_slots() -> list[Path]:
 
 
 def runs_in_slots(slots: list[Path]) -> dict[Path, tuple[str, Size]]:
-    """The runs of Audio and Fetch that hold a slot, by checkout: what the slot says, and their size."""
+    """The runs of Swell and Fetch that hold a slot, by checkout: what the slot says, and their size."""
     found = {}
     for lock in slots:
         note = lock.read_text().strip()

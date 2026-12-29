@@ -22,7 +22,7 @@ import java.io.File
 import kotlin.time.Duration.Companion.milliseconds
 
 /**
- * The announcement and the Updates page with an invented release, as Audio Dev has none. Each check for updates gives another
+ * The announcement and the Updates page with an invented release, as Swell Dev has none. Each check for updates gives another
  * answer. Nothing is downloaded or installed.
  */
 class UpdatesDemoActivity : ComponentActivity() {
@@ -34,7 +34,7 @@ class UpdatesDemoActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        val app = AppInfo("Audio", "org.iloni.swell", "0.1.0", 1_300_000_001, isDev = true)
+        val app = AppInfo("Swell", "org.iloni.swell", "0.1.0", 1_300_000_001, isDev = true)
         val actions =
             UpdatesActions(
                 onCheck = ::check,

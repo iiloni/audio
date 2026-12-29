@@ -42,7 +42,7 @@ One job each, all under `org.iloni.swell`. Those still empty hold a `.gitkeep`, 
 - Read ADR 0004 before changing them: a mistake can lock every installed app out of later updates, or let a foreign file in.
 - Nothing but `HttpUpdateClient` goes online, and only to a `ReleaseAddress`. A new request belongs in the ADR, the spec, the README and the text on the Updates page.
 - The network permission is only in `src/stable`. `updates` never touches `service` or `dsp`: an update must leave the processing's setting as it is.
-- Audio Dev shows none of it, so devDebug has "Audio updates demo" in the launcher, with an invented release.
+- Swell Dev shows none of it, so devDebug has "Swell updates demo" in the launcher, with an invented release.
 
 ## The user's data
 
@@ -90,11 +90,15 @@ One job each, all under `org.iloni.swell`. Those still empty hold a `.gitkeep`, 
 - Buttons name the action. TalkBack labels state what the element is or does, without "button" or "tap to".
 - Keep strings concise enough for large font sizes and narrow windows, and keep placeholders, plurals, and escapes intact.
 
-## Audio Dev
+## The brand
 
-- The light blue (`dev_*` in `res/values/colors.xml`) marks the dev build in all of the owner's apps. It belongs to the launcher
-  icon in `src/dev/res` alone, and never replaces the theme's colors.
-- Whatever only the dev flavor has goes in `src/dev`, so that Audio does not ship it.
+- It is the name and the launcher icons, and nothing else: none of its colors go into a screen or the theme.
+- `branding/make_drawables.py` makes all of `ic_launcher_*` from the brand package. Change them there (`branding/README.md`): `check` compares them.
+
+## Swell Dev
+
+- The light blue marks the dev build in all of the owner's apps. It belongs to the launcher icon in `src/dev/res` alone, and never replaces the theme's colors.
+- Whatever only the dev flavor has goes in `src/dev`, so that Swell does not ship it.
 
 ## Tests
 

@@ -42,10 +42,10 @@
     <string name="new_output_text">Assign it to a profile or create one to switch automatically.</string>
     <string name="new_output_text_no_profiles">Create a profile for it to switch automatically.</string>
     <string name="unknown_car_title">Car not recognized</string>
-    <string name="car_needs_permission">Audio identifies cars by their Bluetooth connection. Allow Nearby devices access so Android can share it.</string>
+    <string name="car_needs_permission">Swell identifies cars by their Bluetooth connection. Allow Nearby devices access so Android can share it.</string>
     <string name="car_not_found">No car found over Bluetooth. Pair and connect to your car\'s Bluetooth to assign it a profile.</string>
     <string name="known_by_name_title">Identified by name only</string>
-    <string name="known_by_name">Allow Nearby devices so Audio can tell Bluetooth devices with the same name apart and recognize your car.</string>
+    <string name="known_by_name">Allow Nearby devices so Swell can tell Bluetooth devices with the same name apart and recognize your car.</string>
     <string name="allow_bluetooth">Allow</string>
     <string name="bind_output">Assign to profile</string>
     <string name="create_profile">Create profile</string>
@@ -99,7 +99,7 @@
         <item quantity="other">%1$d connections</item>
     </plurals>
     <string name="unreadable_title">Unreadable profiles</string>
-    <string name="unreadable_text">Saved by a newer version of Audio. Update the app to use it.</string>
+    <string name="unreadable_text">Saved by a newer version of Swell. Update the app to use it.</string>
     <string name="use_now">Use now</string>
     <string name="is_active">In use</string>
     <string name="make_default">Set as default</string>
@@ -151,13 +151,13 @@
 
     <!-- Backups -->
     <!-- %1$s is a date such as 2026-12-31. -->
-    <string name="backup_file_name">audio-backup-%1$s.json</string>
+    <string name="backup_file_name">swell-backup-%1$s.json</string>
     <string name="backup_saved">Saved</string>
     <string name="backup_not_saved">Couldn\'t save file.</string>
     <string name="backup_unavailable">Couldn\'t open the file. It may be missing or storage may be full.</string>
     <string name="backup_too_large">File exceeds the %1$d MB limit.</string>
-    <string name="backup_not_one">Not a valid Audio backup file.</string>
-    <string name="backup_newer">Saved by a newer version of Audio. Update the app to import it.</string>
+    <string name="backup_not_one">Not a valid Swell backup file.</string>
+    <string name="backup_newer">Saved by a newer version of Swell. Update the app to import it.</string>
     <string name="backup_invalid">File contains invalid data. Nothing was imported.</string>
     <string name="backup_invalid_profile">Profile \"%1$s\" contains invalid data. Nothing was imported.</string>
     <string name="import_failed">Import failed</string>
@@ -194,11 +194,11 @@
     <string name="try_again">Try again</string>
     <string name="notifications_off">Notifications are off</string>
     <string name="notifications_off_text">Processing still works, but the quick bypass notification is hidden.</string>
-    <!-- %1$s is a player, such as Spotify. "Audio" is this app. -->
+    <!-- %1$s is a player, such as Spotify. -->
     <string name="held_title">Another app controls the sound of %1$s</string>
     <string name="held_title_unknown">Another app controls the sound of a player</string>
     <string name="held_title_mix">Another app controls the sound of all players</string>
-    <string name="held_text">Your profile isn\'t applied there. Turn off the other app, such as the equalizer Wavelet, or force stop it if this stays. Audio takes over within a few seconds.</string>
+    <string name="held_text">Your profile isn\'t applied there. Turn off the other app, such as the equalizer Wavelet, or force stop it if this stays. Swell takes over within a few seconds.</string>
     <string name="held_text_play_again">Your profile isn\'t applied there. Turn off or force stop the other app, such as the equalizer Wavelet. Then pause the player and play again.</string>
     <string name="dismiss">Don\'t show again</string>
     <string name="battery_row">Battery use</string>
@@ -206,18 +206,18 @@
     <string name="battery_optimized">Optimized. Android may block background startup.</string>
     <string name="battery_restricted">Restricted. Android stops processing in the background.</string>
     <string name="battery_title">Battery limits may stop processing</string>
-    <string name="battery_text">If Audio is closed, Android may block it from starting when audio plays. Set battery use to Unrestricted so it starts automatically.</string>
+    <string name="battery_text">If Swell is closed, Android may block it from starting when audio plays. Set battery use to Unrestricted so it starts automatically.</string>
     <string name="battery_text_restricted">Battery use is restricted, so Android stops processing in the background. Open App info, tap Battery, and choose Unrestricted.</string>
     <string name="battery_action">Change battery use</string>
     <string name="assistant_title">Sound Assistant is installed</string>
-    <string name="assistant_text">Sound Assistant has its own equalizer and audio effects. Audio can\'t tell if they\'re on, and using both affects the same sound.</string>
+    <string name="assistant_text">Sound Assistant has its own equalizer and audio effects. Swell can\'t tell if they\'re on, and using both affects the same sound.</string>
     <string name="assistant_action">Open Sound Assistant</string>
     <string name="samsung_title">Check Samsung sound effects</string>
-    <string name="samsung_text">Dolby Atmos and UHQ upscaler can alter the sound, and Audio can\'t tell if they\'re on. Turn them off under Sound quality and effects for accurate results.</string>
+    <string name="samsung_text">Dolby Atmos and UHQ upscaler can alter the sound, and Swell can\'t tell if they\'re on. Turn them off under Sound quality and effects for accurate results.</string>
     <string name="samsung_action">Open sound settings</string>
 
     <!-- Settings -->
-    <string name="settings_unreadable">Couldn\'t load settings right now. Audio will keep retrying.</string>
+    <string name="settings_unreadable">Couldn\'t load settings right now. Swell will keep retrying.</string>
     <string name="players_group">App detection</string>
     <string name="legacy_mode">Legacy Mode</string>
     <string name="legacy_mode_text">Processes all device audio together instead of per app. Use only if an app isn\'t processed even with enhanced detection.</string>
@@ -241,7 +241,7 @@
     <string name="backup_restore_text">Preview contents before importing. Nothing is replaced unless you choose it.</string>
     <string name="help_group">Updates and help</string>
     <string name="diagnostics">Diagnostics</string>
-    <string name="diagnostics_text">See what Audio detects, device limits, and recent events</string>
+    <string name="diagnostics_text">See what Swell detects, device limits, and recent events</string>
 
     <!-- Updates. %1$s is a version such as 0.2.0, unless it says otherwise. -->
     <string name="updates">Updates</string>
@@ -273,7 +273,7 @@
     <string name="updates_download_text">Downloads %1$s and verifies it. Android asks before installing.</string>
     <string name="updates_cancel">Cancel download</string>
     <string name="updates_install">Install update</string>
-    <string name="updates_install_text">Android closes Audio to update it. Sound processing restarts automatically if it was on, and your profiles are kept.</string>
+    <string name="updates_install_text">Android closes Swell to update it. Sound processing restarts automatically if it was on, and your profiles are kept.</string>
     <string name="updates_allow">Allow installing</string>
     <string name="updates_allow_text">Android needs your permission first. Turn on \"Allow from this source\", then return here.</string>
     <string name="updates_download_again">Download again</string>
@@ -298,11 +298,11 @@
     </plurals>
     <string name="updates_notes_all">View full release notes on GitHub</string>
     <string name="updates_daily">Check for updates daily</string>
-    <string name="updates_daily_on">When you open Audio, at most once a day</string>
+    <string name="updates_daily_on">When you open Swell, at most once a day</string>
     <string name="updates_daily_off">Only when you check manually</string>
     <string name="updates_installed">Installed</string>
     <string name="updates_all">All versions</string>
-    <string name="updates_online">Audio uses the internet only for updates. It checks GitHub for new versions and downloads one only when you tap Update. It sends nothing about you or your device. Like any website, GitHub sees your IP address.</string>
+    <string name="updates_online">Swell uses the internet only for updates. It checks GitHub for new versions and downloads one only when you tap Update. It sends nothing about you or your device. Like any website, GitHub sees your IP address.</string>
 
     <!-- Enhanced detection -->
     <string name="detection">Enhanced detection</string>
@@ -320,10 +320,10 @@
     <string name="detection_not_understood">This Android version uses an unrecognized format. Only apps that announce playback are found.</string>
     <string name="detection_step_done">Done</string>
     <string name="detection_step_permission">Allow reading audio sessions (DUMP)</string>
-    <string name="detection_permission_text">Grant the DUMP permission once using Shizuku or a computer. Stays granted after restarts until you uninstall Audio.</string>
+    <string name="detection_permission_text">Grant the DUMP permission once using Shizuku or a computer. Stays granted after restarts until you uninstall Swell.</string>
     <string name="shizuku_not_running">Shizuku isn\'t running. Install or start it, then return here.</string>
     <string name="shizuku_will_ask">Shizuku is running and will ask you to approve.</string>
-    <string name="shizuku_refused">Denied in Shizuku. Allow Audio in Shizuku, then return here.</string>
+    <string name="shizuku_refused">Denied in Shizuku. Allow Swell in Shizuku, then return here.</string>
     <string name="shizuku_ready">Shizuku is ready.</string>
     <string name="shizuku_grant">Allow with Shizuku</string>
     <string name="shizuku_was_refused">Shizuku permission was denied.</string>
@@ -331,7 +331,7 @@
     <string name="adb_text">Or connect to a computer with USB debugging enabled and run:</string>
     <string name="adb_copy">Copy command</string>
     <string name="detection_step_access">Allow notification access</string>
-    <string name="detection_access_text">Audio uses notification access only to detect when media apps start or stop playing. All notification types are filtered out, so Audio never receives your notifications.</string>
+    <string name="detection_access_text">Swell uses notification access only to detect when media apps start or stop playing. All notification types are filtered out, so Swell never receives your notifications.</string>
     <string name="detection_access_open">Open notification access</string>
     <string name="detection_restricted_text">If Android blocks this as a restricted setting: try once, open App info, tap the top menu, and choose \"Allow restricted settings\".</string>
 
@@ -461,7 +461,7 @@
     <string name="tune_bypass_text">Sound passes through unchanged. Choose a profile to tune.</string>
     <string name="tune_bypass_text_no_profiles">Sound passes through unchanged. Create a profile to start tuning.</string>
     <string name="tune_unreadable_title">Profile can\'t be read</string>
-    <string name="tune_unreadable_text">Saved by a newer version of Audio, so sound passes through unchanged. Update the app or choose another profile.</string>
+    <string name="tune_unreadable_text">Saved by a newer version of Swell, so sound passes through unchanged. Update the app or choose another profile.</string>
     <string name="tune_unsaved">Couldn\'t save your last change. It will be lost when the app closes. Check available storage.</string>
     <string name="tune_choose_profile">Choose profile</string>
 
@@ -479,7 +479,7 @@
 
     <string name="spectrum_offer">Show live spectrum</string>
     <string name="spectrum_offer_title">Show live spectrum</string>
-    <string name="spectrum_offer_text">Android requires microphone permission to read playback audio and shows the microphone indicator while active. Audio never uses your microphone or records anything, and only listens while Tune is open.</string>
+    <string name="spectrum_offer_text">Android requires microphone permission to read playback audio and shows the microphone indicator while active. Swell never uses your microphone or records anything, and only listens while Tune is open.</string>
     <string name="spectrum_offer_text_denied">Microphone permission was denied. Enable it in App info under Permissions.</string>
     <string name="spectrum_continue">Continue</string>
     <string name="spectrum_open_settings">Open app info</string>

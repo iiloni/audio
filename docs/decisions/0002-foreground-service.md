@@ -5,7 +5,7 @@
 
 ## Context
 
-The effects live only as long as Audio's process, so a foreground service has to keep it alive while other apps play. The spec named the type
+The effects live only as long as Swell's process, so a foreground service has to keep it alive while other apps play. The spec named the type
 `mediaPlayback`, which had kept an effect on Spotify's session for ten minutes on the Fold 7. Since then the rules for starting such a service were
 compared, for `targetSdk` 37 on Android 14 to 17.
 
@@ -22,13 +22,13 @@ Any type can otherwise be started only while the app is visible, by an action of
 turned battery optimization off for the app. **A player that opens a session is no such reason**, though its broadcast reaches the app.
 
 Android 17 also restricts sound from the background: playing, asking for audio focus and changing the volume need a service that was started while the
-app was visible or by the user. Audio does none of the three. Effects are not on the documented list, and `Effects.cpp` has no such check.
+app was visible or by the user. Swell does none of the three. Effects are not on the documented list, and `Effects.cpp` has no such check.
 
 ## Decisions
 
 ### `specialUse`
 
-Audio plays nothing itself, so `mediaPlayback` does not describe it, and could not come back after a restart of the device.
+Swell plays nothing itself, so `mediaPlayback` does not describe it, and could not come back after a restart of the device.
 
 ### It runs for as long as processing is on
 
@@ -46,8 +46,8 @@ If the setting is on and the service is not running, each of these tries:
 | Moment | Allowed |
 | --- | --- |
 | The device has started | Yes, for `specialUse` |
-| Audio was updated | Yes |
-| Audio is opened | Yes |
+| Swell was updated | Yes |
+| Swell is opened | Yes |
 | Android has ended the process, for memory | By the source: Android creates the service again (`START_STICKY`) and keeps what it had allowed |
 | A player opens a session | Only without battery optimization. Matters only if the ones above have failed |
 

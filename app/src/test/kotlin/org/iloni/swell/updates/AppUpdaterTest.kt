@@ -90,7 +90,7 @@ class AppUpdaterTest {
     private fun files() = directory.listFiles().orEmpty().toList()
 
     @Test
-    fun `Audio Dev never goes online`() =
+    fun `Swell Dev never goes online`() =
         runTest {
             gitHub.publish(apk)
             val updater = updater(isSupported = false)

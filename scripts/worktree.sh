@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Creates, lists and removes Git worktrees of Audio. See WORKTREES.md.
+# Creates, lists and removes Git worktrees of Swell. See WORKTREES.md.
 set -euo pipefail
 
 caller=$PWD
@@ -28,7 +28,7 @@ confirm() {
 create_worktree() {
     local branch=$1 target name
     git check-ref-format --branch "$branch" >/dev/null
-    # A primary checkout named like `audio-main` yields siblings like `audio-<branch>`.
+    # A primary checkout named like `swell-main` yields siblings like `swell-<branch>`.
     name="$(basename "$(primary_worktree)")"
     name="${name%-main}-$(slugify "$branch")"
     if [[ -n ${2:-} ]]; then

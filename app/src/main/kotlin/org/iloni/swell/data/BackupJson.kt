@@ -34,7 +34,7 @@ sealed interface BackupError {
     /** Something else, or cut off. */
     data object NotABackup : BackupError
 
-    /** Written by a later version of Audio. */
+    /** Written by a later version of Swell. */
     data class NewerVersion(
         val version: Int,
     ) : BackupError

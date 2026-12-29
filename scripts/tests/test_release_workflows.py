@@ -238,7 +238,7 @@ class ReleaseTest(unittest.TestCase):
     def test_no_output_can_contain_the_keys_alias(self):
         # GitHub drops an output with a secret's value in it, and the alias may well be the app's name.
         for job in self.jobs.values():
-            self.assertNotIn("audio", str(job.get("outputs", "")).lower())
+            self.assertNotIn("swell", str(job.get("outputs", "")).lower())
 
     def test_nothing_published_is_overwritten(self):
         publish = self.jobs["publish"]

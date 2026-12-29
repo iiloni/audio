@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audio's release helper: versions, release notes, the wait for CI, and the checks of the APK.
+"""Swell's release helper: versions, release notes, the wait for CI, and the checks of the APK.
 
 The release workflows (.github/workflows/{tag-release,release}.yml) run it with the runner's Python 3 and
 nothing else installed. docs/releases.md describes them, and the assets that the self-updater and
@@ -113,7 +113,7 @@ def version_code(run_number: object) -> int:
     if not isinstance(run_number, str) or not re.fullmatch(r"[1-9][0-9]*", run_number):
         raise ReleaseError("GITHUB_RUN_NUMBER must be a positive integer.")
     if int(run_number) > MAX_RUN_NUMBER:
-        raise ReleaseError(f"Run {run_number} is past {MAX_RUN_NUMBER}: Audio's version codes are used up.")
+        raise ReleaseError(f"Run {run_number} is past {MAX_RUN_NUMBER}: Swell's version codes are used up.")
     return VERSION_CODE_BASE + int(run_number)
 
 
@@ -464,7 +464,7 @@ def package_command(args: argparse.Namespace) -> None:
     tag, version, code = f"v{args.version}", args.version, args.version_code
     parse_tag(tag)
     if not VERSION_CODE_BASE < code <= VERSION_CODE_BASE + MAX_RUN_NUMBER:
-        raise ReleaseError(f"Version code {code} is not one of Audio's.")
+        raise ReleaseError(f"Version code {code} is not one of Swell's.")
     commit = required_env("GITHUB_SHA", SHA_PATTERN)
     cert = normalize_sha256(args.cert_sha256)
     built = find_apk(Path(args.apk_dir), version, code)

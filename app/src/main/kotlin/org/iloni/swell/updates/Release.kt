@@ -79,10 +79,10 @@ data class Release(
         const val DESCRIPTION = "swell-release.json"
         private const val SCHEMA_VERSION = 1
 
-        /** The range that is reserved for Audio. */
+        /** The range that is reserved for Swell. */
         private val VERSION_CODES = 1_300_000_001L..1_399_999_999L
 
-        /** Audio has about 5 MB. Whatever is larger than this is something else. */
+        /** Swell has about 5 MB. Whatever is larger than this is something else. */
         private const val MAX_APK_BYTES = 200L * 1024 * 1024
 
         private val SHA256 = Regex("[0-9a-f]{64}")
@@ -112,7 +112,7 @@ data class Release(
             expect(tag == parsed.tag) { "Tag $tag is not that of version $version" }
             expect(channel == "stable") { "Channel $channel is not known" }
             expect(applicationId == installedId) { "The release is of $applicationId" }
-            expect(versionCode in VERSION_CODES) { "Version code $versionCode is not one of Audio's" }
+            expect(versionCode in VERSION_CODES) { "Version code $versionCode is not one of Swell's" }
             expect(SHA256.matches(signingCertSha256)) { "Malformed certificate digest" }
             val apk = apks.singleOrNull { it.abi == "universal" }
             expect(apk != null) { "The release does not have one universal APK" }

@@ -1,8 +1,8 @@
-# Audio — agent guide
+# Swell — agent guide
 
-Audio is a standalone, open-source native Android app that shapes the sound of other apps without root: AutoEq, a graphic
+Swell is a standalone, open-source native Android app that shapes the sound of other apps without root: AutoEq, a graphic
 equalizer, band dynamics and per-connection profiles. Kotlin, Jetpack Compose with Material 3 Expressive, and Android's own
-`DynamicsProcessing` and `Visualizer`. "Audio" is a working name; the final name and brand come later.
+`DynamicsProcessing` and `Visualizer`.
 
 Read `docs/spec.md` before building a feature: it says what v1 is and what is out of scope. Read `docs/decisions/` before
 changing architecture. If the spec or a decision no longer holds, update it in the same change rather than working around it.
@@ -11,10 +11,11 @@ changing architecture. If the spec or a decision no longer holds, update it in t
 
 | Path | What lives there |
 | --- | --- |
-| `app` | The only module, `org.iloni.swell`. `src/main` has the app, `src/dev` what only Audio Dev has, `src/test` the unit tests. |
+| `app` | The only module, `org.iloni.swell`. `src/main` has the app, `src/dev` what only Swell Dev has, `src/test` the unit tests. |
 | `scripts` | `dev.sh` (every build command), `worktree.sh`, `build-memory.py`, the CI gate, and their tests (`scripts/tests`). |
 | `foundation.json` | The files copied from `iiloni/foundation`, now `scripts/android-device.sh`. Never edit those here (`docs/rules/ci-releases.md`). |
 | `tools` | `autoeq-sync`, which makes the committed AutoEq catalog. Its README says how to update that. |
+| `branding` | The brand's sources, for the name and the launcher icons only, and what makes the icons' drawables from them. |
 | `docs` | `spec.md` (the product and its DSP), `releases.md`, `decisions/` (ADRs), `rules/` (below). |
 
 The app's packages, each with one job, are listed in `docs/rules/app.md`.
@@ -37,11 +38,11 @@ file's `paths:`, but not when a shell command does.
 
 | What | Value |
 | --- | --- |
-| Application ID | `org.iloni.swell` (Audio), `org.iloni.swell.dev` (Audio Dev) |
+| Application ID | `org.iloni.swell` (Swell), `org.iloni.swell.dev` (Swell Dev) |
 | Namespace | `org.iloni.swell` |
 | Product flavors | `dev` (the default) and `stable`. There is no preview channel. |
 | Environment variables | `SWELL_*` (`SWELL_VERSION_CODE`, `SWELL_VERSION_NAME`, `SWELL_TEST_SLOTS`, `SWELL_BUILD_MEMORY_MB`) |
-| Version codes | 1,300,000,001 to 1,399,999,999, reserved for Audio |
+| Version codes | 1,300,000,001 to 1,399,999,999, reserved for Swell |
 
 ## Commands
 
@@ -58,7 +59,7 @@ and give queued commands a long timeout or run them in the background.
   `.method` for one test.
 - `./scripts/dev.sh lint`: Android lint and the formatting check.
 - `./scripts/dev.sh build [dev|stable] [debug|release]`: assemble an APK.
-- `./scripts/dev.sh android --target <device>`: install Audio Dev on that device and open it. An agent has to give
+- `./scripts/dev.sh android --target <device>`: install Swell Dev on that device and open it. An agent has to give
   one, and always a whole serial: part of a model's name also works, but could be the owner's phone. `--static` installs the
   optimized `devRelease` in its place and keeps its data. It never queues.
 - `python3 -I -m unittest discover -s scripts/tests`: the scripts' own tests, which `check` includes. They need no build.
@@ -68,14 +69,14 @@ What must never happen, as others build and test on the same machine and devices
 - Never install to, or send a command to, a physical device unless the owner asks: a connected phone is theirs.
 - Never run `./gradlew` directly: it neither queues nor waits for memory, which is how the host runs out of it.
 - Never stop Gradle daemons: `./gradlew --stop` ends other checkouts' builds.
-- Never run Gradle's `connected*` or `install*` tasks: they act on every attached device, and can uninstall Audio Dev with
+- Never run Gradle's `connected*` or `install*` tasks: they act on every attached device, and can uninstall Swell Dev with
   its data.
 - Never install a debug build under `org.iloni.swell`: that removes the installed app and its data.
 - Keep large files out of `/tmp`, which can be RAM: use a directory under `~/.cache` and delete it when finished.
 
 ## Clean room
 
-Audio is MIT-licensed, and stays so only if nobody copies code into it that is not.
+Swell is MIT-licensed, and stays so only if nobody copies code into it that is not.
 
 - **Never copy or port GPL code**, not even a function or a table: other equalizer and rootless DSP apps are mostly GPL-3.0.
   Learn what they do, close the file, and write from Android's documentation and your own measurements.

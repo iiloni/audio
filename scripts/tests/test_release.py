@@ -24,8 +24,8 @@ VERSION, CODE = "0.1.0", 1_300_000_007
 # What the tools printed for a stableRelease that was signed with a throwaway key.
 BADGING = f"""package: name='org.iloni.swell' versionCode='{CODE}' versionName='{VERSION}' platformBuildVersionName='17'
 minSdkVersion:'34'
-application-label:'Audio'
-application: label='Audio' icon='res/E4.xml'
+application-label:'Swell'
+application: label='Swell' icon='res/E4.xml'
 """
 SIGNATURE = f"""Verifies
 Verified using v1 scheme (JAR signing): false
@@ -350,7 +350,7 @@ class ApkTest(Scratch):
             "several APKs": {"metadata": {**METADATA, "elements": [element, element]}},
             "several APKs,": {"metadata": {**METADATA, "elements": [{**element, "filters": [{"filterType": "ABI"}]}]}},
             "did not build version": {"code": CODE + 1},
-            "not one of Audio's": {"code": 1_400_000_000},
+            "not one of Swell's": {"code": 1_400_000_000},
             "not a release tag": {"version": "0.1.0-dev"},
             "GITHUB_SHA": {"commit": "abc"},
         }

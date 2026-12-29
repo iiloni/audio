@@ -6,7 +6,7 @@ plugins {
     alias(libs.plugins.room)
 }
 
-// The range reserved for Audio, so that no two of the owner's apps ever share a version code.
+// The range reserved for Swell, so that no two of the owner's apps ever share a version code.
 val versionCodes = 1_300_000_001..1_399_999_999
 val swellVersionCode =
     providers
@@ -78,14 +78,14 @@ android {
             isDefault = true
             applicationIdSuffix = ".dev"
             versionNameSuffix = "-dev"
-            resValue("string", "app_name", "Audio Dev")
+            resValue("string", "app_name", "Swell Dev")
             // Never published. With the debug key on devRelease too, `./scripts/dev.sh android --static`
             // installs over devDebug and keeps its data.
             signingConfig = signingConfigs.getByName("debug")
         }
         create("stable") {
             dimension = "channel"
-            resValue("string", "app_name", "Audio")
+            resValue("string", "app_name", "Swell")
             signingConfigs.findByName("release")?.let { signingConfig = it }
         }
     }

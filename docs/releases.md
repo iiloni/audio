@@ -1,18 +1,18 @@
 # Releases
 
-Audio is published as a signed APK on [GitHub Releases](https://github.com/iiloni/swell/releases), with its checksum and a small description that the
+Swell is published as a signed APK on [GitHub Releases](https://github.com/iiloni/swell/releases), with its checksum and a small description that the
 app's own updater reads. Why it works this way is in [ADR 0003](decisions/0003-releases.md).
 
 **Publishing is off** until the owner has done the [one-time setup](#one-time-setup) and the repository variable `RELEASES_ENABLED` is `true`. Until then both workflows fail at
-their first step. Once it is on, every run of Tag release and every pushed `v*` tag publishes to all who have Audio installed, so each needs the owner's specific approval.
+their first step. Once it is on, every run of Tag release and every pushed `v*` tag publishes to all who have Swell installed, so each needs the owner's specific approval.
 
 ## Versions
 
-- There is one channel, `stable` (`org.iloni.swell`). Audio Dev is never published.
+- There is one channel, `stable` (`org.iloni.swell`). Swell Dev is never published.
 - A release is a tag such as `v0.1.0` on a commit of `main`: plain SemVer, without suffixes. **A tag is never moved or used again.** If something is wrong with a release, the
   next version puts it right.
 - The version name is the tag without its `v`.
-- The version code is **1,300,000,000 plus the run number of the Release workflow**, so from 1,300,000,001 to 1,399,999,999, the range reserved for Audio.
+- The version code is **1,300,000,000 plus the run number of the Release workflow**, so from 1,300,000,001 to 1,399,999,999, the range reserved for Swell.
   `scripts/release.py` and `app/build.gradle.kts` both check it. Running a run again keeps its number.
 - **Never rename or replace `release.yml`:** the count would begin again at 1, and Android refuses an update with a lower code.
 
@@ -58,13 +58,13 @@ These steps are the owner's. An agent does none of them without specific approva
    mkdir -p ~/.local/share/swell-signing
    keytool -genkeypair -storetype PKCS12 \
      -keystore ~/.local/share/swell-signing/release.keystore \
-     -alias swell-signing -dname 'CN=Audio' \
+     -alias swell-signing -dname 'CN=Swell' \
      -keyalg RSA -keysize 3072 -validity 10000
    ```
 
-   The name in `-dname` is public in every APK. The key is Audio's alone, not one of another app.
+   The name in `-dname` is public in every APK. The key is Swell's alone, not one of another app.
 2. **Back up the file and its password** in two places, such as a password manager and an offline copy. Android takes updates only from the same key: if it is lost, everyone
-   has to uninstall Audio, with their profiles, to get a newer version.
+   has to uninstall Swell, with their profiles, to get a newer version.
 3. **Set four repository secrets.** The last three commands ask for the value without showing it:
 
    ```bash

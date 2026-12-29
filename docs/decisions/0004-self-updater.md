@@ -5,10 +5,10 @@
 
 ## Context
 
-Audio is published on GitHub Releases and in no store, so without help nobody learns of a new version. The owner's other apps update themselves, and Audio should too. What a
+Swell is published on GitHub Releases and in no store, so without help nobody learns of a new version. The owner's other apps update themselves, and Swell should too. What a
 release has is in [releases.md](../releases.md). The updater is adapted from Fetch's, which is the owner's own code under MIT.
 
-It is the first thing in Audio that uses the network. It also installs software, so whoever could feed it a file would own the app.
+It is the first thing in Swell that uses the network. It also installs software, so whoever could feed it a file would own the app.
 
 ## Decisions
 
@@ -26,7 +26,7 @@ The description has a fixed address that is not limited like the API, which take
 
 ### The daily check can be turned off
 
-Fetch has no switch for it. Audio promised until now that it needs no network, so whoever wants that back can have it. It is on by default: an update that nobody hears of helps nobody. The switch
+Fetch has no switch for it. Swell promised until now that it needs no network, so whoever wants that back can have it. It is on by default: an update that nobody hears of helps nobody. The switch
 is part of the updater's own file and not of a backup, as it is about one device.
 
 ### A day is counted by the clock, not by the process
@@ -36,9 +36,9 @@ GitHub last answered. Without a connection it tries again after an hour. The ser
 
 What was found is stored with the time, so that a new process still has it, and its announcement, without asking again.
 
-### Audio Dev cannot go online
+### Swell Dev cannot go online
 
-`INTERNET` and `REQUEST_INSTALL_PACKAGES` are only in `src/stable/AndroidManifest.xml`. So it is Android that keeps Audio Dev offline, and not only a condition in the code.
+`INTERNET` and `REQUEST_INSTALL_PACKAGES` are only in `src/stable/AndroidManifest.xml`. So it is Android that keeps Swell Dev offline, and not only a condition in the code.
 
 ### No address comes from an answer
 
@@ -76,4 +76,4 @@ notice on Tune would have moved the graph under the user's finger, and competed 
 - The updater in an installed app cannot be repaired from outside. If the repository is renamed, GitHub's redirects lead to an address that it refuses. So the last release
   under the old name has to know the new one.
 - A build that is signed with another key is told that it cannot be updated from here, before anything is downloaded.
-- If Audio goes to a store, that store's updates replace this one there.
+- If Swell goes to a store, that store's updates replace this one there.
