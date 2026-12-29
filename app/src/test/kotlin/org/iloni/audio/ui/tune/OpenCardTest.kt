@@ -1,5 +1,6 @@
 package org.iloni.audio.ui.tune
 
+import android.graphics.Canvas
 import android.view.KeyEvent
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
@@ -17,6 +18,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.WindowInfo
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsNodeInteraction
@@ -38,6 +40,7 @@ import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
@@ -45,7 +48,9 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.width
+import androidx.core.graphics.createBitmap
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import org.iloni.audio.dsp.GraphicEqPreset
 import org.iloni.audio.dsp.GraphicEqSettings
 import org.iloni.audio.dsp.ProcessingSettings
 import org.iloni.audio.dsp.certain48
@@ -238,6 +243,131 @@ class OpenCardTest {
         gesture { dispatchOnBackCancelled() }
         assertEquals(open, title("Limiter").getUnclippedBoundsInRoot().top)
         assertOpen("Limiter")
+    }
+
+    /** Taps, without waiting for the card to be there. */
+    private fun press(module: String) = title(module).performSemanticsAction(SemanticsActions.OnClick)
+
+    @Test
+    fun `every card opens again and again, however it was closed`() {
+        show()
+        TITLES.forEach { module ->
+            listOf<() -> Unit>({ title(module).performArrowClick() }, ::back, ::escape).forEach { close ->
+                press(module)
+                compose.waitForIdle()
+                assertOpen(module)
+                close()
+                compose.waitForIdle()
+                assertList()
+            }
+        }
+    }
+
+    @Test
+    fun `every card can close and open again while each frame is drawn`() {
+        show()
+        compose.mainClock.autoAdvance = false
+        TITLES.forEach { module ->
+            repeat(2) {
+                press(module)
+                repeat(SETTLED) { nextFrame() }
+                assertOpen(module)
+                back()
+                repeat(SETTLED) { nextFrame() }
+                assertList()
+            }
+        }
+    }
+
+    @Test
+    fun `every card can be interrupted on its way there and back`() {
+        show()
+        assertInterruptible()
+    }
+
+    /** Draws as well, as a device does. That lays out what has changed, which can be before it is composed again. */
+    private fun nextFrame() {
+        compose.mainClock.advanceTimeByFrame()
+        compose.runOnUiThread {
+            compose.activity.window.decorView
+                .draw(canvas)
+        }
+    }
+
+    /** Small, as nobody looks at it. */
+    private val canvas = Canvas(createBitmap(1, 1))
+
+    private fun assertInterruptible(modules: List<String> = TITLES) {
+        compose.mainClock.autoAdvance = false
+        modules.forEach { module ->
+            listOf(1, 3, 8, 20).forEach { frames ->
+                repeat(4) {
+                    press(module)
+                    repeat(frames) { nextFrame() }
+                }
+            }
+            compose.mainClock.advanceTimeBy(3_000)
+            // Two taps within a frame are one, so either way is right.
+            compose.closeCard()
+            compose.mainClock.advanceTimeBy(3_000)
+            assertList()
+        }
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun `every card opens again after another profile, Bypass, folding and rotating`() {
+        show()
+        val between =
+            listOf(
+                { profile++ },
+                { isBypassed = true },
+                { isBypassed = false },
+                { window = UNFOLDED },
+                { isWide = true },
+                { window = COVER_ON_ITS_SIDE },
+                { window = SPLIT },
+                { isWide = false },
+                { window = COVER },
+            )
+        TITLES.forEach { module ->
+            between.forEach { change ->
+                // While it is open and on its way back.
+                listOf(false, true).forEach { isOnItsWayBack ->
+                    if (!isBypassed) compose.openCard(module)
+                    compose.mainClock.autoAdvance = false
+                    if (isOnItsWayBack) {
+                        back()
+                        repeat(4) { nextFrame() }
+                    }
+                    change()
+                    repeat(if (isOnItsWayBack) SETTLED else 5) { nextFrame() }
+                    compose.mainClock.autoAdvance = true
+                    compose.closeCard()
+                    assertList()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `the graphic equalizer opens again with whatever it is set to`() {
+        val own = GraphicEqSettings(gainsDb = List(10) { 3f })
+        val edited = own.withPreset(GraphicEqPreset.TREBLE_BOOST).withBand(5, 1f)
+        show()
+        listOf(own, own.withPreset(GraphicEqPreset.BASS_BOOST), edited).forEach { eq ->
+            settings = settings.copy(graphicEq = eq)
+            assertInterruptible(listOf("Graphic EQ"))
+        }
+        compose.openCard("Graphic EQ")
+        button("Replace Custom").performClick()
+        repeat(3) {
+            button("Undo").assertIsDisplayed()
+            repeat(5) { nextFrame() }
+            compose.closeCard()
+            compose.openCard("Graphic EQ")
+        }
     }
 
     @Test
@@ -454,6 +584,9 @@ class OpenCardTest {
         }
     }
 }
+
+/** So many frames after a tap, a card is where it goes. */
+private const val SETTLED = 60
 
 private val TITLES = listOf("AutoEq", "Graphic EQ", "Bass Tuner", "Band Dynamics", "Limiter", "Headroom", "Balance")
 

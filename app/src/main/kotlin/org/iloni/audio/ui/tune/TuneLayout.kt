@@ -164,7 +164,10 @@ internal fun TuneLayout(
     val withCard = arrangement.withOpenCard(windowWidth, height)
     // The graph moves only where it would otherwise scroll with the cards.
     val movesGraph = withCard != arrangement
-    val isOpen = openCard.module != null
+    // Read here for all that is laid out below, and not while that happens: after its last frame on the way back, the card would
+    // be measured as one in the list while it still has its controls, as it is only composed anew later.
+    val open = openCard.module
+    val isOpen = open != null
     // On a compact window, an open card goes on to its edges.
     val isToEdge = !canChooseLayout(windowWidth)
     val content = (maxWidth - start - end - MARGIN * 2).coerceAtLeast(0.dp)
@@ -208,6 +211,7 @@ internal fun TuneLayout(
                         CardColumns(
                             columns = arrangement.columns,
                             places = places,
+                            open = open,
                             openCard = openCard,
                             top = underTop,
                             bottom = bottom,
@@ -324,11 +328,16 @@ private object NoScroll : BringIntoViewSpec {
     ) = 0f
 }
 
-/** With [top] and [bottom] free inside of what scrolls. The list is laid out as if no card were open. */
+/**
+ * With [top] and [bottom] free inside of what scrolls. The list is laid out as if no card were open.
+ *
+ * @param open the card that [openCard] was for when [cards] were composed
+ */
 @Composable
 private fun CardColumns(
     columns: Int,
     places: CardPlaces,
+    open: Module?,
     openCard: OpenCard,
     top: Dp,
     bottom: Dp,
@@ -336,14 +345,14 @@ private fun CardColumns(
     cards: @Composable () -> Unit,
 ) = Layout(
     contents = listOf(header, cards),
-    modifier = Modifier.onGloballyPositioned { places.restore(openCard.module) },
+    modifier = Modifier.onGloballyPositioned { places.restore(open) },
 ) { (headerParts, cardParts), constraints ->
     val gap = CARD_GAP.roundToPx()
     val first = top.roundToPx()
     val width = constraints.maxWidth
     val cardWidth = ((width - gap * (columns - 1)) / columns).coerceAtLeast(0)
-    val open = openCard.module?.ordinal?.takeIf { it in cardParts.indices }
-    val progress = if (open == null) 0f else openCard.progress
+    val openIndex = open?.ordinal?.takeIf { it in cardParts.indices }
+    val progress = if (openIndex == null) 0f else openCard.progress
 
     val area = places.openArea
     // An area that goes on to the edges of the window is that much wider on either side.
@@ -355,7 +364,7 @@ private fun CardColumns(
     val inList = IntArray(cardParts.size)
     val cardsPlaced =
         cardParts.mapIndexed { i, card ->
-            if (i == open) {
+            if (i == openIndex) {
                 inList[i] = card.maxIntrinsicHeight(cardWidth)
                 openCard.size = IntSize(area.width, (area.height - headerHeight).coerceAtLeast(inList[i]))
                 val size = lerp(IntSize(cardWidth, inList[i]), openCard.size, progress)
@@ -375,7 +384,7 @@ private fun CardColumns(
         places.tops = tops
         places.heights = inList.toList()
         // Where the area begins in what is scrolled.
-        val areaTop = if (open == null) 0 else places.scrolled + area.top
+        val areaTop = if (openIndex == null) 0 else places.scrolled + area.top
         var y = lerp(first, areaTop, progress)
         headerPlaced.forEach {
             it.placeRelative(lerp(0, area.left + margin, progress), y)
@@ -385,7 +394,7 @@ private fun CardColumns(
         cardsPlaced.forEachIndexed { i, card ->
             val x = columnOf(Module.entries[i], columns) * (cardWidth + gap)
             when {
-                i == open -> {
+                i == openIndex -> {
                     card.placeRelative(
                         x = lerp(x, area.left, progress),
                         y = lerp(first + tops[i], areaTop + headerHeight, progress),
@@ -393,7 +402,7 @@ private fun CardColumns(
                     )
                 }
 
-                open == null -> {
+                openIndex == null -> {
                     card.placeRelative(x, first + tops[i])
                 }
 
