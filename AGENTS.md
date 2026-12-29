@@ -26,7 +26,7 @@ The app's packages, each with one job, are listed in `docs/rules/app.md`.
 
 | Area | Paths | Rules in `docs/rules/` |
 | --- | --- | --- |
-| The app, its screens and their tests | `app/src` | `app.md` |
+| The app, its screens and their tests, and its brand | `app/src`, `branding` | `app.md` |
 | Audio effects, sessions, the visualizer, AutoEq curves | `dsp`, `service`, `visualizer` and `autoeq` in the app's sources | `dsp.md` |
 | Gradle, dependency versions, packaging, signing | any `*.gradle.kts`, `gradle`, `gradle.properties`, the ProGuard rules | `builds.md` |
 | CI and scripts | `.github/workflows`, `scripts` | `ci-releases.md` |

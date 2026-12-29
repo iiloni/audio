@@ -74,16 +74,24 @@ def background(channel: str) -> str:
     )
 
 
-def mark(channel: str) -> tuple[float, float, list[ElementTree.Element]]:
+def mark(channel: str, layer: str = "foreground") -> tuple[float, float, list[ElementTree.Element]]:
     """The offset and scale that keep the ribbons inside of every launcher's mask, and the ribbons, the rear one first."""
-    group = svg(channel, "foreground").find(f"{SVG}g")
+    group = svg(channel, layer).find(f"{SVG}g")
     x, y, scale = re.fullmatch(r"translate\(([\d.]+),([\d.]+)\) scale\(([\d.]+)\)", group.get("transform")).groups()
     if x != y:
         raise ValueError("The mark is not centered")
     return float(x), float(scale), group.findall(f"{SVG}path")
 
 
+def shape(channel: str, layer: str) -> tuple:
+    """All but the color, which a themed icon gets from the launcher."""
+    offset, scale, ribbons = mark(channel, layer)
+    return offset, scale, [(ribbon.get("d"), float(ribbon.get("fill-opacity", 1))) for ribbon in ribbons]
+
+
 def mark_drawable(channel: str) -> str:
+    if shape(channel, "monochrome") != shape(channel, "foreground"):
+        raise ValueError(f"The themed icon of {channel} has a mark of its own, and needs a drawable of its own")
     offset, scale, ribbons = mark(channel)
     paths = "".join(
         f"""        <path

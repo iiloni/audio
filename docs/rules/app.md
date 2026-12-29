@@ -1,6 +1,7 @@
 ---
 paths:
   - "app/src/**"
+  - "branding/**"
 ---
 
 # The app and its screens
