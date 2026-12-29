@@ -496,10 +496,8 @@
     <string name="spectrum_delay_output">For %1$s</string>
     <string name="spectrum_delay_text">Raise if the spectrum is ahead of the sound.</string>
 
-    <string name="module_open">expand</string>
-    <string name="module_close">collapse</string>
-    <string name="module_is_open">Expanded</string>
-    <string name="module_is_closed">Collapsed</string>
+    <string name="module_open">open</string>
+    <string name="module_close">return to the list</string>
     <string name="module_switch">%1$s</string>
     <string name="module_off">Off</string>
     <!-- %1$s is a module, such as Limiter. -->
@@ -531,9 +529,8 @@
 
     <string name="graphic_eq_title">Graphic EQ</string>
     <string name="graphic_eq_help">Raises or lowers 10 bands, from deep bass at 31 Hz to high treble at 16 kHz. Start with a preset, then change it as you like.</string>
-    <string name="graphic_eq_bands_show">Show bands</string>
-    <string name="graphic_eq_bands_hide">Hide bands</string>
-    <string name="graphic_eq_bands_help">Has a slider for each band. You can also drag the points in the graph.</string>
+    <string name="graphic_eq_bands">Bands</string>
+    <string name="graphic_eq_bands_help">Each has a slider, and buttons for small steps. You can also drag the points in the graph.</string>
     <string name="preset_custom">Custom</string>
     <string name="preset_custom_help">Keeps your own gains while you try other presets. It changes with every edit while it is chosen.</string>
     <string name="preset_flat">Flat</string>
@@ -550,6 +547,7 @@
 
     <!-- Fills the bands of the graphic EQ from a list of gains, such as "3, 1.5, 0, -2". -->
     <string name="band_import">Import values</string>
+    <string name="band_import_help">Sets all 10 bands from a list of gains that you paste or type, and saves them as Custom.</string>
     <string name="band_import_title">Import band values</string>
     <string name="band_import_label">Gains in dB</string>
     <string name="band_import_hint">Lowest band first, for any number of bands. Separate with commas, semicolons, spaces or new lines.</string>

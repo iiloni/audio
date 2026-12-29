@@ -25,6 +25,8 @@ sealed interface TuneState {
         val importError: String? = null,
         /** The last change could not be stored. */
         val isUnsaved: Boolean = false,
+        /** Bypass is on, and this is what it was turned on for. Nothing can be changed. */
+        val isBypassed: Boolean = false,
         /** Which profile this is. A drag ends when it changes, and does not go on in the next profile. */
         val profileKey: Any? = null,
     ) : TuneState
@@ -52,6 +54,3 @@ data class TuneActions(
 
 /** The cards, in the order of the screen: the easiest first, and then what protects the sound. */
 enum class Module { AutoEq, GraphicEq, BassTuner, BandDynamics, Limiter, Headroom, Balance }
-
-/** What is open at first: enough to change the sound with one tap. The others say in a line what they are set to. */
-val FIRST_OPEN = setOf(Module.AutoEq, Module.GraphicEq)

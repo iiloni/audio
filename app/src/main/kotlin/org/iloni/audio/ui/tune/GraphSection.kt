@@ -57,10 +57,11 @@ internal fun GraphSection(
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     val editable = state as? TuneState.Editable
+    val heard = editable?.takeUnless { it.isBypassed }
     val height = arrangement.graphHeight
     FrequencyGraph(
-        settings = editable?.settings,
-        plan = editable?.plan,
+        settings = heard?.settings,
+        plan = heard?.plan,
         profileKey = editable?.profileKey,
         line = line,
         mode = mode,
@@ -72,7 +73,7 @@ internal fun GraphSection(
     )
     val hasToggle = canChooseLayout(LocalWindowInfo.current.containerDpSize.width)
     // Without a row there is no place for the delay either: it is not worth the height.
-    if (editable != null || hasToggle) {
+    if (arrangement.hasModeSwitch && (editable != null || hasToggle)) {
         Box {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.weight(1f)) {

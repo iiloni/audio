@@ -62,10 +62,15 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - `AudioApp` holds the place in the app, and `AppShell` puts the navigation and the profile button around it. A destination is a
   `DestinationScaffold`, which has no title, and `MainActivity` gives it to `AudioApp` with what it works on. A page inside a destination is a `PageScaffold`.
 - The status bar and the floating toolbar lie over the content. What scrolls takes the padding that the scaffold gives it inside of the scrolling, as `ScrollingColumn` does, and never around it.
-  A test that taps something further down uses its click action, as the toolbar can cover it.
+  A test that taps something further down uses its click action, as the toolbar can cover it. `openCard()` in the tests of Tune does so.
 - Chips or buttons that can need several lines are a `WrappingRow` (`ui/WrappingRow.kt`), and never a `FlowRow` of their own: its gaps look the same in both directions.
 - **A card in Tune explains nothing on itself.** The line below its title always is what the module is set to, such as "Off" or "Above -6 dB". What the module and its controls do goes in the card's `help`,
   which a button beside the title opens. Only warnings, errors and current values stay on the card.
+- **A card in Tune is a `ModuleCard`, one layout node in the list and open.** `OpenCard` holds how far it is on the way, which only layout and drawing may read, or everything is composed again in every frame.
+  `TuneLayout` places it. Its height in the list is an intrinsic one, so nothing in a heading or a warning may be a `SubcomposeLayout`, such as `BoxWithConstraints`.
+- The controls of a card are one `ControlColumns`, which chooses the number of columns. What needs the whole width has `Modifier.wholeLine()`. Controls are disabled while `fold.isBypassed`.
+- Nothing may move below a finger: what comes, goes or grows because of a value, such as a warning, goes through `steady()`. Every value is a `ValueSlider` or `ValueSliderRow`, with its buttons for steps.
+- To keep something from touch and screen readers, a layout must not place it. A `Modifier.layout` that does not place leaves it where it was.
 - Rows of settings are a `RowGroup` (`ui/Rows.kt`). What the user changes is stored through `rememberStoring()`, which says so if storage refuses it.
 - Whatever Diagnostics tells about an app, a device or a profile goes through `Names`, or it ends up in the debug bundle.
 - `MainActivity` handles changes of size itself and is recreated for others, so keep what the user would miss in `rememberSaveable`.

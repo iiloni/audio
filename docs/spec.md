@@ -261,7 +261,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
 
 - **Height goes to the content.** The three destinations have no title: the navigation shows which one it is, and screen readers hear its name. Pages inside one have a title bar with a back arrow.
   Content scrolls under the status bar, which stays readable, and behind the toolbar, and every list ends clear of it.
-- **The toolbar floats and never hides,** as it is small and the only way to the other destinations. Its labels are there at 360 dp and the usual text size. With large text it has icons only.
+- **The toolbar floats and stays,** as it is small and the only way to the other destinations. Only an open card in Tune sends it away, below. Its labels are there at 360 dp and the usual text size. With large text it has icons only.
   The selected destination's background covers its icon and label, also in the rail, and its corners follow its place in the toolbar.
 - **The rail has the destinations in the middle of its height,** and the two buttons at its foot.
 - **The profile button is beside the toolbar,** in reach of the thumb, or at the foot of the rail. It shows the kind of output, with a dot if that has no profile. It opens a small floating window that
@@ -274,7 +274,19 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
     profile to resume.
   - With nothing to resume, a tap opens the profile window.
 - **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
-  high enough it takes about a third of the height, up to 280 dp, and stays while the cards scroll. Nothing is written below the switch: a module that is off is turned on in its card.
+  high enough it takes about a third of the height, up to 280 dp, and stays while the cards scroll or one of them is open. Nothing is written below the switch: a module that is off is turned on in its card.
+- **The cards are a list of single lines, and one at a time opens over the whole settings area.** A line has the module's name, what it is set to, its switch and any warning. None is open at first.
+  - A tapped card grows from its line until it fills the area, and the others fade. The graph stays where it is, live, and its points can be dragged. The arrow in the card's heading, the back gesture and
+    Escape bring the card back to its line, with the list scrolled as it was. A back gesture moves the card with the finger. With Android's setting that removes animations it switches at once.
+  - The heading stays at the top. The controls have the rest, and scroll only if they do not fit.
+  - The toolbar slides away meanwhile, for its height, and the card has the power button in its heading. A rail takes no height, so it stays, and the card needs no such button.
+  - The controls are in as few columns as fit without scrolling, up to three, so that sliders are as long as possible. Ranges of Band Dynamics are beside each other where the width allows.
+  - The graphic EQ has its ten bands in rows, each with its slider and its buttons in one line. All ten are in view on a phone of 411 x 960 dp and on an unfolded one. With large text a slider has a line of its own.
+  - In a window that is too low for the graph to stay, an open card has it at its side, whatever was chosen for the list. In one that is also narrow, such as half of a phone's screen, a lower graph is above it,
+    without the `Equalizer` / `Dynamics` row.
+  - `Bypass / Off` from the open card's power button leaves the card open for comparing, with its controls off and the graph flat. Once it is closed, Tune is as below for `Bypass / Off`.
+  - The card stays open when the phone is folded or rotated, the layout, the profile or the output changes, and the process is ended. No announcement of an update comes up over it.
+  - A screen reader's or keyboard's focus goes to the heading of the open card, and stays on it on the way back. What is hidden cannot be reached.
 - **The spectrum's delay is set in a small window,** which a button at the end of the `Equalizer` / `Dynamics` row opens while there is a spectrum. It names the output and lies over the cards, so that the graph stays in sight. With `Bypass / Off`
   a compact window has no such row, and none is added for it.
 - **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
@@ -286,11 +298,11 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - Screen readers have one element for each value, its slider, which also opens the field for typing.
 - **From 600 dp, a toggle below the graph, at the end of the `Equalizer` / `Dynamics` row, gives it the full width,** with the cards under it. Side by side is the default.
   - The cards have as many columns as fit, up to three: two on an unfolded phone and an upright tablet, three on a tablet on its side. They are read one column after the
-    other, in their usual order, and each always is in the same column, so opening one moves only those below it.
+    other, in their usual order, and each always is in the same column.
   - The graph takes about two fifths of the height, from 200 to 440 dp, and stays while the cards scroll. In a window that is too low for that, as on a phone on its side
     or with very large text, it scrolls with them.
   - The choice is remembered for the device and not in backups, as it is about its screen. Compact windows ignore it.
-  - Switching, folding or rotating interrupts nothing: a drag, open cards, the graph's mode, the card in view and the spectrum stay.
+  - Switching, folding or rotating interrupts nothing: a drag, the open card, the graph's mode, the card in view and the spectrum stay.
 - **Custom is a preset of the graphic EQ that holds the user's own ten gains,** one for each profile. Choosing another preset keeps it, and choosing Custom brings it back.
   - While Custom is chosen, every edit changes it. All ways to edit count: a slider, a typed value and a point in the graph. A drag that ends where it began is no edit.
   - Editing a preset is heard at once and creates Custom if there is none. One that exists is never touched: a button, `Replace Custom`, saves the edited gains there. It is only there while there is
@@ -299,7 +311,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - Without a Custom, choosing it saves what is heard now.
   - What is selected is stored, and not found by comparing gains. So a Custom may equal a preset, and a preset that gets other values in a later version changes no profile: one that has the old values keeps
     them, shown as edited.
-- **Band values can be imported into the graphic EQ from a pasted or typed list.** `Import values` is beside `Hide bands`, and so takes no room while the bands are hidden. It opens a sheet that shows the ten gains
+- **Band values can be imported into the graphic EQ from a pasted or typed list.** `Import values` is at the end of the line of presets, where `Replace Custom` and `Undo` are too. That line scrolls and has an icon for the import, unless the card is wide enough for all of it. It opens a sheet that shows the ten gains
   that result. Its button saves them as Custom and selects it, and says `Replace Custom` where there is one. Nothing changes before that, and `Undo` takes it back, as above.
   - The list has gains in dB from the lowest band to the highest, or pairs of a frequency and a gain, such as a `GraphicEQ:` line. A comma that can be a decimal one or a separator is read as a decimal one, and the
     sheet says so and offers the other reading.
@@ -309,7 +321,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
     an octave wide: it becomes lower and wider.
   - Gains beyond ±12 dB are set to that limit, and the sheet names the bands.
   - An error names the value and leaves the text as it is. The clipboard is only read when the user pastes, and nothing leaves the device.
-- **The cards have no help text,** as it would take the height that the controls need. The line below a card's title says what the module is set to, open or folded: "Off", "Flat", "Above -6 dB". On an open card
+- **The cards have no help text,** as it would take the height that the controls need. The line below a card's title says what the module is set to, in the list and open: "Off", "Flat", "Above -6 dB". On an open card
   a help button beside the title opens a dialog that says what the module does and then what each control does. Band Dynamics has one for all its ranges. Only warnings, errors and current values are on the card itself.
 - With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.
 - Orientation and aspect ratio are never locked, as Android 17 ignores that on large screens.

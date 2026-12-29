@@ -94,6 +94,7 @@ class AudioAppTest {
     private var mayInterrupt = false
     private var isInFront by mutableStateOf(true)
     private var viewUpdate = {}
+    private var onCardOpenChange: (Boolean) -> Unit = {}
 
     private val button get() = compose.onNodeWithContentDescription("Active profile", substring = true)
 
@@ -137,9 +138,13 @@ class AudioAppTest {
                             mayInterrupt = canInterrupt
                             viewUpdate = onView
                         },
-                    ) { onOpenSwitcher ->
+                    ) { surroundings ->
+                        onCardOpenChange = surroundings.onCardOpenChange
                         DestinationScaffold(Destination.Tune) { insets ->
-                            TextButton(onOpenSwitcher, Modifier.padding(insets)) { Text("The screen Tune") }
+                            TextButton(
+                                surroundings.onOpenSwitcher,
+                                Modifier.padding(insets),
+                            ) { Text("The screen Tune") }
                         }
                     }
                 }
@@ -475,6 +480,20 @@ class AudioAppTest {
         item("Car").performClick()
         waitFor(1.seconds)
         switcher.assertDoesNotExist()
+        assertFalse("right after", mayInterrupt)
+        waitFor(2.seconds)
+        assertTrue(mayInterrupt)
+    }
+
+    @Test
+    fun `an announcement waits while a card is open in Tune, and for a moment after`() {
+        show()
+        compose.runOnIdle { onCardOpenChange(true) }
+        waitFor(3.seconds)
+        assertFalse("while it is open", mayInterrupt)
+
+        compose.runOnIdle { onCardOpenChange(false) }
+        waitFor(1.seconds)
         assertFalse("right after", mayInterrupt)
         waitFor(2.seconds)
         assertTrue(mayInterrupt)

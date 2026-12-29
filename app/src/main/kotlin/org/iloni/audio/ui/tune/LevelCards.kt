@@ -43,7 +43,7 @@ fun LimiterCard(
         spec = spec,
         onChange = { new -> changed { it.change(new) } },
         onDone = actions.onDone,
-        enabled = settings.isOn,
+        enabled = settings.isOn && !fold.isBypassed,
     )
 
     ModuleCard(
@@ -70,18 +70,20 @@ fun LimiterCard(
                 actions.onDone()
             },
     ) {
-        LimiterSlider(R.string.threshold, settings.thresholdDb, ValueSpec.Threshold) {
-            copy(thresholdDb = it)
-        }
-        LimiterSlider(R.string.ratio, settings.ratio, ValueSpec.Ratio) { copy(ratio = it) }
-        LimiterSlider(R.string.attack, settings.attackMs, ValueSpec.Attack) {
-            copy(attackMs = it)
-        }
-        LimiterSlider(R.string.release, settings.releaseMs, ValueSpec.Release) {
-            copy(releaseMs = it)
-        }
-        LimiterSlider(R.string.post_gain, settings.postGainDb, ValueSpec.RangeGain) {
-            copy(postGainDb = it)
+        ControlColumns {
+            LimiterSlider(R.string.threshold, settings.thresholdDb, ValueSpec.Threshold) {
+                copy(thresholdDb = it)
+            }
+            LimiterSlider(R.string.ratio, settings.ratio, ValueSpec.Ratio) { copy(ratio = it) }
+            LimiterSlider(R.string.attack, settings.attackMs, ValueSpec.Attack) {
+                copy(attackMs = it)
+            }
+            LimiterSlider(R.string.release, settings.releaseMs, ValueSpec.Release) {
+                copy(releaseMs = it)
+            }
+            LimiterSlider(R.string.post_gain, settings.postGainDb, ValueSpec.RangeGain) {
+                copy(postGainDb = it)
+            }
         }
     }
 }
@@ -119,33 +121,37 @@ fun HeadroomCard(
                 null
             },
     ) {
-        AutomaticRow(settings.isAutomatic) { isAutomatic ->
-            changed {
-                // By hand it goes on from where it was, so that nothing suddenly gets louder.
-                val gainDb = if (isAutomatic) it.manualGainDb else plan.gainDb
-                it.copy(
-                    isAutomatic = isAutomatic,
-                    manualGainDb = gainDb.coerceIn(HeadroomSettings.MANUAL_GAIN_RANGE_DB),
+        ControlColumns {
+            AutomaticRow(settings.isAutomatic, isEnabled = !fold.isBypassed) { isAutomatic ->
+                changed {
+                    // By hand it goes on from where it was, so that nothing suddenly gets louder.
+                    val gainDb = if (isAutomatic) it.manualGainDb else plan.gainDb
+                    it.copy(
+                        isAutomatic = isAutomatic,
+                        manualGainDb = gainDb.coerceIn(HeadroomSettings.MANUAL_GAIN_RANGE_DB),
+                    )
+                }
+                actions.onDone()
+            }
+            if (settings.isAutomatic) {
+                ValueSlider(
+                    label = stringResource(R.string.headroom_margin),
+                    value = settings.safetyMarginDb,
+                    spec = ValueSpec.SafetyMargin,
+                    onChange = { marginDb -> changed { it.copy(safetyMarginDb = marginDb) } },
+                    onDone = actions.onDone,
+                    enabled = !fold.isBypassed,
+                )
+            } else {
+                ValueSlider(
+                    label = stringResource(R.string.headroom_manual),
+                    value = settings.manualGainDb,
+                    spec = ValueSpec.ManualHeadroom,
+                    onChange = { gainDb -> changed { it.copy(manualGainDb = gainDb) } },
+                    onDone = actions.onDone,
+                    enabled = !fold.isBypassed,
                 )
             }
-            actions.onDone()
-        }
-        if (settings.isAutomatic) {
-            ValueSlider(
-                label = stringResource(R.string.headroom_margin),
-                value = settings.safetyMarginDb,
-                spec = ValueSpec.SafetyMargin,
-                onChange = { marginDb -> changed { it.copy(safetyMarginDb = marginDb) } },
-                onDone = actions.onDone,
-            )
-        } else {
-            ValueSlider(
-                label = stringResource(R.string.headroom_manual),
-                value = settings.manualGainDb,
-                spec = ValueSpec.ManualHeadroom,
-                onChange = { gainDb -> changed { it.copy(manualGainDb = gainDb) } },
-                onDone = actions.onDone,
-            )
         }
     }
 }
@@ -153,13 +159,14 @@ fun HeadroomCard(
 @Composable
 private fun AutomaticRow(
     isOn: Boolean,
+    isEnabled: Boolean,
     onChange: (Boolean) -> Unit,
 ) {
     Row(
         modifier =
             Modifier
                 .fillMaxWidth()
-                .toggleable(value = isOn, role = Role.Switch, onValueChange = onChange)
+                .toggleable(value = isOn, enabled = isEnabled, role = Role.Switch, onValueChange = onChange)
                 .heightIn(min = 56.dp),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -170,7 +177,7 @@ private fun AutomaticRow(
             style = MaterialTheme.typography.bodyLarge,
         )
         // The row is the control.
-        Switch(checked = isOn, onCheckedChange = null)
+        Switch(checked = isOn, onCheckedChange = null, enabled = isEnabled)
     }
 }
 
@@ -199,19 +206,23 @@ fun BalanceCard(
         help = { HelpText(R.string.balance_help) },
         modifier = modifier,
     ) {
-        ValueSlider(
-            label = stringResource(R.string.balance_left),
-            value = settings.leftDb,
-            spec = ValueSpec.Balance,
-            onChange = { leftDb -> changed { it.copy(leftDb = leftDb) } },
-            onDone = actions.onDone,
-        )
-        ValueSlider(
-            label = stringResource(R.string.balance_right),
-            value = settings.rightDb,
-            spec = ValueSpec.Balance,
-            onChange = { rightDb -> changed { it.copy(rightDb = rightDb) } },
-            onDone = actions.onDone,
-        )
+        ControlColumns {
+            ValueSlider(
+                label = stringResource(R.string.balance_left),
+                value = settings.leftDb,
+                spec = ValueSpec.Balance,
+                onChange = { leftDb -> changed { it.copy(leftDb = leftDb) } },
+                onDone = actions.onDone,
+                enabled = !fold.isBypassed,
+            )
+            ValueSlider(
+                label = stringResource(R.string.balance_right),
+                value = settings.rightDb,
+                spec = ValueSpec.Balance,
+                onChange = { rightDb -> changed { it.copy(rightDb = rightDb) } },
+                onDone = actions.onDone,
+                enabled = !fold.isBypassed,
+            )
+        }
     }
 }

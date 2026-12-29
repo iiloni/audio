@@ -159,7 +159,8 @@ private fun ControlLayout(
     // As wide in all rows, for their sliders to be below each other.
     val nameInRow = maxOf((NAME_WIDTH * fontScale).roundToPx(), name.maxIntrinsicWidth(Constraints.Infinity))
     val sliderInRow = beside - nameInRow - gap
-    if (isRow && sliderInRow >= SHORTEST_SLIDER.roundToPx()) {
+    // With large text not all rows are in view at once anyway, so a longer slider is worth more there.
+    if (isRow && sliderInRow >= (SHORTEST_SLIDER * fontScale.coerceAtLeast(1f)).roundToPx()) {
         val namePlaced = name.measure(Constraints(maxWidth = nameInRow))
         val sliderPlaced = sliders.single().measure(Constraints.fixedWidth(sliderInRow))
         val placed = listOf(namePlaced, sliderPlaced, stepperPlaced)
@@ -273,4 +274,4 @@ private const val ABOUT_ONE_STEP = 1.1f
 private val NAME_WIDTH = 52.dp
 
 /** With less than this, a slider in a row has too little way to go. */
-private val SHORTEST_SLIDER = 80.dp
+private val SHORTEST_SLIDER = 72.dp

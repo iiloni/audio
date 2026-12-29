@@ -1,12 +1,16 @@
 package org.iloni.audio.ui.tune
 
-import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -14,6 +18,7 @@ import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -28,7 +33,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -83,19 +91,27 @@ fun AutoEqCard(
             ModuleSwitch(settings.isOn) { on -> actions.set { it.copy(autoEq = it.autoEq.copy(isOn = on)) } },
         warning = state.importError ?: autoEqWarning(state),
     ) {
-        if (curve != null && fitted != null) Tag(stringResource(R.string.autoeq_bands, fitted.bands))
-        WrappingRow {
-            // Material's narrower padding, with which all three fit in a line on most phones.
-            val padding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
-            Button(onClick = actions.onChooseHeadphones, contentPadding = padding) {
-                Text(stringResource(if (curve == null) R.string.autoeq_choose else R.string.autoeq_change))
+        ControlColumns {
+            if (curve != null && fitted != null) {
+                Box(Modifier.wholeLine()) { Tag(stringResource(R.string.autoeq_bands, fitted.bands)) }
             }
-            OutlinedButton(onClick = actions.onImportCurve, contentPadding = padding) {
-                Text(stringResource(R.string.autoeq_import))
-            }
-            if (curve != null) {
-                TextButton(onClick = { actions.set { it.copy(autoEq = AutoEqSettings(isOn = it.autoEq.isOn)) } }) {
-                    Text(stringResource(R.string.autoeq_remove))
+            WrappingRow(Modifier.wholeLine()) {
+                val isEnabled = !fold.isBypassed
+                // Material's narrower padding, with which all three fit in a line on most phones.
+                val padding = ButtonDefaults.contentPaddingFor(ButtonDefaults.MinHeight)
+                Button(onClick = actions.onChooseHeadphones, enabled = isEnabled, contentPadding = padding) {
+                    Text(stringResource(if (curve == null) R.string.autoeq_choose else R.string.autoeq_change))
+                }
+                OutlinedButton(onClick = actions.onImportCurve, enabled = isEnabled, contentPadding = padding) {
+                    Text(stringResource(R.string.autoeq_import))
+                }
+                if (curve != null) {
+                    TextButton(
+                        onClick = { actions.set { it.copy(autoEq = AutoEqSettings(isOn = it.autoEq.isOn)) } },
+                        enabled = isEnabled,
+                    ) {
+                        Text(stringResource(R.string.autoeq_remove))
+                    }
                 }
             }
         }
@@ -129,7 +145,6 @@ fun GraphicEqCard(
     fold: Fold,
     modifier: Modifier = Modifier,
 ) {
-    var areBandsShown by rememberSaveable { mutableStateOf(false) }
     // What a slider's drag began with, while there is one.
     var began by remember { mutableStateOf<GraphicEqSettings?>(null) }
     // Other chips and buttons can need another line, which would move the slider under the finger. So they wait for its end.
@@ -149,6 +164,8 @@ fun GraphicEqCard(
     // The last time that Custom was replaced, for as long as nothing else has changed.
     var replaced by remember { mutableStateOf<ReplacedCustom?>(null) }
 
+    val isEnabled = settings.isOn && !fold.isBypassed
+
     fun replaceCustom(gainsDb: List<Float>) {
         replaced = ReplacedCustom(settings, settings.replacingCustom(gainsDb))
         set { it.replacingCustom(gainsDb) }
@@ -160,74 +177,51 @@ fun GraphicEqCard(
         fold = fold,
         help = {
             HelpText(R.string.graphic_eq_help)
-            HelpItem(R.string.graphic_eq_bands_show, R.string.graphic_eq_bands_help)
+            HelpItem(R.string.graphic_eq_bands, R.string.graphic_eq_bands_help)
             HelpItem(R.string.preset_custom, R.string.preset_custom_help)
             HelpItem(R.string.custom_replace, R.string.custom_replace_help)
+            HelpItem(R.string.band_import, R.string.band_import_help)
         },
         modifier = modifier,
         switch =
             ModuleSwitch(settings.isOn) { on -> set { it.copy(isOn = on) } },
     ) {
-        Choices(
-            // Null is Custom, as in the settings.
-            options = GraphicEqPreset.entries + null,
-            selected = shown.preset,
-            label = { it.name() },
-            enabled = settings.isOn,
-            editedLabel = if (shown.isEdited) shown.preset.name(isEdited = true) else null,
-            onSelect = { chosen -> set { if (chosen == null) it.withCustom() else it.withPreset(chosen) } },
-        ) {
-            TextButton(
-                onClick = { areBandsShown = !areBandsShown },
-                modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
-                contentPadding = AS_HIGH_AS_CHIP,
-            ) {
-                val label = if (areBandsShown) R.string.graphic_eq_bands_hide else R.string.graphic_eq_bands_show
-                Text(stringResource(label))
-            }
-            if (areBandsShown) {
-                TextButton(
-                    onClick = { isImporting = true },
-                    modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
-                    enabled = settings.isOn,
-                    contentPadding = AS_HIGH_AS_CHIP,
-                ) {
-                    Text(stringResource(R.string.band_import))
-                }
-            }
-            ReplaceCustom(
+        ControlColumns(spacing = 0.dp) {
+            Presets(
                 settings = shown,
                 replaced = replaced,
+                isEnabled = isEnabled,
+                isWide = fold.area.width >= ALL_PRESETS_FROM * LocalDensity.current.fontScale,
+                onSelect = { chosen -> set { if (chosen == null) it.withCustom() else it.withPreset(chosen) } },
+                onImport = { isImporting = true },
                 onReplace = { replaceCustom(shown.gainsDb) },
                 onUndo = { before ->
                     replaced = null
                     set { before.copy(isOn = it.isOn) }
                 },
-                onOver = { replaced = null },
+                modifier = Modifier.wholeLine(),
             )
-        }
-        AnimatedVisibility(visible = areBandsShown) {
-            DisposableEffect(Unit) { onDispose { began = null } }
-            Column {
-                GraphicEqSettings.CENTERS_HZ.forEachIndexed { band, centerHz ->
-                    ValueSliderRow(
-                        label = ValueUnit.Frequency.format(centerHz),
-                        value = settings.gainsDb[band],
-                        spec = ValueSpec.EqBand,
-                        onChange = { gainDb ->
-                            val start = began ?: settings.also { began = it }
-                            changed { it.withBand(band, gainDb, start) }
-                        },
-                        onDone = {
-                            began = null
-                            actions.onDone()
-                        },
-                        enabled = settings.isOn,
-                    )
-                }
+            GraphicEqSettings.CENTERS_HZ.forEachIndexed { band, centerHz ->
+                ValueSliderRow(
+                    label = ValueUnit.Frequency.format(centerHz),
+                    value = settings.gainsDb[band],
+                    spec = ValueSpec.EqBand,
+                    onChange = { gainDb ->
+                        val start = began ?: settings.also { began = it }
+                        changed { it.withBand(band, gainDb, start) }
+                    },
+                    onDone = {
+                        began = null
+                        actions.onDone()
+                    },
+                    enabled = isEnabled,
+                )
             }
         }
+        DisposableEffect(Unit) { onDispose { began = null } }
     }
+    // Also while the card is in the list, where the graph can change something else.
+    ForgetReplaced(shown, replaced) { replaced = null }
     if (isImporting) {
         BandImportSheet(
             customDb = settings.customDb,
@@ -243,6 +237,24 @@ private data class ReplacedCustom(
     val after: GraphicEqSettings,
 )
 
+/** Whether [settings] still are what the replacing made of them. */
+private fun ReplacedCustom.canUndo(settings: GraphicEqSettings) =
+    settings != before.copy(isOn = settings.isOn) && settings == after.copy(isOn = settings.isOn)
+
+/** Calls [onOver] once something else has changed since Custom was replaced. */
+@Composable
+private fun ForgetReplaced(
+    settings: GraphicEqSettings,
+    replaced: ReplacedCustom?,
+    onOver: () -> Unit,
+) {
+    // The tap is not in the settings yet while they are still those from before.
+    val isOver =
+        replaced != null && !replaced.canUndo(settings) && settings != replaced.before.copy(isOn = settings.isOn)
+    val currentOnOver by rememberUpdatedState(onOver)
+    LaunchedEffect(isOver) { if (isOver) currentOnOver() }
+}
+
 /**
  * Saves the edited gains of a preset as Custom. There only while that would replace something, and then in the same place to
  * take it back, until something else is changed. An import is taken back here too.
@@ -251,26 +263,89 @@ private data class ReplacedCustom(
 private fun ReplaceCustom(
     settings: GraphicEqSettings,
     replaced: ReplacedCustom?,
+    isEnabled: Boolean,
     onReplace: () -> Unit,
     onUndo: (before: GraphicEqSettings) -> Unit,
-    onOver: () -> Unit,
 ) {
-    val before = replaced?.before?.copy(isOn = settings.isOn)
-    val canUndo = replaced != null && settings != before && settings == replaced.after.copy(isOn = settings.isOn)
-    // The tap is not in the settings yet while they are still those from before.
-    val isOver = replaced != null && !canUndo && settings != before
-    val currentOnOver by rememberUpdatedState(onOver)
-    LaunchedEffect(isOver) { if (isOver) currentOnOver() }
-    if (!canUndo && !settings.canReplaceCustom) return
+    val before = replaced?.takeIf { it.canUndo(settings) }?.before
+    if (before == null && !settings.canReplaceCustom) return
     FilledTonalButton(
-        onClick = { if (canUndo && before != null) onUndo(before) else onReplace() },
+        onClick = { if (before != null) onUndo(before) else onReplace() },
         modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
-        enabled = settings.isOn,
+        enabled = isEnabled,
         contentPadding = AS_HIGH_AS_CHIP,
     ) {
-        Text(stringResource(if (canUndo) R.string.custom_replace_undo else R.string.custom_replace))
+        Text(stringResource(if (before != null) R.string.custom_replace_undo else R.string.custom_replace))
     }
 }
+
+/**
+ * The presets, what replaces Custom, and the import. If not [isWide], the presets are in a single line that scrolls and the
+ * import is only an icon after it, as every line of them would take the place of a band.
+ */
+@Composable
+private fun Presets(
+    settings: GraphicEqSettings,
+    replaced: ReplacedCustom?,
+    isEnabled: Boolean,
+    isWide: Boolean,
+    onSelect: (GraphicEqPreset?) -> Unit,
+    onImport: () -> Unit,
+    onReplace: () -> Unit,
+    onUndo: (before: GraphicEqSettings) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    @Composable
+    fun ReplaceButton() = ReplaceCustom(settings, replaced, isEnabled, onReplace, onUndo)
+
+    if (isWide) {
+        PresetChoices(settings, isEnabled, isLine = false, onSelect, modifier) {
+            TextButton(
+                onClick = onImport,
+                modifier = Modifier.heightIn(min = FilterChipDefaults.Height),
+                enabled = isEnabled,
+                contentPadding = AS_HIGH_AS_CHIP,
+            ) {
+                Text(stringResource(R.string.band_import))
+            }
+            ReplaceButton()
+        }
+    } else {
+        Row(modifier, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
+            PresetChoices(settings, isEnabled, isLine = true, onSelect, Modifier.weight(1f))
+            ReplaceButton()
+            IconButton(onClick = onImport, enabled = isEnabled) {
+                Icon(painterResource(R.drawable.ic_paste), stringResource(R.string.band_import))
+            }
+        }
+    }
+}
+
+@Composable
+private fun PresetChoices(
+    settings: GraphicEqSettings,
+    isEnabled: Boolean,
+    isLine: Boolean,
+    onSelect: (GraphicEqPreset?) -> Unit,
+    modifier: Modifier = Modifier,
+    after: @Composable () -> Unit = {},
+) {
+    Choices(
+        // Null is Custom, as in the settings.
+        options = GraphicEqPreset.entries + null,
+        selected = settings.preset,
+        label = { it.name() },
+        onSelect = onSelect,
+        modifier = modifier,
+        enabled = isEnabled,
+        editedLabel = if (settings.isEdited) settings.preset.name(isEdited = true) else null,
+        isLine = isLine,
+        after = after,
+    )
+}
+
+/** With this width for an open card, all presets and the import are in one line. For text of the usual size. */
+private val ALL_PRESETS_FROM = 720.dp
 
 /** For a button in a line of chips, which it would push apart if it were higher, also with large text. */
 private val AS_HIGH_AS_CHIP = PaddingValues(horizontal = 12.dp)
@@ -303,18 +378,28 @@ internal fun <T> Choices(
     modifier: Modifier = Modifier,
     enabled: Boolean = true,
     editedLabel: String? = null,
+    /** Whether they are in a single line, which scrolls if they do not fit. It then begins with the chosen one in view. */
+    isLine: Boolean = false,
     /** Follows the options, in their last line if there is room. No higher than a chip. */
     after: @Composable () -> Unit = {},
 ) {
-    WrappingRow(modifier.fillMaxWidth().selectableGroup()) {
+    val chips = @Composable {
         options.forEach { option ->
             val isSelected = option == selected
+            val inView = remember { BringIntoViewRequester() }
+            if (isLine && isSelected) {
+                LaunchedEffect(Unit) {
+                    // It has no place yet before the first frame.
+                    withFrameNanos {}
+                    inView.bringIntoView()
+                }
+            }
             FilterChip(
                 selected = isSelected,
                 onClick = { onSelect(option) },
-                label = { Text(label(option)) },
+                label = { Text(label(option), maxLines = 1) },
                 modifier =
-                    Modifier.semantics {
+                    Modifier.bringIntoViewRequester(inView).semantics {
                         role = Role.RadioButton
                         if (isSelected && editedLabel != null) contentDescription = editedLabel
                     },
@@ -329,6 +414,17 @@ internal fun <T> Choices(
             )
         }
         after()
+    }
+    if (isLine) {
+        Row(
+            modifier = modifier.horizontalScroll(rememberScrollState()).selectableGroup(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            chips()
+        }
+    } else {
+        WrappingRow(modifier.fillMaxWidth().selectableGroup()) { chips() }
     }
 }
 
@@ -375,21 +471,23 @@ fun BassTunerCard(
                 actions.onDone()
             },
     ) {
-        ValueSlider(
-            label = stringResource(R.string.bass_gain),
-            value = settings.gainDb,
-            spec = ValueSpec.BassGain,
-            onChange = { gainDb -> changed { it.copy(gainDb = gainDb) } },
-            onDone = actions.onDone,
-            enabled = settings.isOn,
-        )
-        ValueSlider(
-            label = stringResource(R.string.bass_cutoff),
-            value = settings.cutoffHz,
-            spec = ValueSpec.BassCutoff,
-            onChange = { cutoffHz -> changed { it.copy(cutoffHz = cutoffHz) } },
-            onDone = actions.onDone,
-            enabled = settings.isOn,
-        )
+        ControlColumns {
+            ValueSlider(
+                label = stringResource(R.string.bass_gain),
+                value = settings.gainDb,
+                spec = ValueSpec.BassGain,
+                onChange = { gainDb -> changed { it.copy(gainDb = gainDb) } },
+                onDone = actions.onDone,
+                enabled = settings.isOn && !fold.isBypassed,
+            )
+            ValueSlider(
+                label = stringResource(R.string.bass_cutoff),
+                value = settings.cutoffHz,
+                spec = ValueSpec.BassCutoff,
+                onChange = { cutoffHz -> changed { it.copy(cutoffHz = cutoffHz) } },
+                onDone = actions.onDone,
+                enabled = settings.isOn && !fold.isBypassed,
+            )
+        }
     }
 }
