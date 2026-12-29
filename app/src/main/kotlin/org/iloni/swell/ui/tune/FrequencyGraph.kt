@@ -170,7 +170,7 @@ internal fun FrequencyGraph(
 }
 
 /**
- * What is behind the numbers for gains: a tap on them gives the graph another span. It can be touched a little beyond them, and
+ * The numbers for gains as a button, which only shows when it is touched: a tap on them gives the graph another span. It can be touched a little beyond them, and
  * a drag that begins on it is the graph's.
  */
 @Composable
@@ -206,7 +206,6 @@ private fun SpanButton(
             Modifier
                 .fillMaxHeight()
                 .width(style.besidePlot)
-                .background(MaterialTheme.colorScheme.surfaceContainerHigh)
                 .indication(interactions, ripple()),
         )
     }
