@@ -292,8 +292,9 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - A screen reader's or keyboard's focus goes to the heading of the open card, and stays on it on the way back. What is hidden cannot be reached.
 - **The spectrum's delay is set in a small window,** which a button at the end of the `Equalizer` / `Dynamics` row opens while there is a spectrum. It names the output and lies over the cards, so that the graph stays in sight. With `Bypass / Off`
   a compact window has no such row, and none is added for it.
-- **The graph's gains always go from -24 to +24 dB,** whatever the curve, so that changes, presets and profiles can be compared by eye. That has room for the graphic EQ and Bass Tuner together, and for all
-  but about 1 in 80 of the catalog's curves. A curve that goes further runs along the edge.
+- **The scale for gains only changes when the user changes it,** and never with the curve, so that changes, presets and profiles can be compared by eye. A tap on its numbers, at the right of the graph, goes from
+  ±18 dB, the default, to ±24 and ±12. About nine in ten of the catalog's curves fit into ±18, and the graphic EQ and Bass Tuner together into ±24. A curve that goes further runs along the edge. The choice is for
+  the device, like the graph's width, and not in profiles or backups.
 - **The curve glides when a tap changes it,** in about a quarter of a second: a module's switch, a preset, a typed value, another AutoEq curve or another profile. It never overshoots. While a
   finger drags a point or a slider, the curve stays with the finger. With Android's setting that removes animations it changes at once.
 - **Every value has a minus and a plus button,** on either side of its number. A tap is one step. Holding repeats and speeds up, and counts as one change, as a drag does. The number can be tapped to type one.

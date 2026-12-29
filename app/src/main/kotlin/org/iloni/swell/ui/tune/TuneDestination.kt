@@ -34,6 +34,7 @@ import org.iloni.swell.autoeq.GraphicEqImporter
 import org.iloni.swell.autoeq.GraphicEqResult
 import org.iloni.swell.autoeq.forProfile
 import org.iloni.swell.data.ActiveTuning
+import org.iloni.swell.data.GraphSpan
 import org.iloni.swell.data.GraphWidth
 import org.iloni.swell.data.ProfileEditor
 import org.iloni.swell.data.ProfileId
@@ -64,6 +65,7 @@ class TuneSources(
     /** What the device was found to take. Nothing here changes an effect. */
     val effects: StateFlow<ControllerState>,
     val graphWidth: GraphWidth,
+    val graphSpan: GraphSpan,
     /** What the sound plays on. Null while it is unknown. */
     val output: StateFlow<DetectedOutput?>,
     val spectrumDelays: SpectrumDelays,
@@ -92,6 +94,7 @@ fun TuneDestination(
 ) {
     val tuning by sources.editor.tuning.collectAsStateWithLifecycle()
     val isGraphWide by sources.graphWidth.isWide.collectAsStateWithLifecycle()
+    val graphSpanDb by sources.graphSpan.db.collectAsStateWithLifecycle()
     val storing = rememberStoring()
     val access = rememberSpectrumAccess()
     val frame = spectrumWhileResumed(sources.spectrumInTime, access.isGranted)
@@ -103,6 +106,7 @@ fun TuneDestination(
         val now = tuning ?: return@DestinationScaffold
         // Nothing until it is read, rather than show one layout and then the other.
         val isWide = isGraphWide ?: return@DestinationScaffold
+        val spanDb = graphSpanDb ?: return@DestinationScaffold
         val profile = now as? ActiveTuning.Editable
         val curves = rememberCurveLoader(sources, profile?.id)
         val effects by sources.effects.collectAsStateWithLifecycle()
@@ -150,6 +154,8 @@ fun TuneDestination(
             spectrumDelay = if (access.isGranted) spectrumDelayOf(sources, storing) else null,
             isGraphWide = isWide,
             onGraphWideChange = { storing { sources.graphWidth.setWide(it) } },
+            graphSpanDb = spanDb,
+            onGraphSpanChange = { storing { sources.graphSpan.set(it) } },
             insets = insets,
             systemBottom = ScaffoldDefaults.contentWindowInsets.asPaddingValues().calculateBottomPadding(),
             powerButton = powerButton.takeUnless { hasRail() },

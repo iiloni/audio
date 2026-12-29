@@ -31,6 +31,7 @@ import androidx.compose.ui.semantics.traversalIndex
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import org.iloni.swell.R
+import org.iloni.swell.data.GraphSpan
 import org.iloni.swell.visualizer.SpectrumFrame
 
 /**
@@ -45,6 +46,7 @@ import org.iloni.swell.visualizer.SpectrumFrame
  * @param frame the spectrum now. It is only read where that does not compose everything again.
  * @param spectrumDelay how late the spectrum is, for the user to set. Null without a spectrum.
  * @param isGraphWide the user's choice for windows that are not compact
+ * @param graphSpanDb how many dB the graph has room for, up and down
  * @param insets what bars lie over
  * @param systemBottom what is left of that at the bottom while a card is open, when the toolbar is away
  * @param powerButton for the open card, if the toolbar has the other one
@@ -60,6 +62,8 @@ fun TuneScreen(
     isGraphWide: Boolean,
     onGraphWideChange: (isWide: Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    graphSpanDb: Int = GraphSpan.DEFAULT_DB,
+    onGraphSpanChange: (spanDb: Int) -> Unit = {},
     insets: PaddingValues = PaddingValues(),
     spectrumDelay: SpectrumDelay? = null,
     systemBottom: Dp = insets.calculateBottomPadding(),
@@ -108,6 +112,8 @@ fun TuneScreen(
                     arrangement = arrangement,
                     isGraphWide = isGraphWide,
                     onGraphWideChange = onGraphWideChange,
+                    spanDb = graphSpanDb,
+                    onSpanChange = onGraphSpanChange,
                 )
             }
         },

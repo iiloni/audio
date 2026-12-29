@@ -16,7 +16,7 @@ import org.junit.Test
 
 class GraphDragTest {
     // Ten octaves of 30, and 1 dB of level for each 5.
-    private val scale = GraphScale(width = 300f, height = 360f)
+    private val scale = GraphScale(width = 300f, height = 360f, gainSpanDb = 24f)
     private val layout = GraphLayout(Offset(10f, 10f), scale)
     private val settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150), range(1_000, 8_000)))
 
@@ -36,6 +36,12 @@ class GraphDragTest {
         assertEquals(1_234.0, scale.frequencyHz(scale.x(1_234.0)), 0.1)
         assertEquals(scale.levelY(-18f), scale.gainY(12f), 1e-3f)
         assertEquals(scale.levelY(-36f), scale.gainY(0f), 1e-3f)
+    }
+
+    @Test
+    fun `the same way of a finger is less on a narrower scale`() {
+        val change = dragged(settings, GraphHandle.EqBand(3), Offset(0f, -60f), scale.copy(gainSpanDb = 12f))
+        assertEquals(4f, change(settings).graphicEq.gainsDb[3])
     }
 
     @Test

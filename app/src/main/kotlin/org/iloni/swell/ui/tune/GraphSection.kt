@@ -54,6 +54,8 @@ internal fun GraphSection(
     arrangement: TuneArrangement,
     isGraphWide: Boolean,
     onGraphWideChange: (isWide: Boolean) -> Unit,
+    spanDb: Int,
+    onSpanChange: (spanDb: Int) -> Unit,
     modifier: Modifier = Modifier,
 ) = Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(4.dp)) {
     val editable = state as? TuneState.Editable
@@ -65,6 +67,8 @@ internal fun GraphSection(
         profileKey = editable?.profileKey,
         line = line,
         mode = mode,
+        spanDb = spanDb,
+        onSpanChange = onSpanChange,
         frame = frame,
         actions = actions,
         modifier = (if (height == null) Modifier.weight(1f) else Modifier.height(height)).fillMaxWidth(),

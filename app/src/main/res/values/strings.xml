@@ -477,6 +477,10 @@
     <string name="graph_description_flat">Frequency graph, 20 Hz to 20 kHz, flat.</string>
     <string name="graph_level_unit">dBFS</string>
     <string name="graph_gain_unit">dB</string>
+    <!-- How many dB the graph has room for, up and down. A tap switches to the next. -->
+    <string name="graph_span">Graph scale</string>
+    <string name="graph_span_value">±%1$d dB</string>
+    <string name="graph_span_change">switch to ±%1$d dB</string>
     <string name="graph_band_value">%1$s: %2$s</string>
     <string name="graph_range_value">%1$s to %2$s</string>
     <string name="graph_full_width">Full-width graph</string>

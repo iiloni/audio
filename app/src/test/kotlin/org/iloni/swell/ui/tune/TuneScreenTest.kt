@@ -100,6 +100,7 @@ class TuneScreenTest {
     private var frame by mutableStateOf<SpectrumFrame?>(null)
     private var isSpectrumOn by mutableStateOf(true)
     private var isGraphWide by mutableStateOf(false)
+    private var spanDb by mutableIntStateOf(18)
     private var changes = 0
     private var stored = 0
     private val asked = mutableListOf<String>()
@@ -141,6 +142,8 @@ class TuneScreenTest {
                         frame = { frame },
                         isGraphWide = isGraphWide,
                         onGraphWideChange = {},
+                        graphSpanDb = spanDb,
+                        onGraphSpanChange = { spanDb = it },
                     )
                 }
             }
@@ -707,6 +710,34 @@ class TuneScreenTest {
         slider("Strength").assertIsEnabled()
         button("Remove").performScrollTo().performClick()
         strength.assertIsNotEnabled().assert(says("100%"))
+    }
+
+    private val graphScale get() = compose.onNodeWithContentDescription("Graph scale")
+
+    @Test
+    fun `the graph's scale changes with a tap on its numbers, and never with the curve`() {
+        show()
+        graphScale.assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp).assert(says("±18 dB"))
+        settings = ProcessingSettings(autoEq = AutoEqSettings(curve = autoEqCurve { -40f }))
+        graphScale.assert(says("±18 dB"))
+        listOf("±24 dB", "±12 dB", "±18 dB").forEach { graphScale.performClick().assert(says(it)) }
+        assertEquals(0, changes)
+
+        button("Dynamics").performClick()
+        graphScale.assertDoesNotExist()
+    }
+
+    @Test
+    fun `a drag that begins on the numbers moves the last band and leaves the scale`() {
+        show()
+        graphScale.performTouchInput {
+            down(center)
+            repeat(10) { moveBy(Offset(0f, 8f)) }
+            up()
+        }
+
+        assertTrue(settings.graphicEq.gainsDb.last() < 0)
+        assertEquals(18, spanDb)
     }
 
     @Test
