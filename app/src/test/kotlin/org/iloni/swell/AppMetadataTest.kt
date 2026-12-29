@@ -57,14 +57,14 @@ class AppMetadataTest {
 
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun `the themed icon stays inside of every launcher's mask`() {
+    fun `the themed icon has space around it, whatever the launcher's mask`() {
         val icon = app.getDrawable(app.applicationInfo.icon) as AdaptiveIconDrawable
         val mark = icon.monochrome!!.draw()
 
-        // Every mask leaves a circle of 66 of the 108 dp, in the middle.
+        // A round icon is a circle of 72 of the 108 dp, and every mask leaves one of 66. The mark stays within 56.
         val outside =
             mark.pixels().withIndex().filter { (at, color) ->
-                hypot(at % SIZE + 0.5 - SIZE / 2, at / SIZE + 0.5 - SIZE / 2) > SIZE * 33.0 / 108 && color != 0
+                hypot(at % SIZE + 0.5 - SIZE / 2, at / SIZE + 0.5 - SIZE / 2) > SIZE * 28.0 / 108 && color != 0
             }
         assertTrue(mark.pixels().any { Color.alpha(it) == 255 })
         assertEquals(emptyList<Any>(), outside)

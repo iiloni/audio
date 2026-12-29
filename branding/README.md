@@ -30,8 +30,11 @@ It needs only Python, and `./scripts/dev.sh check` fails if the committed ones d
 | Drawable | What it is |
 | --- | --- |
 | `ic_launcher_background` | The channel's gradient |
-| `ic_launcher_mark` | The two ribbons with their exact paths, for both flavors. Also the layer for themed icons |
+| `ic_launcher_mark` | The two ribbons with their exact paths, at 85% of the package's size, for both flavors. Also the layer for themed icons |
 | `ic_launcher_shadow` | The soft shadow below them, which a vector drawable cannot have. An image of 216 pixels is enough for something this blurred |
 | `ic_launcher_foreground` | The shadow, as strong as the channel has it, with the ribbons on top |
+
+**The mark is smaller than in the package's launcher layers**, which the owner decided on 2026-12-29: there it nearly touches the edge of a round icon. `MARK_SIZE` in the
+script has the size, for the ribbons and their shadow alike. The package's files stay as they came.
 
 `minSdk` is 34, so every device takes the adaptive icon, and there are no icons for older versions of Android.

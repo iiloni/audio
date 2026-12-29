@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """Makes the launcher icons' drawables from the brand package. See README.md beside this file.
 
-Vector drawables have the package's exact paths and gradients. They cannot blur, so the soft shadow below the mark is a
-small image of its own: only its alpha counts, and each flavor gives it its strength.
+Vector drawables have the package's exact paths and gradients, and the mark a little smaller (MARK_SIZE). They cannot
+blur, so the soft shadow below the mark is a small image of its own: only its alpha counts, and each flavor gives it its
+strength.
 """
 
 import json
@@ -25,6 +26,10 @@ CHANNELS = {"main": "stable", "dev": "dev"}
 CANVAS = 1024
 SHADOW_SIZE = 216
 SCANLINES = 8
+
+# Of the size that the package's launcher layers have it in, around the center. There it nearly touches the edge of a
+# round icon, so the owner decided on 2026-12-29 to make it smaller.
+MARK_SIZE = 0.85
 
 HEADER = """<?xml version="1.0" encoding="utf-8"?>
 <!-- Made by branding/make_drawables.py. Change it there, or in the brand package. -->
@@ -75,12 +80,13 @@ def background(channel: str) -> str:
 
 
 def mark(channel: str, layer: str = "foreground") -> tuple[float, float, list[ElementTree.Element]]:
-    """The offset and scale that keep the ribbons inside of every launcher's mask, and the ribbons, the rear one first."""
+    """The ribbons, the rear one first, after the offset and scale that they are drawn with in every launcher layer."""
     group = svg(channel, layer).find(f"{SVG}g")
     x, y, scale = re.fullmatch(r"translate\(([\d.]+),([\d.]+)\) scale\(([\d.]+)\)", group.get("transform")).groups()
     if x != y:
         raise ValueError("The mark is not centered")
-    return float(x), float(scale), group.findall(f"{SVG}path")
+    center = CANVAS / 2
+    return center - (center - float(x)) * MARK_SIZE, float(scale) * MARK_SIZE, group.findall(f"{SVG}path")
 
 
 def shape(channel: str, layer: str) -> tuple:
