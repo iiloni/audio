@@ -36,7 +36,9 @@ internal fun GraphLayout.handleAt(
             if (!settings.graphicEq.isOn || !isVertical) return null
             val band = scale.eqBandAt(at.x)
             val centerHz = GraphicEqSettings.CENTERS_HZ[band.index].toDouble()
-            band.takeIf { isNear(scale.gainY(settings.equalizerGainDb(centerHz).toFloat())) }
+            // Where its point is drawn, which stays inside.
+            val y = scale.gainY(settings.equalizerGainDb(centerHz).toFloat()).coerceIn(0f, scale.height)
+            band.takeIf { isNear(y) }
         }
 
         GraphMode.Dynamics -> {

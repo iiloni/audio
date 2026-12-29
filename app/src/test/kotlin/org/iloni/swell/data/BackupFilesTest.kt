@@ -45,7 +45,11 @@ class BackupFilesTest {
 
             val expected =
                 Backup(
-                    profiles = listOf(BackupProfile("Car", tuned), BackupProfile("Flat", ProcessingSettings())),
+                    profiles =
+                        listOf(
+                            BackupProfile("Car", tunedAtFullStrength),
+                            BackupProfile("Flat", ProcessingSettings()),
+                        ),
                     bindings =
                         listOf(
                             BackupBinding(carScreen, "Car"),

@@ -45,9 +45,8 @@ fun ProcessingSettings.plan(
     limits: EffectLimits = EffectLimits.FULL,
 ): ProcessingPlan {
     val bins = FftBins.of(rate)
-    val correction = autoEq.curve?.takeIf { autoEq.isOn }
     // In use without a curve too, so that a curve can be loaded and compared without a new effect.
-    val preEq = bins.eqBands(limits.preEqBands) { correction?.gainAtDb(it) ?: 0.0 }
+    val preEq = bins.eqBands(limits.preEqBands, autoEq::gainAtDb)
 
     val graphicCurve = graphicEq.curve.takeIf { graphicEq.isOn }
     val shelf = bassTuner.takeIf { it.isOn }

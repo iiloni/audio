@@ -113,13 +113,17 @@ class ProfilesStateTest {
             )
         assertEquals(
             listOf(
-                "AutoEq: Sony WF-1000XM4",
+                "AutoEq: Sony WF-1000XM4, 65%",
                 "Graphic EQ: Vocal boost, edited",
                 "Bass Tuner: +4.4 dB below 111 Hz",
                 "Band Dynamics: 2 ranges",
             ),
             on.summary(resources).take(4).map { "${it.module}: ${it.value}" },
         )
+        val full = on.copy(autoEq = on.autoEq.copy(strengthPercent = 100))
+        assertEquals("Sony WF-1000XM4", full.summary(resources).first().value)
+        val none = on.copy(autoEq = on.autoEq.copy(strengthPercent = 0))
+        assertEquals("Graphic EQ", none.summary(resources).first().module)
         val cut = ProcessingSettings(bassTuner = BassTunerSettings(cutoffHz = 90f, gainDb = -3.5f))
         assertEquals(
             listOf("Bass Tuner: -3.5 dB below 90 Hz"),

@@ -3,17 +3,22 @@ package org.iloni.swell.ui.tune
 import androidx.annotation.StringRes
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.indication
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -23,9 +28,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.unit.dp
 import org.iloni.swell.R
+import org.iloni.swell.data.GraphSpan
 import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingPlan
 import org.iloni.swell.dsp.ProcessingSettings
@@ -48,8 +57,8 @@ internal class GraphCurves(
             settings?.equalizerGainDb(SpectrumPoints.frequenciesHz[it])?.toFloat() ?: 0f
         }
 
-    /** [gainsDb] as parts of what the graph has room for, up or down. */
-    fun heights(spanDb: Float) = FloatArray(gainsDb.size) { gainsDb[it] / spanDb }
+    /** [gainsDb] as parts of the [spanDb] that the graph has room for, up or down. */
+    fun heights(spanDb: Int) = FloatArray(gainsDb.size) { gainsDb[it] / spanDb }
 
     /** What brings a level from before the effect to where Band Dynamics compares it with its thresholds. */
     val gainBeforeDynamicsDb: (Double) -> Float = { hz -> plan?.gainBeforeDynamicsDb(hz) ?: 0f }
@@ -87,6 +96,7 @@ internal class GraphCurves(
  *
  * @param settings null while nothing is processed
  * @param line where the curve is drawn, on its way to that of [settings]
+ * @param spanDb how many dB there is room for, up and down. A curve that goes further runs along the edge.
  * @param frame the latest capture. The graph moves towards it by itself, and a new one draws and does not recompose.
  * @param canGrabAnywhere whether a finger may go down anywhere above or below what it drags. Not if the graph scrolls with the
  * page, which could then not be scrolled there.
@@ -99,6 +109,8 @@ internal fun FrequencyGraph(
     profileKey: Any?,
     line: CurveLine,
     mode: GraphMode,
+    spanDb: Int,
+    onSpanChange: (spanDb: Int) -> Unit,
     frame: () -> SpectrumFrame?,
     actions: TuneActions,
     modifier: Modifier = Modifier,
@@ -107,10 +119,7 @@ internal fun FrequencyGraph(
 ) {
     val curves = remember(settings, plan) { GraphCurves(settings, plan) }
     var held by remember { mutableStateOf<GraphHandle?>(null) }
-    // The scale stays as it is under a finger, which would otherwise lose what it holds.
-    val span = remember { mutableFloatStateOf(0f) }
-    if (held == null) span.floatValue = GraphScale.gainSpanFor(curves.gainsDb)
-    val heights = remember(curves, span.floatValue) { curves.heights(span.floatValue) }
+    val heights = remember(curves, spanDb) { curves.heights(spanDb) }
     // Before this is drawn, so that the new curve is not seen for a moment first.
     SideEffect { line.aimAt(heights, profileKey) }
     val style = rememberGraphStyle()
@@ -131,7 +140,7 @@ internal fun FrequencyGraph(
         GraphDrags(
             settings = settings,
             mode = mode,
-            layout = { size -> style.layout(size, span.floatValue) },
+            layout = { size -> style.layout(size, spanDb.toFloat()) },
             canGrabAnywhere = canGrabAnywhere,
             actions = actions,
             onHold = { held = it },
@@ -147,12 +156,58 @@ internal fun FrequencyGraph(
                 .pointerInput(Unit) { detectGraphDrags { drags } },
         contentAlignment = Alignment.BottomCenter,
     ) {
+        // Only with the numbers that it is about. A drag that is under way goes by the scale it began with.
+        if (mode == GraphMode.Equalizer && settings != null) {
+            SpanButton(spanDb, onSpanChange, style, isEnabled = held == null, Modifier.matchParentSize())
+        }
         Canvas(Modifier.matchParentSize()) {
             spectrum.observe()
-            val layout = style.layout(size, span.floatValue)
+            val layout = style.layout(size, spanDb.toFloat())
             drawGraph(style, layout, paths, curves, line, mode, spectrum, held, label, caution)
         }
         if (onTurnSpectrumOn != null) SpectrumOffer(onTurnSpectrumOn, Modifier.padding(bottom = style.belowPlot))
+    }
+}
+
+/**
+ * The numbers for gains as a button, which only shows when it is touched: a tap on them gives the graph another span. It can be touched a little beyond them, and
+ * a drag that begins on it is the graph's.
+ */
+@Composable
+private fun SpanButton(
+    spanDb: Int,
+    onChange: (spanDb: Int) -> Unit,
+    style: GraphStyle,
+    isEnabled: Boolean,
+    modifier: Modifier = Modifier,
+) {
+    val interactions = remember { MutableInteractionSource() }
+    val next = GraphSpan.after(spanDb)
+    val name = stringResource(R.string.graph_span)
+    val state = stringResource(R.string.graph_span_value, spanDb)
+    Box(modifier, contentAlignment = Alignment.CenterEnd) {
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(48.dp)
+                .clickable(
+                    interactionSource = interactions,
+                    indication = null,
+                    enabled = isEnabled,
+                    onClickLabel = stringResource(R.string.graph_span_change, next),
+                    role = Role.Button,
+                ) { onChange(next) }
+                .semantics {
+                    contentDescription = name
+                    stateDescription = state
+                },
+        )
+        Box(
+            Modifier
+                .fillMaxHeight()
+                .width(style.besidePlot)
+                .indication(interactions, ripple()),
+        )
     }
 }
 

@@ -64,6 +64,9 @@ internal class GraphStyle(
     /** From the foot of the graph to that of the plot. */
     val belowPlot: Dp get() = with(density) { footer.toDp() }
 
+    /** From the plot to either side of the graph. */
+    val besidePlot: Dp get() = with(density) { gutter.toDp() }
+
     fun layout(
         size: Size,
         gainSpanDb: Float,
