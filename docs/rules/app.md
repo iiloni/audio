@@ -70,6 +70,7 @@ One job each, all under `org.iloni.audio`. Those still empty hold a `.gitkeep`, 
 - **A card in Tune is a `ModuleCard`, one layout node in the list and open.** `OpenCard` holds how far it is on the way, which only layout and drawing may read, or everything is composed again in every frame.
   `TuneLayout` places it. Its height in the list is an intrinsic one, so nothing in a heading or a warning may be a `SubcomposeLayout`, such as `BoxWithConstraints`.
   What is composed and what is laid out must agree on which card is open, so a layout takes that from its composition and never reads `OpenCard.module` itself.
+- The frame that composes the controls of an opening card is slow. What moves from that frame on uses `SteadyClock`, or it skips a part of its way.
 - A ripple jumps to the middle when its surface changes size. What is tapped and then grows or shrinks draws it on one that keeps its size, as `HeadingText` does.
 - The controls of a card are one `ControlColumns`, which chooses the number of columns. What needs the whole width has `Modifier.wholeLine()`. Controls are disabled while `fold.isBypassed`.
 - Nothing may move below a finger: what comes, goes or grows because of a value, such as a warning, goes through `steady()`. Every value is a `ValueSlider` or `ValueSliderRow`, with its buttons for steps.

@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MonotonicFrameClock
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,7 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.unit.IntSize
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The one card that takes over the settings area, on its way there and on its way back. */
 @Stable
@@ -47,7 +50,9 @@ class OpenCard internal constructor(
             way.snapTo(0f)
             module = target
         }
-        way.animateTo(if (target == null) 0f else 1f, motion)
+        withContext(SteadyClock(checkNotNull(currentCoroutineContext()[MonotonicFrameClock]))) {
+            way.animateTo(if (target == null) 0f else 1f, motion)
+        }
         if (target == null) module = null
     }
 
@@ -57,6 +62,29 @@ class OpenCard internal constructor(
     private companion object {
         /** How far the card goes back with the finger. The rest follows when that lets go. */
         const val PEEK = 0.25f
+    }
+}
+
+/**
+ * Time that stands still while a frame takes too long, as the first one of an opening card does, in which its controls are
+ * composed. By the clock of [frames], the card would have gone a part of its way in that time, and be seen to jump there.
+ */
+private class SteadyClock(
+    private val frames: MonotonicFrameClock,
+) : MonotonicFrameClock {
+    private var last: Long? = null
+    private var time = 0L
+
+    override suspend fun <R> withFrameNanos(onFrame: (frameTimeNanos: Long) -> R): R =
+        frames.withFrameNanos { now ->
+            time += (now - (last ?: now)).coerceAtMost(LONGEST_FRAME_NANOS)
+            last = now
+            onFrame(time)
+        }
+
+    private companion object {
+        /** Of a screen with 60 Hz, and a little more, as frames are not all as long. */
+        const val LONGEST_FRAME_NANOS = 17_000_000L
     }
 }
 
