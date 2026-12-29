@@ -46,7 +46,8 @@ import kotlin.math.abs
  * to type another.
  *
  * [onChange] is called all through a drag and while a button is held, and [onDone] at its end. [description] names the value on
- * its own, where [label] is only clear from what is around it.
+ * its own, where [label] is only clear from what is around it. [supportingText] is for something current, such as the output
+ * that the value is for. What explains the value belongs in the [HelpDialog] of its card.
  *
  * Screen readers have all of it in the slider, so that they do not come across every value several times.
  */

@@ -309,6 +309,8 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
     an octave wide: it becomes lower and wider.
   - Gains beyond ±12 dB are set to that limit, and the sheet names the bands.
   - An error names the value and leaves the text as it is. The clipboard is only read when the user pastes, and nothing leaves the device.
+- **The cards have no help text,** as it would take the height that the controls need. The line below a card's title says what the module is set to, open or folded: "Off", "Flat", "Above -6 dB". On an open card
+  a help button beside the title opens a dialog that says what the module does and then what each control does. Band Dynamics has one for all its ranges. Only warnings, errors and current values are on the card itself.
 - With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.
 - Orientation and aspect ratio are never locked, as Android 17 ignores that on large screens.
 
