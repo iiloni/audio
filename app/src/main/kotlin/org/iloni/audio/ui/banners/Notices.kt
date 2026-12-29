@@ -3,7 +3,6 @@ package org.iloni.audio.ui.banners
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -29,6 +28,7 @@ import org.iloni.audio.dsp.SessionState
 import org.iloni.audio.service.ProcessedSession
 import org.iloni.audio.service.ServiceFailure
 import org.iloni.audio.ui.SystemScreens
+import org.iloni.audio.ui.WrappingRow
 
 /** Whether the processing should run, and why it does not although it should. */
 data class MainSwitch(
@@ -161,7 +161,7 @@ private fun Notice(
             Text(title, modifier = Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
             Text(text, style = MaterialTheme.typography.bodyMedium)
             if (action == null && onDismiss == null) return@Column
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            WrappingRow {
                 if (action != null) Button(onClick = onAction) { Text(action) }
                 if (onDismiss != null) {
                     // The default outline is lost on this container.

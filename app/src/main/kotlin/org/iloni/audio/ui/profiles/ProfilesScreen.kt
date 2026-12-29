@@ -4,7 +4,6 @@ import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -50,6 +49,7 @@ import org.iloni.audio.ui.InfoRow
 import org.iloni.audio.ui.PageScaffold
 import org.iloni.audio.ui.RowGroup
 import org.iloni.audio.ui.ScrollingColumn
+import org.iloni.audio.ui.WrappingRow
 import org.iloni.audio.ui.rowColors
 
 /** From this width of the window on, the list stays on the left (docs/spec.md, 5.1). */
@@ -214,7 +214,7 @@ private fun ProfileList(
                 }
             }
         }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        WrappingRow {
             Button(onClick = onCreate) { Text(stringResource(R.string.new_profile)) }
             OutlinedButton(onClick = actions.onImport) { Text(stringResource(R.string.import_file)) }
         }
@@ -279,7 +279,7 @@ private fun Details(
             Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 Uses(profile, actions)
                 if (!profile.isBypass) {
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    WrappingRow {
                         FilledTonalButton(onClick = { onDialog(ProfileDialog.Rename) }) {
                             Text(stringResource(R.string.rename))
                         }
