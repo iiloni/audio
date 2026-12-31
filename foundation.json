@@ -1,6 +1,6 @@
 {
   "source": "iiloni/foundation",
-  "commit": "2089d7d8300e50bae16eb698ddb48f12cf0d275f",
+  "commit": "9b4092ce5b4a233c164edd02a2b747aa0a977ce7",
   "app": {
     "slug": "swell",
     "name": "Swell",
@@ -9,7 +9,7 @@
     "records": "profiles"
   },
   "files": {
-    "scripts/android-device.sh": "b619902b7641becddc453f6818337807bec3f25b22fa781f9935b50282ef756a"
+    "scripts/android-device.sh": "84ff118de2b5c99b7bb989a4d7c3afe94718ba7aee19575d3414d5bde0d5a45e"
   },
   "forks": {}
 }
