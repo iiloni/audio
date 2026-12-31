@@ -175,6 +175,9 @@
     <string name="import_replace_profiles">Replace existing profiles</string>
     <string name="import_replace_profiles_off">Keep existing profiles; imported copies will be numbered: %1$s</string>
     <string name="import_replace_profiles_on">Overwrites your settings for: %1$s</string>
+    <string name="import_replace_shared_eq">Replace Shared EQ</string>
+    <string name="import_replace_shared_eq_off">Keep your Shared EQ. Imported profiles with AutoEq on use it too, so they can sound different from the original.</string>
+    <string name="import_replace_shared_eq_on">Overwrites your Shared EQ, which changes the sound of every profile with AutoEq on.</string>
     <string name="import_replace_bindings">Replace existing connections</string>
     <string name="import_replace_bindings_off">Keep current profiles for: %1$s</string>
     <string name="import_replace_bindings_on">Reassign to profiles from this file: %1$s</string>
@@ -239,7 +242,7 @@
     <string name="spectrum_fill_on">Makes quiet sound easier to see. Shows shape only, so levels can\'t be compared with thresholds.</string>
     <string name="backup_group">Backup</string>
     <string name="backup_save">Save backup</string>
-    <string name="backup_save_text">Saves all profiles, connections, and settings. Includes device names and Bluetooth addresses.</string>
+    <string name="backup_save_text">Saves all profiles, the Shared EQ, connections, and settings. Includes device names and Bluetooth addresses.</string>
     <string name="backup_restore">Restore backup</string>
     <string name="backup_restore_text">Preview contents before importing. Nothing is replaced unless you choose it.</string>
     <string name="help_group">Updates and help</string>
@@ -520,14 +523,16 @@
     <string name="autoeq_import">Import .txt</string>
     <string name="autoeq_import_help">Loads a curve from a GraphicEQ.txt file made by AutoEq instead.</string>
     <string name="autoeq_strength">Strength</string>
-    <string name="autoeq_strength_help">Sets how much of the curve is applied, from none to all of it.</string>
+    <string name="autoeq_strength_help">Sets how much of the curve and the Shared EQ is applied, from none to all of it.</string>
     <!-- The headphones, or an imported curve, with a strength below 100%: "HD 600, 50%". -->
     <string name="autoeq_at_strength">%1$s, %2$d%%</string>
+    <!-- %1$s is a headphone, or one with its strength, such as "HD 600, 50%". -->
+    <string name="autoeq_with_shared_eq">%1$s, with Shared EQ</string>
     <string name="autoeq_remove">Remove</string>
     <string name="autoeq_unnamed">Imported curve</string>
     <string name="autoeq_bands">%1$d-band mode</string>
     <string name="autoeq_bands_help">This device supports %1$d of the %2$d points in this curve, so the curve is slightly smoothed.</string>
-    <string name="autoeq_no_bands">This device doesn\'t support AutoEq bands, so the curve isn\'t applied.</string>
+    <string name="autoeq_no_bands">This device doesn\'t support AutoEq bands, so AutoEq and the Shared EQ aren\'t applied.</string>
     <string name="autoeq_search">Search headphones</string>
     <string name="autoeq_search_clear">Clear search</string>
     <string name="autoeq_over_ear">Over-ear</string>
@@ -538,6 +543,16 @@
     <string name="autoeq_none_of_type">No matching headphones.</string>
     <string name="autoeq_more">Showing the first %1$d results. Refine your search to see more.</string>
     <string name="autoeq_attribution">Curves from AutoEq by Jaakko Pasanen (MIT license)</string>
+
+    <string name="shared_eq_title">Shared EQ</string>
+    <!-- Below that title: where a change of its bands is heard. -->
+    <plurals name="shared_eq_profiles">
+        <item quantity="one">Changes %1$d profile, the only one with AutoEq on</item>
+        <item quantity="other">Changes all %1$d profiles with AutoEq on</item>
+    </plurals>
+    <string name="shared_eq_unused">Changes every profile with AutoEq on</string>
+    <string name="shared_eq_needs_curve">Choose headphones first to use it in this profile</string>
+    <string name="shared_eq_help">Your own sound on top of the curve, the same for all headphones. Its 10 bands are shared: a change is heard in every profile that has headphones chosen and AutoEq on. AutoEq\'s switch and strength are for both.</string>
 
     <string name="graphic_eq_title">Graphic EQ</string>
     <string name="graphic_eq_help">Raises or lowers 10 bands, from deep bass at 31 Hz to high treble at 16 kHz. Start with a preset, then change it as you like.</string>
@@ -580,7 +595,7 @@
     <!-- A band and its gain, read aloud: "31 Hz, +2.0 dB". -->
     <string name="band_import_band">%1$s, %2$s</string>
     <!-- %2$s is a list such as "31 Hz (+15.0 dB), 62 Hz (+13.0 dB)". -->
-    <string name="band_import_limited">Beyond the ±%1$d dB of the graphic EQ, so set to its limit: %2$s</string>
+    <string name="band_import_limited">Beyond the limit of ±%1$d dB, so set to that: %2$s</string>
     <string name="band_import_limited_band">%1$s (%2$s)</string>
     <!-- %1$s is a number from the list, such as "3,5". -->
     <string name="band_import_comma_decimal">\"%1$s\" is read as one value.</string>

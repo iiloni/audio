@@ -1,6 +1,7 @@
 package org.iloni.swell.data
 
 import kotlinx.coroutines.flow.Flow
+import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingSettings
 import org.iloni.swell.routing.Connection
 
@@ -14,7 +15,7 @@ value class ProfileId(
     }
 }
 
-/** A complete snapshot of [settings]. Nothing is inherited from another profile. */
+/** Nothing in [settings] is inherited from another profile. What the Shared EQ is set to is the same in all of them. */
 data class Profile(
     val id: ProfileId,
     /** Unlike every other profile's, and one that [isValidName] accepts. */
@@ -53,9 +54,35 @@ data class ProfileLibrary(
     /** The names of stored profiles that this version cannot read. They stay stored, and act like Bypass. */
     val unreadable: List<String> = emptyList(),
     val unreadableIds: Set<ProfileId> = emptySet(),
+    /** What the Shared EQ is set to, which the settings of all [profiles] have too. */
+    val sharedEq: GraphicEqSettings = GraphicEqSettings(),
+    /** What is stored of it cannot be read by this version, so [sharedEq] is flat in its place. */
+    val isSharedEqUnreadable: Boolean = false,
 ) {
     /** Null for Bypass. */
     val activeSettings: ProcessingSettings? get() = profile(activeId)?.settings
+
+    /** How many profiles a change of the Shared EQ is heard in. */
+    val sharedEqProfiles: Int get() = profiles.count { it.settings.autoEq.isInUse }
+
+    /** With [values] for the Shared EQ of all profiles. */
+    fun withSharedEq(values: GraphicEqSettings): ProfileLibrary =
+        copy(
+            profiles = profiles.map { it.copy(settings = it.settings.copy(sharedEq = values)) },
+            sharedEq = values,
+        )
+
+    /**
+     * Whether [values] would take the place of what the user has set, or change how one of their profiles sounds, also of those
+     * whose AutoEq is off just now.
+     */
+    fun hasOtherSharedEq(values: GraphicEqSettings): Boolean =
+        when {
+            isSharedEqUnreadable -> true
+            values == sharedEq -> false
+            sharedEq != GraphicEqSettings() -> true
+            else -> !values.isFlat && profiles.any { it.settings.autoEq.curve != null }
+        }
 
     /** Null for Bypass too. */
     fun profile(id: ProfileId): Profile? = profiles.find { it.id == id }
@@ -103,10 +130,14 @@ interface ProfileRepository {
     /** A copy under the same name with a number, without the bindings. Null if the profile is gone. */
     suspend fun duplicate(id: ProfileId): ProfileId?
 
+    /** Stores what is the profile's [own][ProcessingSettings.own], and not what the Shared EQ is set to. */
     suspend fun update(
         id: ProfileId,
         settings: ProcessingSettings,
     )
+
+    /** Sets the Shared EQ to [values], for all profiles. */
+    suspend fun updateSharedEq(values: GraphicEqSettings)
 
     /**
      * Its connections become unknown again. If it was the default, Bypass takes its place, and if it was active, the

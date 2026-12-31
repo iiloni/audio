@@ -43,6 +43,7 @@ fun ImportDialog(
     var replaceProfiles by rememberSaveable { mutableStateOf(false) }
     var replaceBindings by rememberSaveable { mutableStateOf(false) }
     var replaceSettings by rememberSaveable { mutableStateOf(false) }
+    var replaceSharedEq by rememberSaveable { mutableStateOf(false) }
     val resources = LocalResources.current
     val backup = preview.backup
     AlertDialog(
@@ -59,6 +60,8 @@ fun ImportDialog(
                     listOfNotNull(
                         pluralStringResource(R.plurals.import_profiles, profiles, profiles),
                         pluralStringResource(R.plurals.import_bindings, bindings, bindings).takeIf { bindings > 0 },
+                        // Also where there is nothing to choose, as it is for all profiles.
+                        stringResource(R.string.shared_eq_title).takeIf { backup.sharedEq?.isFlat == false },
                     ).joinToString("\n"),
                 )
                 if (preview.conflictingProfiles.isNotEmpty()) {
@@ -75,6 +78,21 @@ fun ImportDialog(
                             ),
                         isOn = replaceProfiles,
                         onChange = { replaceProfiles = it },
+                    )
+                }
+                if (preview.hasOtherSharedEq) {
+                    Choice(
+                        title = stringResource(R.string.import_replace_shared_eq),
+                        text =
+                            stringResource(
+                                if (replaceSharedEq) {
+                                    R.string.import_replace_shared_eq_on
+                                } else {
+                                    R.string.import_replace_shared_eq_off
+                                },
+                            ),
+                        isOn = replaceSharedEq,
+                        onChange = { replaceSharedEq = it },
                     )
                 }
                 if (preview.conflictingBindings.isNotEmpty()) {
@@ -108,7 +126,11 @@ fun ImportDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onImport(ImportChoices(replaceProfiles, replaceBindings, replaceSettings)) }) {
+            TextButton(
+                onClick = {
+                    onImport(ImportChoices(replaceProfiles, replaceBindings, replaceSettings, replaceSharedEq))
+                },
+            ) {
                 Text(stringResource(R.string.import_action))
             }
         },

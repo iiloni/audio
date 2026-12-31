@@ -1,5 +1,6 @@
 package org.iloni.swell.data
 
+import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingSettings
 import org.iloni.swell.routing.Connection
 
@@ -9,6 +10,8 @@ data class Backup(
     val bindings: List<BackupBinding> = emptyList(),
     /** Null for a profile that is shared alone. */
     val settings: BackupSettings? = null,
+    /** What the Shared EQ is set to. Flat is not null: null says that the file knows nothing of it. */
+    val sharedEq: GraphicEqSettings? = null,
 ) {
     init {
         val names = profiles.mapTo(mutableSetOf()) { it.name }
@@ -33,19 +36,28 @@ data class Backup(
                         library.profile(it.profileId) != null
                 }
             return Backup(
-                profiles = library.profiles.map { BackupProfile(it.name, it.settings) },
+                profiles = library.profiles.map { BackupProfile(it.name, it.settings.own) },
                 bindings = readable.map { BackupBinding(it.connection, library.profile(it.profileId)?.name) },
                 settings = BackupSettings(library.profile(library.defaultId)?.name, settings),
+                sharedEq = library.sharedEq.takeUnless { library.isSharedEqUnreadable },
             )
         }
 
-        /** One profile to share. It has nothing about the user's devices, whose names are personal too. */
-        fun of(profile: Profile) = Backup(listOf(BackupProfile(profile.name, profile.settings)))
+        /**
+         * One profile to share, with the Shared EQ if it has a curve to go with that, as it would sound different without. It has
+         * nothing about the user's devices, whose names are personal too.
+         */
+        fun of(profile: Profile) =
+            Backup(
+                profiles = listOf(BackupProfile(profile.name, profile.settings.own)),
+                sharedEq = profile.settings.sharedEq.takeIf { profile.settings.autoEq.curve != null },
+            )
     }
 }
 
 data class BackupProfile(
     val name: String,
+    /** Only what is the profile's [own][ProcessingSettings.own]. */
     val settings: ProcessingSettings,
 )
 
@@ -70,6 +82,8 @@ data class ImportChoices(
     val replaceBindings: Boolean = false,
     /** Takes the app's settings and the default profile from the backup. */
     val replaceSettings: Boolean = false,
+    /** Changes the sound of the user's profiles that use it. Without it, imported ones use the user's. */
+    val replaceSharedEq: Boolean = false,
 )
 
 /** What to show before an import. Nothing in it prevents one. */
@@ -81,6 +95,8 @@ data class ImportPreview(
     val conflictingBindings: List<Connection>,
     /** Bindings to devices that are not paired here, or null if this app cannot tell. */
     val unpaired: List<Connection>?,
+    /** Whether the user has another Shared EQ, which is replaced only if they choose so. */
+    val hasOtherSharedEq: Boolean = false,
 ) {
     companion object {
         fun of(
@@ -89,7 +105,8 @@ data class ImportPreview(
             /** Null if unknown. */
             paired: Collection<Connection.Bluetooth>?,
         ): ImportPreview {
-            val mine = library.unreadable.associateWith { null } + library.profiles.associate { it.name to it.settings }
+            val mine =
+                library.unreadable.associateWith { null } + library.profiles.associate { it.name to it.settings.own }
             val names = importedNames(backup.profiles, mine, replace = false)
             return ImportPreview(
                 backup = backup,
@@ -107,6 +124,7 @@ data class ImportPreview(
                     paired?.let { devices ->
                         backup.bindings.map { it.connection }.filterNot { it.isAmong(devices) }
                     },
+                hasOtherSharedEq = backup.sharedEq?.let(library::hasOtherSharedEq) == true,
             )
         }
 

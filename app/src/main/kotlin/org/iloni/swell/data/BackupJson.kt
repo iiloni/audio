@@ -59,6 +59,7 @@ internal class BackupJson(
             BackupDto(
                 schemaVersion = format.version,
                 profiles = backup.profiles.map { ProfileDto(it.name, SettingsDto.of(it.settings)) },
+                sharedEq = backup.sharedEq?.let(SharedEqDto::of),
                 bindings = backup.bindings.map(BindingDto::of),
                 settings = backup.settings?.let(AppSettingsDto::of),
             ),
@@ -100,7 +101,14 @@ internal class BackupJson(
                     BackupProfile(it.name, it.settings.toSettings().also(format::encode))
                 }
             profile = null
-            BackupResult.Success(Backup(profiles, dto.bindings.map(BindingDto::toBinding), dto.settings?.toSettings()))
+            BackupResult.Success(
+                Backup(
+                    profiles = profiles,
+                    bindings = dto.bindings.map(BindingDto::toBinding),
+                    settings = dto.settings?.toSettings(),
+                    sharedEq = dto.sharedEq?.toValues(),
+                ),
+            )
         } catch (e: IllegalArgumentException) {
             BackupResult.Failure(BackupError.Invalid(profile, detailOf(e)))
         }
@@ -132,6 +140,7 @@ private class VersionDto(
 private class BackupDto(
     val schemaVersion: Int,
     val profiles: List<ProfileDto>,
+    val sharedEq: SharedEqDto?,
     val bindings: List<BindingDto>,
     val settings: AppSettingsDto?,
 )

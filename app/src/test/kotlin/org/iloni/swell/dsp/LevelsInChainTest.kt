@@ -20,6 +20,8 @@ class LevelsInChainTest {
 
         assertEquals(-4 + 3 + 3.0, settings.equalizerGainDb(100.0), 0.01)
         assertEquals(3 + 3.0, settings.copy(autoEq = settings.autoEq.copy(isOn = false)).equalizerGainDb(100.0), 0.01)
+        val shared = GraphicEqSettings(gainsDb = List(10) { 2f })
+        assertEquals(-4 + 2 + 3 + 3.0, settings.copy(sharedEq = shared).equalizerGainDb(100.0), 0.01)
         assertEquals(-4 + 3.0, settings.copy(bassTuner = BassTunerSettings(isOn = false)).equalizerGainDb(100.0), 0.01)
     }
 

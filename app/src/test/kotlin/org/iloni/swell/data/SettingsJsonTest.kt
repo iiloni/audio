@@ -72,6 +72,30 @@ class SettingsJsonTest {
         if (format.version == 1) assertEquals(text, format.encode(settings))
     }
 
+    /** Devices have it in this format. If this fails, raise the version instead of changing the text. */
+    @Test
+    fun `version 6 writes the Shared EQ apart from the profiles, which have nothing of it`() {
+        val values = GraphicEqSettings(gainsDb = List(10) { 1f }, preset = GraphicEqPreset.CLEAR, customDb = null)
+        val ones = "[1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0,1.0]"
+
+        assertEquals("""{"gainsDb":$ones,"preset":"clear","customDb":null}""", format.encodeSharedEq(values))
+        assertEquals(values, format.decodeSharedEq(format.encodeSharedEq(values), 6))
+        val own = GraphicEqSettings(gainsDb = List(10) { it / 3f })
+        assertEquals(own, format.decodeSharedEq(format.encodeSharedEq(own), 6))
+        assertEquals(format.encode(tuned), format.encode(tuned.copy(sharedEq = values)))
+    }
+
+    @Test
+    fun `a Shared EQ that is not valid is refused`() {
+        val text = format.encodeSharedEq(GraphicEqSettings())
+        listOf("", "{}", "[]", text.replace("0.0]", "13.0]"), text.replace("\"flat\"", "\"loud\"")).forEach {
+            assertThrows(it, IllegalArgumentException::class.java) { format.decodeSharedEq(it, 6) }
+        }
+        listOf(5, 7).forEach {
+            assertThrows(IllegalArgumentException::class.java) { format.decodeSharedEq(text, it) }
+        }
+    }
+
     /** The settings of version 4, whose AutoEq had no strength. */
     private fun version4(): String {
         val now = format.encode(tuned)

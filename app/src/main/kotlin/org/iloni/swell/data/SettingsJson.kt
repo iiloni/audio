@@ -38,7 +38,9 @@ import org.iloni.swell.dsp.RangeDynamics
 internal class FormatUpgrade(
     /** One profile's settings. */
     val settings: (JsonObject) -> JsonObject = { it },
-    /** A whole backup, whose profiles have their new settings already. */
+    /** What the Shared EQ is set to. */
+    val sharedEq: (JsonObject) -> JsonObject = { it },
+    /** A whole backup, whose profiles and Shared EQ are upgraded already. */
     val backup: (JsonObject) -> JsonObject = { it },
 )
 
@@ -70,6 +72,20 @@ internal class StoredFormat(
         return json.decodeFromJsonElement(SettingsDto.serializer(), upgraded).toSettings()
     }
 
+    /** The Shared EQ is stored once, apart from the profiles. */
+    fun encodeSharedEq(values: GraphicEqSettings): String = json.encodeToString(SharedEqDto.of(values))
+
+    /** Throws like [decode]. */
+    fun decodeSharedEq(
+        text: String,
+        version: Int,
+    ): GraphicEqSettings {
+        require(version in FIRST_WITH_SHARED_EQ..this.version) { "Unsupported Shared EQ version: $version" }
+        val upgraded =
+            upgradesFrom(version).fold(json.parseToJsonElement(text).jsonObject) { old, step -> step.sharedEq(old) }
+        return json.decodeFromJsonElement(SharedEqDto.serializer(), upgraded).toValues()
+    }
+
     /** Throws like [decode]. */
     fun upgradeBackup(
         root: JsonObject,
@@ -81,7 +97,8 @@ internal class StoredFormat(
                     val profile = it.jsonObject
                     JsonObject(profile + ("settings" to step.settings(profile.required("settings").jsonObject)))
                 }
-            step.backup(JsonObject(old + ("profiles" to JsonArray(profiles))))
+            val sharedEq = (old[SHARED_EQ] as? JsonObject)?.let { mapOf(SHARED_EQ to step.sharedEq(it)) }.orEmpty()
+            step.backup(JsonObject(old + ("profiles" to JsonArray(profiles)) + sharedEq))
         }
 
     private fun JsonObject.required(key: String) = requireNotNull(get(key)) { "Missing \"$key\"" }
@@ -91,6 +108,9 @@ internal class StoredFormat(
     companion object {
         /** Android cannot read a row of 2 MB back. The longest `GraphicEQ:` file that can be imported makes half of this. */
         const val MAX_SETTINGS_BYTES = 1_000_000
+
+        private const val FIRST_WITH_SHARED_EQ = 6
+        private const val SHARED_EQ = "sharedEq"
 
         private val UPGRADES =
             listOf(
@@ -102,6 +122,8 @@ internal class StoredFormat(
                 FormatUpgrade(settings = ::withCustomGains),
                 // 5: the strength of the AutoEq curve.
                 FormatUpgrade(settings = ::withFullStrength),
+                // 6: the Shared EQ, which profiles have nothing of.
+                FormatUpgrade(backup = { JsonObject(it + (SHARED_EQ to JsonNull)) }),
             )
 
         /** The presets of version 3, which had only gains. These stay as they are when a preset gets others. */
@@ -153,7 +175,7 @@ internal class SettingsDto(
     private val bassTuner: BassTunerDto,
     private val limiter: LimiterDto,
 ) {
-    /** Throws an [IllegalArgumentException] for values beyond the limits in `dsp`. */
+    /** Throws an [IllegalArgumentException] for values beyond the limits in `dsp`. What the Shared EQ is set to is not in here. */
     fun toSettings() =
         ProcessingSettings(
             headroom = HeadroomSettings(headroom.automatic, headroom.safetyMarginDb, headroom.manualGainDb),
@@ -326,17 +348,23 @@ internal class GraphicEqDto(
     companion object {
         fun of(settings: GraphicEqSettings) =
             with(settings) {
-                GraphicEqDto(
-                    isOn,
-                    gainsDb,
-                    preset?.let {
-                        PresetDto.entries.first { dto ->
-                            dto.preset == it
-                        }
-                    },
-                    customDb,
-                )
+                GraphicEqDto(isOn, gainsDb, preset?.let(PresetDto::of), customDb)
             }
+    }
+}
+
+/** What the Shared EQ is set to, for all profiles. */
+@Serializable
+internal class SharedEqDto(
+    private val gainsDb: List<Float>,
+    /** Null for Custom. */
+    private val preset: PresetDto?,
+    private val customDb: List<Float>?,
+) {
+    fun toValues() = GraphicEqSettings(gainsDb = gainsDb, preset = preset?.preset, customDb = customDb)
+
+    companion object {
+        fun of(values: GraphicEqSettings) = with(values) { SharedEqDto(gainsDb, preset?.let(PresetDto::of), customDb) }
     }
 }
 
@@ -359,6 +387,12 @@ internal enum class PresetDto(
 
     @SerialName("clear")
     CLEAR(GraphicEqPreset.CLEAR),
+
+    ;
+
+    companion object {
+        fun of(preset: GraphicEqPreset) = entries.first { it.preset == preset }
+    }
 }
 
 @Serializable

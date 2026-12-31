@@ -161,6 +161,16 @@ class ProfilesStateTest {
         assertEquals("Clear", nameOf(custom.withPreset(GraphicEqPreset.CLEAR)))
         assertEquals("Flat, edited", nameOf(custom.withPreset(GraphicEqPreset.FLAT).withBand(0, 1f)))
         assertNull(nameOf(GraphicEqSettings().withCustom()))
+
+        fun autoEq(sharedEq: GraphicEqSettings) =
+            tuned
+                .copy(autoEq = tuned.autoEq.copy(isOn = true), sharedEq = sharedEq)
+                .summary(resources)
+                .first()
+                .value
+        assertEquals("Sony WF-1000XM4, 65%", autoEq(GraphicEqSettings().withCustom()))
+        assertEquals("Sony WF-1000XM4, 65%, with Shared EQ", autoEq(custom))
+        assertEquals(emptyList<SummaryLine>(), ProcessingSettings(sharedEq = custom).summary(resources))
     }
 
     @Test

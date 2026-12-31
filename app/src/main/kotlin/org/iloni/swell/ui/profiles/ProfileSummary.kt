@@ -30,12 +30,14 @@ fun ProcessingSettings.summary(resources: Resources): List<SummaryLine> =
         if (autoEq.isOn && autoEq.curve != null && autoEq.strengthPercent > 0) {
             val name = autoEq.reference?.name ?: resources.getString(R.string.summary_curve)
             val isFull = autoEq.strengthPercent == AutoEqSettings.FULL_STRENGTH_PERCENT
+            val curve =
+                if (isFull) name else resources.getString(R.string.autoeq_at_strength, name, autoEq.strengthPercent)
             line(
                 R.string.summary_autoeq,
-                if (isFull) name else resources.getString(R.string.autoeq_at_strength, name, autoEq.strengthPercent),
+                if (sharedEq.isFlat) curve else resources.getString(R.string.autoeq_with_shared_eq, curve),
             )
         }
-        if (graphicEq.isOn && graphicEq.gainsDb.any { it != 0f }) {
+        if (graphicEq.isOn && !graphicEq.isFlat) {
             val name =
                 when (graphicEq.preset) {
                     GraphicEqPreset.BASS_BOOST -> R.string.summary_bass_boost

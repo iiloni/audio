@@ -31,6 +31,7 @@ One job each, all under `org.iloni.swell`.
 - Create members lazily: the system can start the process for a broadcast alone.
 - **Change a profile's settings from the screen through `ProfileEditor`,** which is heard at once and stores the last step only. What applies them follows `ProfileEditor.library`, and not the
   repository's, which has a change only once it is stored.
+- **The Shared EQ is one for all profiles.** `ProfileLibrary.withSharedEq` puts it into the settings of each, and `ProcessingSettings.own` is what a profile stores. Compare and store profiles by that.
 
 ## Routing
 

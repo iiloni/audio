@@ -18,6 +18,7 @@ import org.iloni.swell.data.ImportChoices
 import org.iloni.swell.data.ImportPreview
 import org.iloni.swell.data.buds
 import org.iloni.swell.data.tuned
+import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.ui.theme.SwellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -69,11 +70,38 @@ class ImportDialogTest {
     }
 
     @Test
+    fun `another Shared EQ is replaced only if that is ticked`() {
+        show(ImportPreview(profile, emptyList(), emptyList(), null, hasOtherSharedEq = true))
+
+        compose.onNodeWithText("Keep your Shared EQ.", substring = true).assertExists()
+        compose.onNodeWithText("Import").performClick()
+        box("Replace Shared EQ").assertIsOff().performClick()
+        compose.onNodeWithText("Overwrites your Shared EQ", substring = true).assertExists()
+        compose.onNodeWithText("Import").performClick()
+
+        assertEquals(listOf(ImportChoices(), ImportChoices(replaceSharedEq = true)), imported)
+    }
+
+    @Test
+    fun `a Shared EQ in the file is listed, also where it replaces nothing`() {
+        val shared = GraphicEqSettings(gainsDb = List(10) { 1f })
+        show(ImportPreview(profile.copy(sharedEq = shared), emptyList(), emptyList(), null))
+
+        compose.onNodeWithText("1 profile\nShared EQ").assertExists()
+        compose.onNodeWithText("Replace Shared EQ").assertDoesNotExist()
+    }
+
+    @Test
     fun `a shared profile asks nothing`() {
         show(ImportPreview(profile, emptyList(), emptyList(), null))
 
         compose.onNodeWithText("1 profile").assertExists()
-        listOf("Replace existing profiles", "Replace existing connections", "Replace app settings").forEach {
+        listOf(
+            "Replace existing profiles",
+            "Replace existing connections",
+            "Replace app settings",
+            "Replace Shared EQ",
+        ).forEach {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
     }

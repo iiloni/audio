@@ -9,6 +9,7 @@ sound to your taste, and can switch to other settings when you connect something
 
 - **AutoEq:** corrects your headphones with a curve measured for their model, from a catalog that works offline. You set how strongly it is
   applied, or import a `GraphicEQ:` text file instead.
+- **Shared EQ:** 10 bands on top of AutoEq that are the same in all profiles, to take the sound you like to every headphone.
 - **Graphic EQ:** 10 bands from 31 Hz to 16 kHz. Start with Flat, Bass boost, Treble boost, Vocal boost or Clear, and keep your own gains as Custom.
   You can also paste band values from elsewhere, and Swell converts them to its 10 bands.
 - **Bass Tuner:** raises or lowers the bass below a frequency you choose.

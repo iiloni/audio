@@ -23,6 +23,8 @@ sealed interface TuneState {
         val limits: EffectLimits = EffectLimits.FULL,
         /** Why the last file was not imported. */
         val importError: String? = null,
+        /** How many profiles the Shared EQ is heard in, this one included if it is. */
+        val sharedEqProfiles: Int = if (settings.autoEq.isInUse) 1 else 0,
         /** The last change could not be stored. */
         val isUnsaved: Boolean = false,
         /** Bypass is on, and this is what it was turned on for. Nothing can be changed. */

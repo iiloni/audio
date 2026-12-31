@@ -42,7 +42,7 @@ Swell is a native Android app, without root, that replaces Wavelet for its owner
 
 | Feature | What it is |
 | --- | --- |
-| AutoEq | A bundled, searchable offline catalog and the import of Wavelet's `GraphicEQ:` `.txt` files. Curves are never downloaded. |
+| AutoEq | A bundled, searchable offline catalog and the import of Wavelet's `GraphicEQ:` `.txt` files. Curves are never downloaded. The Shared EQ goes with it: 10 bands for all profiles, on top of the curve (3.3). |
 | Graphic EQ | 10 bands an octave apart: 31, 62, 125, 250, 500 Hz, 1, 2, 4, 8, 16 kHz. Presets: Flat, Bass boost, Treble boost, Vocal boost, Clear (a strong V: more upper bass and treble, less around 1 kHz). Custom keeps the user's own gains (5.1) |
 | Bass Tuner | A static low shelf (`Natural`): cutoff and gain. Transient and sustain are presets of Band Dynamics instead. |
 | Band Dynamics | Limiting or compression of chosen frequency ranges. Presets: Hard limiter, Soft limiter, Bass punch / Transient, Bass rumble / Sustain |
@@ -70,7 +70,7 @@ Do not build these, or prepare for them at a cost.
 | Stage | Module |
 | --- | --- |
 | 1. Input gain, per channel | Headroom and channel balance |
-| 2. Pre-EQ | The AutoEq curve, which flattens the headphone before any dynamics |
+| 2. Pre-EQ | AutoEq: the curve, which flattens the headphone before any dynamics, and the Shared EQ on top of it |
 | 3. MBC | Band Dynamics |
 | 4. Post-EQ | The graphic EQ and Bass Tuner, added together |
 | 5. Limiter | The full-band limiter |
@@ -81,7 +81,7 @@ Bass Tuner belongs in the post-EQ so that it never competes with Band Dynamics f
 
 `input gain = -(maxPositiveGain + safetyMargin) + balance`, per channel, where:
 
-- `maxPositiveGain` is the highest point, and at least 0, of the AutoEq curve at its strength, graphic EQ and Bass Tuner added together over frequency.
+- `maxPositiveGain` is the highest point, and at least 0, of AutoEq with the Shared EQ at its strength, graphic EQ and Bass Tuner added together over frequency.
 - `safetyMargin` is 1.0 dB by default.
 - `balance` is that channel's attenuation, from 0 to -12 dB.
 
@@ -97,7 +97,11 @@ and the manual override says so when it leaves less than the curves need.
 - A curve has 127 points, and both target devices process that many pre-EQ bands. AOSP's AIDL effect takes at most 128. A device that takes fewer gets it interpolated at logarithmically spaced
   frequencies, and the app says so with a small badge, such as "32-band mode", in AutoEq and in Diagnostics.
 - An imported curve is stored with the points its file has, of any number from two up. One with more than the effect takes is interpolated in the same way.
-- **Each profile has a strength for its curve,** from 0 to 100% in steps of 1%. Every gain in dB is multiplied by it, so 100%, the default, is the curve as it is and 0% is flat. There is no more
+- **The Shared EQ is the user's own sound on top of every curve.** It is a part of AutoEq, with the bands, limits, presets, Custom and import of the graphic EQ. That stays the profile's own, and the two add up.
+  - **Its bands are stored once and are the same in all profiles.** A change is heard at once in the active profile, and in the others when they become active. It starts flat.
+  - **It has no switch and no strength of its own:** AutoEq's are for both. It is heard only in a profile that has a curve, so that it changes nothing for a speaker or a car without a correction.
+  - It is added to the curve at every FFT bin, and only then are the bins gathered into the pre-EQ's bands. So nothing is lost where one of them has points and the other does not.
+- **Each profile has a strength for AutoEq,** from 0 to 100% in steps of 1%. Every gain in dB is multiplied by it, those of the Shared EQ too, so 100%, the default, is both as they are and 0% is flat. There is no more
   than 100%, as that would overdo the correction and take more headroom. `AutoEqSettings.gainAtDb` is the only place that applies it, so the pre-EQ, headroom, the graph and the levels before Band
   Dynamics always agree. The profile keeps its curve unscaled. Another curve keeps the strength, and removing the curve sets it back to 100%.
 - The catalog is a snapshot that `tools/autoeq-sync/` makes from a pinned commit of `jaakkopasanen/AutoEq`. It is committed, so no build downloads it. It
@@ -178,7 +182,7 @@ of the other app letting go. If the other app takes over an effect of ours that 
   what is played: after the effect, and lowered by the volume.
 - **It shows a player's own session where one has sound, and session 0 otherwise.** Only the first can be compared with the thresholds. As nothing says which session plays, it listens to
   the latest three and to session 0 at once, and shows the first with sound. In Legacy Mode it is session 0, before the effect that is on it.
-- What comes before the effect is drawn with the headroom and the AutoEq curve added, as that is what the thresholds are compared with. Each range also has a bar with the level of all
+- What comes before the effect is drawn with the headroom and AutoEq added, as that is what the thresholds are compared with. Each range also has a bar with the level of all
   its sound, pre-gain included. The graph's description for screen readers says which sound it is. The graph itself only says when
   the levels can't be compared with the thresholds: "Spectrum follows the volume" or "Spectrum shows shape only".
 - `SCALING_MODE_AS_PLAYED` is the default, as it shows the real level. On session 0 that can be compared with the thresholds only at full volume or with absolute volume, and quiet
@@ -189,7 +193,7 @@ of the other app letting go. If the other app takes over an effect of ours that 
 ### 4.1 Profiles
 
 A profile is a complete snapshot of every module: AutoEq reference, curve and strength, graphic EQ, Bass Tuner, Band Dynamics, limiter, headroom and balance. Nothing is
-inherited from another profile.
+inherited from another profile. The Shared EQ (3.3) is the one thing that profiles have in common, and none of them stores anything of it.
 
 - **Bypass / Off** is built in and cannot be deleted. It turns processing off and leaves the service running. It is the only bypass there is: the notification's selects it too. A
   profile that cannot be read acts like it.
@@ -249,7 +253,9 @@ bindings contain Bluetooth addresses.
   than the app. Older ones are upgraded.
 - **Nothing of the user's is replaced unless they choose it,** separately for profiles, bindings, and the app's settings with the default profile. Without that, a profile whose name is taken by
   one with other settings is added with a number, and a connection that is bound already stays as it is. Importing the same file twice adds nothing.
-- **A profile shared alone** has no bindings, as the names of the user's devices are personal like their addresses.
+- **The Shared EQ** is in the file once, also while it is flat. An import takes it over where that replaces nothing: the user has set none, and no profile has a curve that it would be heard with. Otherwise it is a choice of its
+  own, as it changes how the user's profiles sound. A file from before the Shared EQ leaves the user's as it is.
+- **A profile shared alone** has no bindings, as the names of the user's devices are personal like their addresses. If it has a curve it brings the Shared EQ along, without which it would sound different.
 
 ## 5. The app
 
@@ -327,6 +333,11 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
     an octave wide: it becomes lower and wider.
   - Gains beyond ±12 dB are set to that limit, and the sheet names the bands.
   - An error names the value and leaves the text as it is. The clipboard is only read when the user pastes, and nothing leaves the device.
+- **The Shared EQ is in the card of AutoEq,** below the strength, with the controls of the graphic EQ. A line under its name says in how many profiles a change is heard. Without a curve that line says to choose
+  headphones first, and the bands are off.
+  - It is in the graph's curve like all equalizers. The points in the graph always are the graphic EQ's, so that no drag there changes another profile by accident.
+  - `Undo` takes back an import or `Replace Custom` for all profiles, as those were for all.
+  - AutoEq's line in the list and in a profile's summary ends in "with Shared EQ", unless that is flat.
 - **The cards have no help text,** as it would take the height that the controls need. The line below a card's title says what the module is set to, in the list and open: "Off", "Flat", "Above -6 dB". On an open card
   a help button beside the title opens a dialog that says what the module does and then what each control does. Band Dynamics has one for all its ranges. Only warnings, errors and current values are on the card itself.
 - With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.
@@ -390,7 +401,7 @@ Versions are in `gradle/libs.versions.toml`.
 
 - **UI:** Kotlin, Jetpack Compose, Material 3 Expressive. The floating toolbar, the rail and two panes are laid out by window width, without the adaptive pane scaffolds
 - **Dependencies:** wired by hand in `AppContainer`, with constructor injection (ADR 0001)
-- **Storage:** Room for profiles and bindings, and in a database of its own for the AutoEq catalog; Preferences DataStore for settings, and in files of their own the open sessions, the dismissed banners and the width of Tune's graph, which no backup has
+- **Storage:** Room for profiles, bindings and the Shared EQ, and in a database of its own for the AutoEq catalog; Preferences DataStore for settings, and in files of their own the open sessions, the dismissed banners and the width of Tune's graph, which no backup has
 - **JSON:** `kotlinx.serialization`
 - **State:** coroutines, `StateFlow` and `SharedFlow`
 - **Car:** `androidx.car.app.connection`

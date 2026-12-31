@@ -124,7 +124,15 @@ fun TuneDestination(
                 is ActiveTuning.Editable -> {
                     val limits = effects.limits ?: EffectLimits.FULL
                     val plan = remember(now.settings, effects.rate, limits) { now.settings.plan(effects.rate, limits) }
-                    TuneState.Editable(now.settings, plan, limits, curves.error, isUnsaved, profileKey = now.id)
+                    TuneState.Editable(
+                        settings = now.settings,
+                        plan = plan,
+                        limits = limits,
+                        importError = curves.error,
+                        sharedEqProfiles = now.sharedEqProfiles,
+                        isUnsaved = isUnsaved,
+                        profileKey = now.id,
+                    )
                 }
             }
         val picker =
