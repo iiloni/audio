@@ -56,6 +56,8 @@ data class ProfileLibrary(
     val unreadableIds: Set<ProfileId> = emptySet(),
     /** What the Shared EQ is set to, which the settings of all [profiles] have too. */
     val sharedEq: GraphicEqSettings = GraphicEqSettings(),
+    /** What is stored of it cannot be read by this version, so [sharedEq] is flat in its place. */
+    val isSharedEqUnreadable: Boolean = false,
 ) {
     /** Null for Bypass. */
     val activeSettings: ProcessingSettings? get() = profile(activeId)?.settings
@@ -70,9 +72,17 @@ data class ProfileLibrary(
             sharedEq = values,
         )
 
-    /** Whether [values] would take the place of what the user has set, or change how one of their profiles sounds. */
+    /**
+     * Whether [values] would take the place of what the user has set, or change how one of their profiles sounds, also of those
+     * whose AutoEq is off just now.
+     */
     fun hasOtherSharedEq(values: GraphicEqSettings): Boolean =
-        values != sharedEq && (sharedEq != GraphicEqSettings() || sharedEqProfiles > 0)
+        when {
+            isSharedEqUnreadable -> true
+            values == sharedEq -> false
+            sharedEq != GraphicEqSettings() -> true
+            else -> !values.isFlat && profiles.any { it.settings.autoEq.curve != null }
+        }
 
     /** Null for Bypass too. */
     fun profile(id: ProfileId): Profile? = profiles.find { it.id == id }

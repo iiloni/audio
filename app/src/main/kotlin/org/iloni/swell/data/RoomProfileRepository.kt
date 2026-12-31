@@ -219,16 +219,16 @@ internal class RoomProfileRepository(
             null
         }
 
-    /** Flat if it cannot be read, as all else in the profiles that use it still can. */
-    private fun SharedEqRow.toValues(): GraphicEqSettings =
+    private fun SharedEqRow.valuesOrNull(): GraphicEqSettings? =
         try {
             format.decodeSharedEq(settings, settingsVersion)
         } catch (_: IllegalArgumentException) {
-            GraphicEqSettings()
+            null
         }
 
     private fun Rows.toLibrary(): ProfileLibrary {
         val read = profiles.map { it to it.settingsOrNull() }
+        val shared = sharedEq?.valuesOrNull()
         val unreadable = read.filter { (_, settings) -> settings == null }.map { (row, _) -> row }
         return ProfileLibrary(
             profiles =
@@ -240,7 +240,9 @@ internal class RoomProfileRepository(
             activeId = selection.activeProfileId.toProfileId(),
             unreadable = unreadable.map { it.name }.sorted(),
             unreadableIds = unreadable.mapTo(HashSet()) { ProfileId(it.id) },
-        ).withSharedEq(sharedEq?.toValues() ?: GraphicEqSettings())
+            // Flat, as all else in the profiles can still be heard.
+            isSharedEqUnreadable = sharedEq != null && shared == null,
+        ).withSharedEq(shared ?: GraphicEqSettings())
     }
 
     private class Rows(

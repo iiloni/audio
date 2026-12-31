@@ -16,6 +16,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
 import org.iloni.swell.dsp.AutoEqSettings
+import org.iloni.swell.dsp.GraphicEqPreset
 import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingSettings
 import org.iloni.swell.dsp.autoEqCurve
@@ -499,6 +500,13 @@ class RoomProfileRepositoryTest {
             db.openHelper.writableDatabase.execSQL("UPDATE shared_eq SET settings = '{}'")
 
             assertEquals(flat, library().activeSettings)
+            assertEquals(null, Backup.of(library(), AppSettings()).sharedEq)
+            // It is still the user's.
+            assertTrue(ImportPreview.of(withShared, library(), paired = null).hasOtherSharedEq)
+            profiles.import(withShared)
+            assertTrue(library().isSharedEqUnreadable)
+            profiles.import(withShared, ImportChoices(replaceSharedEq = true))
+            assertEquals(shared, library().sharedEq)
         }
 
     @Test
@@ -531,7 +539,10 @@ class RoomProfileRepositoryTest {
     @Test
     fun `a flat Shared EQ is the user's too, where that would change how a profile sounds`() =
         runBlocking {
-            profiles.update(idOf("My profile"), corrected)
+            // Also while its AutoEq is off, for when that is turned on again.
+            profiles.update(idOf("My profile"), corrected.copy(autoEq = corrected.autoEq.copy(isOn = false)))
+            val alsoFlat = withShared.copy(sharedEq = shared.withPreset(GraphicEqPreset.FLAT))
+            assertFalse(ImportPreview.of(alsoFlat, library(), paired = null).hasOtherSharedEq)
             assertTrue(ImportPreview.of(withShared, library(), paired = null).hasOtherSharedEq)
             profiles.import(withShared)
 

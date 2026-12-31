@@ -253,8 +253,8 @@ bindings contain Bluetooth addresses.
   than the app. Older ones are upgraded.
 - **Nothing of the user's is replaced unless they choose it,** separately for profiles, bindings, and the app's settings with the default profile. Without that, a profile whose name is taken by
   one with other settings is added with a number, and a connection that is bound already stays as it is. Importing the same file twice adds nothing.
-- **The Shared EQ** is in the file once, if the user has set it. An import takes it over where that replaces nothing: the user has set none, and no profile has AutoEq on with a curve. Otherwise it is a choice of its own, as it
-  changes how the user's profiles sound.
+- **The Shared EQ** is in the file once, also while it is flat. An import takes it over where that replaces nothing: the user has set none, and no profile has a curve that it would be heard with. Otherwise it is a choice of its
+  own, as it changes how the user's profiles sound. A file from before the Shared EQ leaves the user's as it is.
 - **A profile shared alone** has no bindings, as the names of the user's devices are personal like their addresses. If it has a curve it brings the Shared EQ along, without which it would sound different.
 
 ## 5. The app

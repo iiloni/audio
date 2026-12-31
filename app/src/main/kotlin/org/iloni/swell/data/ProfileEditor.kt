@@ -60,7 +60,16 @@ class ProfileEditor(
         val drafts: Map<ProfileId, ProcessingSettings> = emptyMap(),
         /** Like [drafts], for what the Shared EQ is set to. Null without a change. */
         val sharedEqDraft: GraphicEqSettings? = null,
+        /** The last one that this was to store, whether that worked or not. */
+        val storedSharedEq: GraphicEqSettings? = null,
     ) {
+        /** Something else can have changed the Shared EQ, as an import does. A draft from before does not come back over that. */
+        fun with(next: ProfileLibrary): State {
+            val isReplaced =
+                library != null && next.sharedEq != library.sharedEq && next.sharedEq != storedSharedEq
+            return copy(library = next, sharedEqDraft = sharedEqDraft.takeUnless { isReplaced })
+        }
+
         /** The library with every change in it. */
         val edited: ProfileLibrary? =
             library?.takeIf { drafts.isEmpty() && sharedEqDraft == null }
@@ -105,7 +114,7 @@ class ProfileEditor(
             .filterNotNull()
 
     init {
-        scope.launch { profiles.library.collect { library -> updateState { it.copy(library = library) } } }
+        scope.launch { profiles.library.collect { library -> updateState { it.with(library) } } }
     }
 
     /**
@@ -173,6 +182,7 @@ class ProfileEditor(
                 }
             }
             if (sharedEq != null) {
+                updateState { it.copy(storedSharedEq = sharedEq) }
                 if (stored(isThere = { it.sharedEq == sharedEq }) { profiles.updateSharedEq(sharedEq) }) {
                     updateState { if (it.sharedEqDraft == sharedEq) it.copy(sharedEqDraft = null) else it }
                 } else {

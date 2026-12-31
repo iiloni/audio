@@ -60,6 +60,8 @@ fun ImportDialog(
                     listOfNotNull(
                         pluralStringResource(R.plurals.import_profiles, profiles, profiles),
                         pluralStringResource(R.plurals.import_bindings, bindings, bindings).takeIf { bindings > 0 },
+                        // Also where there is nothing to choose, as it is for all profiles.
+                        stringResource(R.string.shared_eq_title).takeIf { backup.sharedEq?.isFlat == false },
                     ).joinToString("\n"),
                 )
                 if (preview.conflictingProfiles.isNotEmpty()) {

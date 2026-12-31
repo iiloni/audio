@@ -18,6 +18,7 @@ import org.iloni.swell.data.ImportChoices
 import org.iloni.swell.data.ImportPreview
 import org.iloni.swell.data.buds
 import org.iloni.swell.data.tuned
+import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.ui.theme.SwellTheme
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -79,6 +80,15 @@ class ImportDialogTest {
         compose.onNodeWithText("Import").performClick()
 
         assertEquals(listOf(ImportChoices(), ImportChoices(replaceSharedEq = true)), imported)
+    }
+
+    @Test
+    fun `a Shared EQ in the file is listed, also where it replaces nothing`() {
+        val shared = GraphicEqSettings(gainsDb = List(10) { 1f })
+        show(ImportPreview(profile.copy(sharedEq = shared), emptyList(), emptyList(), null))
+
+        compose.onNodeWithText("1 profile\nShared EQ").assertExists()
+        compose.onNodeWithText("Replace Shared EQ").assertDoesNotExist()
     }
 
     @Test

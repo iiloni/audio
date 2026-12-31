@@ -64,7 +64,7 @@ class BackupJsonTest {
 
         listOf("AA:BB", "Family", "Kitchen").forEach { assertFalse(shared, it in shared) }
         assertTrue("AA:BB" in json.encode(Backup.of(library, AppSettings())))
-        val expected = Backup(listOf(BackupProfile("Car", tuned)))
+        val expected = Backup(listOf(BackupProfile("Car", tuned)), sharedEq = GraphicEqSettings())
         assertEquals(BackupResult.Success(expected), json.decode(shared))
     }
 
@@ -281,7 +281,10 @@ class BackupJsonTest {
         val read = (json.decode(written) as BackupResult.Success).backup
         assertEquals(shared, read.sharedEq)
         assertEquals(listOf(ProcessingSettings(), corrected), read.profiles.map { it.settings })
-        assertEquals(null, Backup.of(library.withSharedEq(GraphicEqSettings()), AppSettings()).sharedEq)
+        // Flat is a setting like any other, which a restore brings back.
+        val flat = library.withSharedEq(GraphicEqSettings())
+        assertEquals(GraphicEqSettings(), Backup.of(flat, AppSettings()).sharedEq)
+        assertEquals(GraphicEqSettings(), Backup.of(flat.profiles[1]).sharedEq)
     }
 
     @Test

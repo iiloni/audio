@@ -270,6 +270,26 @@ class ProfileEditorTest {
         }
 
     @Test
+    fun `an import takes the place of a Shared EQ that could not be stored`() =
+        runTest {
+            val editor = editor()
+            profiles.onUpdate = profiles.fail()
+            editor.shared { shared }
+            editor.save()
+            advanceTimeBy(5_000)
+
+            profiles.onUpdate = {}
+            val imported = GraphicEqSettings(gainsDb = List(10) { -2f })
+            profiles.updateSharedEq(imported)
+            runCurrent()
+            assertEquals(imported, editor.active.sharedEq)
+            editor.bass(4f)
+            editor.save()
+            advanceTimeBy(5_000)
+            assertEquals(imported, profiles.state.value!!.sharedEq)
+        }
+
+    @Test
     fun `a Shared EQ that is changed while it is being stored is stored again`() =
         runTest {
             val editor = editor()

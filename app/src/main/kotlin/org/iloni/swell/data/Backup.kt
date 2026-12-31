@@ -10,7 +10,7 @@ data class Backup(
     val bindings: List<BackupBinding> = emptyList(),
     /** Null for a profile that is shared alone. */
     val settings: BackupSettings? = null,
-    /** What the Shared EQ is set to. Null if the user has not set it, or the file is older than it. */
+    /** What the Shared EQ is set to. Flat is not null: null says that the file knows nothing of it. */
     val sharedEq: GraphicEqSettings? = null,
 ) {
     init {
@@ -39,7 +39,7 @@ data class Backup(
                 profiles = library.profiles.map { BackupProfile(it.name, it.settings.own) },
                 bindings = readable.map { BackupBinding(it.connection, library.profile(it.profileId)?.name) },
                 settings = BackupSettings(library.profile(library.defaultId)?.name, settings),
-                sharedEq = library.sharedEq.takeIf { it != GraphicEqSettings() },
+                sharedEq = library.sharedEq.takeUnless { library.isSharedEqUnreadable },
             )
         }
 
@@ -50,10 +50,7 @@ data class Backup(
         fun of(profile: Profile) =
             Backup(
                 profiles = listOf(BackupProfile(profile.name, profile.settings.own)),
-                sharedEq =
-                    profile.settings.sharedEq.takeIf {
-                        profile.settings.autoEq.curve != null && it != GraphicEqSettings()
-                    },
+                sharedEq = profile.settings.sharedEq.takeIf { profile.settings.autoEq.curve != null },
             )
     }
 }
