@@ -69,11 +69,29 @@ class ImportDialogTest {
     }
 
     @Test
+    fun `another Shared EQ is replaced only if that is ticked`() {
+        show(ImportPreview(profile, emptyList(), emptyList(), null, hasOtherSharedEq = true))
+
+        compose.onNodeWithText("Keep your Shared EQ.", substring = true).assertExists()
+        compose.onNodeWithText("Import").performClick()
+        box("Replace Shared EQ").assertIsOff().performClick()
+        compose.onNodeWithText("Overwrites your Shared EQ", substring = true).assertExists()
+        compose.onNodeWithText("Import").performClick()
+
+        assertEquals(listOf(ImportChoices(), ImportChoices(replaceSharedEq = true)), imported)
+    }
+
+    @Test
     fun `a shared profile asks nothing`() {
         show(ImportPreview(profile, emptyList(), emptyList(), null))
 
         compose.onNodeWithText("1 profile").assertExists()
-        listOf("Replace existing profiles", "Replace existing connections", "Replace app settings").forEach {
+        listOf(
+            "Replace existing profiles",
+            "Replace existing connections",
+            "Replace app settings",
+            "Replace Shared EQ",
+        ).forEach {
             compose.onNodeWithText(it).assertDoesNotExist()
         }
     }

@@ -10,11 +10,24 @@ data class ProcessingSettings(
     val headroom: HeadroomSettings = HeadroomSettings(),
     val balance: ChannelBalance = ChannelBalance(),
     val autoEq: AutoEqSettings = AutoEqSettings(),
+    /**
+     * The Shared EQ, which is a part of AutoEq: that turns it on and off and scales it, for whichever headphone. It is the same in
+     * every profile, and what holds them all sees to that.
+     */
+    val sharedEq: GraphicEqSettings = GraphicEqSettings(),
     val bandDynamics: BandDynamicsSettings = BandDynamicsSettings(),
     val graphicEq: GraphicEqSettings = GraphicEqSettings(),
     val bassTuner: BassTunerSettings = BassTunerSettings(),
     val limiter: LimiterSettings = LimiterSettings(),
-)
+) {
+    init {
+        require(sharedEq.isOn) { "Shared EQ is turned off by AutoEq only" }
+    }
+
+    /** What is this profile's alone: all but the Shared EQ. */
+    val own: ProcessingSettings
+        get() = copy(sharedEq = GraphicEqSettings())
+}
 
 /** How much the input is turned down so that the equalizers cannot clip. */
 data class HeadroomSettings(
@@ -63,12 +76,23 @@ data class AutoEqSettings(
         require(strengthPercent in STRENGTH_RANGE_PERCENT) { "Strength out of range: $strengthPercent%" }
     }
 
+    /** Without a curve there is nothing to correct, and so no Shared EQ either: the profile can be for a speaker or a car. */
+    val isInUse: Boolean
+        get() = isOn && curve != null
+
     /**
-     * What the module does to the sound at one frequency, and 0 while it is off or has no curve. Whatever needs the correction
-     * takes it from here and never from the [curve], which does not have the strength in it.
+     * What the module does to the sound at one frequency, [sharedEq] included, and 0 while it is not [in use][isInUse]. Whatever
+     * needs the correction takes it from here and never from the two curves, which do not have the strength in them.
      */
-    fun gainAtDb(frequencyHz: Double): Double =
-        if (isOn && curve != null) curve.gainAtDb(frequencyHz) * (strengthPercent / 100.0) else 0.0
+    fun gainAtDb(
+        frequencyHz: Double,
+        sharedEq: GraphicEqSettings,
+    ): Double =
+        if (isOn && curve != null) {
+            (curve.gainAtDb(frequencyHz) + sharedEq.gainAtDb(frequencyHz)) * (strengthPercent / 100.0)
+        } else {
+            0.0
+        }
 
     companion object {
         const val FULL_STRENGTH_PERCENT = 100
@@ -206,6 +230,10 @@ data class GraphicEqSettings(
     val isEdited: Boolean
         get() = preset != null && preset.gainsDb != gainsDb
 
+    /** Whether nothing changes the sound, also while it is on. */
+    val isFlat: Boolean
+        get() = gainsDb.all { it == 0f }
+
     /** Whether there are edited gains that are not saved, and a Custom that they would replace. */
     val canReplaceCustom: Boolean
         get() = isEdited && customDb != null
@@ -243,8 +271,10 @@ data class GraphicEqSettings(
     }
 
     /** Meets every band's gain at its center. */
-    val curve: EqCurve
-        get() = EqCurve(CENTERS_HZ.zip(gainsDb, ::EqPoint))
+    val curve = EqCurve(CENTERS_HZ.zip(gainsDb, ::EqPoint))
+
+    /** What the module does to the sound at one frequency, and 0 while it is off. */
+    fun gainAtDb(frequencyHz: Double): Double = if (isOn) curve.gainAtDb(frequencyHz) else 0.0
 
     companion object {
         val CENTERS_HZ = listOf(31f, 62f, 125f, 250f, 500f, 1_000f, 2_000f, 4_000f, 8_000f, 16_000f)

@@ -2,7 +2,7 @@ package org.iloni.swell.dsp
 
 import kotlin.math.max
 
-/** How many bands an AutoEq curve has, and how many it is given. */
+/** How many bands an AutoEq curve has, and how many it is given together with the Shared EQ. */
 const val PRE_EQ_BANDS = 127
 
 /** Fine enough for smooth slopes between the graphic equalizer's bands: one bin each up to about 200 Hz, then 8 an octave. */
@@ -46,14 +46,12 @@ fun ProcessingSettings.plan(
 ): ProcessingPlan {
     val bins = FftBins.of(rate)
     // In use without a curve too, so that a curve can be loaded and compared without a new effect.
-    val preEq = bins.eqBands(limits.preEqBands, autoEq::gainAtDb)
+    // Both are added up at every bin before those are gathered into bands. So neither has to have points where the other does.
+    val preEq = bins.eqBands(limits.preEqBands) { autoEq.gainAtDb(it, sharedEq) }
 
-    val graphicCurve = graphicEq.curve.takeIf { graphicEq.isOn }
     val shelf = bassTuner.takeIf { it.isOn }
     val postEq =
-        bins.eqBands(limits.postEqBands) {
-            (graphicCurve?.gainAtDb(it) ?: 0.0) + (shelf?.gainAtDb(it) ?: 0.0)
-        }
+        bins.eqBands(limits.postEqBands) { graphicEq.gainAtDb(it) + (shelf?.gainAtDb(it) ?: 0.0) }
 
     // A low rate that is only a guess limits the MBC, where a cutoff above half the real one is unsafe (see FftBins), and not
     // the equalizers. They take any up to 24 kHz, and would lose the treble and its headroom if the guess was wrong.

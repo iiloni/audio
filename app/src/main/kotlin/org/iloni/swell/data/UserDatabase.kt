@@ -1,6 +1,7 @@
 package org.iloni.swell.data
 
 import android.content.Context
+import androidx.room.AutoMigration
 import androidx.room.Dao
 import androidx.room.Database
 import androidx.room.Entity
@@ -77,6 +78,15 @@ internal data class SelectionRow(
     val activeProfileId: Long?,
 )
 
+/** What the Shared EQ is set to, in the only row, or none until the user has changed it. */
+@Entity(tableName = "shared_eq")
+internal data class SharedEqRow(
+    @PrimaryKey val id: Long = 0,
+    /** The version of [StoredFormat] that [settings] are in. */
+    val settingsVersion: Int,
+    val settings: String,
+)
+
 @Dao
 internal interface UserDao {
     @Query("SELECT * FROM profiles")
@@ -124,17 +134,27 @@ internal interface UserDao {
 
     @Query("UPDATE selection SET activeProfileId = :id")
     suspend fun setActive(id: Long?)
+
+    @Query("SELECT * FROM shared_eq")
+    suspend fun sharedEq(): SharedEqRow?
+
+    @Upsert
+    suspend fun setSharedEq(row: SharedEqRow)
 }
 
 @Database(
-    entities = [ProfileRow::class, BindingRow::class, SelectionRow::class],
+    entities = [ProfileRow::class, BindingRow::class, SelectionRow::class, SharedEqRow::class],
     version = UserDatabase.VERSION,
+    autoMigrations = [
+        // The Shared EQ, whose table begins empty.
+        AutoMigration(from = 1, to = 2),
+    ],
 )
 internal abstract class UserDatabase : RoomDatabase() {
     abstract fun dao(): UserDao
 
     companion object {
-        const val VERSION = 1
+        const val VERSION = 2
         const val FILE = "user.db"
 
         /** [firstProfile] is the name of the one that a new installation starts with. */

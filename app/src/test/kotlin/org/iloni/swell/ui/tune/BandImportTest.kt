@@ -143,7 +143,7 @@ class BandImportTest {
     fun `gains that do not fit are named`() {
         show()
         enter("15 0 0 0 0 0 0 0 0 -13")
-        says("Beyond the ±12 dB of the graphic EQ, so set to its limit: 31 Hz (+15.0 dB), 16 kHz (-13.0 dB)")
+        says("Beyond the limit of ±12 dB, so set to that: 31 Hz (+15.0 dB), 16 kHz (-13.0 dB)")
         button("Save as Custom").performClick()
         assertEquals(listOf(12f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, -12f), imported.single())
     }

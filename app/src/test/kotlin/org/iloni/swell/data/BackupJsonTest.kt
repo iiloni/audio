@@ -48,7 +48,7 @@ class BackupJsonTest {
     fun `everything comes back`() {
         assertEquals(BackupResult.Success(everything), json.decode(text))
         assertEquals(BackupResult.Success(everything), json.decode("\uFEFF$text\n"))
-        assertTrue(text, text.startsWith("{\"schemaVersion\":5,"))
+        assertTrue(text, text.startsWith("{\"schemaVersion\":6,"))
     }
 
     @Test
@@ -94,10 +94,10 @@ class BackupJsonTest {
 
     @Test
     fun `a newer backup says so, whatever else is in it`() {
-        assertEquals(BackupError.NewerVersion(6), errorIn("{\"schemaVersion\":6,\"new\":[{\"a\":null}]}"))
+        assertEquals(BackupError.NewerVersion(7), errorIn("{\"schemaVersion\":7,\"new\":[{\"a\":null}]}"))
         assertEquals(
             BackupError.NewerVersion(9),
-            errorIn(text.replaceFirst("\"schemaVersion\":5", "\"schemaVersion\":9")),
+            errorIn(text.replaceFirst("\"schemaVersion\":6", "\"schemaVersion\":9")),
         )
     }
 
@@ -167,7 +167,7 @@ class BackupJsonTest {
 
     @Test
     fun `a backup from before a setting gets its default`() {
-        val second = withoutCustom(withoutStrength(text)).replaceFirst("\"schemaVersion\":5", "\"schemaVersion\":2")
+        val second = withoutCustom(withoutStrength(text)).replaceFirst("\"schemaVersion\":6", "\"schemaVersion\":2")
         val first = second.replaceFirst("\"schemaVersion\":2", "\"schemaVersion\":1")
         val withoutSpectrum = second.replaceFirst(",\"spectrumNormalized\":true", "")
         val withoutBoth =
@@ -196,18 +196,29 @@ class BackupJsonTest {
             val old =
                 withoutCustom(
                     withoutStrength(shared),
-                ).replaceFirst("\"schemaVersion\":5", "\"schemaVersion\":$it")
+                ).replaceFirst("\"schemaVersion\":6", "\"schemaVersion\":$it")
             assertEquals(BackupResult.Success(Backup(listOf(car))), json.decode(old))
         }
     }
 
+    /** As before version 6, which has the Shared EQ. */
+    private fun withoutSharedEq(text: String): String =
+        text.replace("\"sharedEq\":null,", "").also {
+            assertFalse(it, "sharedEq" in it)
+        }
+
     /** As before version 5, in which a curve had no strength. */
     private fun withoutStrength(text: String): String =
-        text.replace(Regex("\"strengthPercent\":[0-9]+,"), "").also { assertFalse(it, "strengthPercent" in it) }
+        withoutSharedEq(text).replace(Regex("\"strengthPercent\":[0-9]+,"), "").also {
+            assertFalse(
+                it,
+                "strengthPercent" in it,
+            )
+        }
 
     @Test
     fun `a backup from before the strength applies its curves in full`() {
-        val fourth = withoutStrength(text).replaceFirst("\"schemaVersion\":5", "\"schemaVersion\":4")
+        val fourth = withoutStrength(text).replaceFirst("\"schemaVersion\":6", "\"schemaVersion\":4")
         val car = BackupProfile("Car", tunedAtFullStrength)
 
         assertEquals(
@@ -235,7 +246,7 @@ class BackupJsonTest {
                     JsonObject(old + ("settings" to JsonObject(settings + ("legacyMode" to JsonPrimitive(false)))))
                 },
             )
-        val later = BackupJson(StoredFormat(List(4) { FormatUpgrade() } + upgrade))
+        val later = BackupJson(StoredFormat(List(5) { FormatUpgrade() } + upgrade))
         val backup = (later.decode(text) as BackupResult.Success).backup
 
         assertEquals(listOf(200f, 200f), backup.profiles.map { it.settings.bassTuner.cutoffHz })
@@ -246,5 +257,52 @@ class BackupJsonTest {
             "{\"schemaVersion\":1,\"profiles\":[{}]}",
             "{\"schemaVersion\":1,\"profiles\":3}",
         ).forEach { assertTrue((later.decode(it) as BackupResult.Failure).error is BackupError.Invalid) }
+    }
+
+    private val shared = GraphicEqSettings(gainsDb = List(10) { it / 2f })
+    private val corrected = tuned.copy(autoEq = tuned.autoEq.copy(isOn = true))
+    private val library =
+        ProfileLibrary(
+            profiles =
+                listOf(
+                    Profile(ProfileId(1), "Car", ProcessingSettings()),
+                    Profile(ProfileId(2), "Headphones", corrected),
+                ),
+            bindings = emptyList(),
+            defaultId = ProfileId(1),
+            activeId = ProfileId(1),
+        ).withSharedEq(shared)
+
+    @Test
+    fun `the Shared EQ is in a backup once, and in none of its profiles`() {
+        val written = json.encode(Backup.of(library, AppSettings()))
+
+        assertEquals(written, 1, written.split("\"sharedEq\"").size - 1)
+        val read = (json.decode(written) as BackupResult.Success).backup
+        assertEquals(shared, read.sharedEq)
+        assertEquals(listOf(ProcessingSettings(), corrected), read.profiles.map { it.settings })
+        assertEquals(null, Backup.of(library.withSharedEq(GraphicEqSettings()), AppSettings()).sharedEq)
+    }
+
+    @Test
+    fun `a profile shared alone brings the Shared EQ only if it has a curve to go with it`() {
+        val (car, headphones) =
+            library.profiles.map { (json.decode(json.encode(Backup.of(it))) as BackupResult.Success).backup }
+
+        assertEquals(Backup(listOf(BackupProfile("Car", ProcessingSettings()))), car)
+        assertEquals(Backup(listOf(BackupProfile("Headphones", corrected)), sharedEq = shared), headphones)
+    }
+
+    @Test
+    fun `a Shared EQ that is not valid is refused`() {
+        val text = json.encode(Backup(emptyList(), sharedEq = shared))
+        listOf(
+            text.replace("4.5]", "14.5]"),
+            text.replace("\"sharedEq\":{", "\"sharedEq\":{\"on\":true,"),
+            text.replace(Regex("\"sharedEq\":\\{[^}]*\\},"), ""),
+        ).forEach {
+            assertTrue(it, it != text)
+            assertTrue(it, errorIn(it) is BackupError.Invalid)
+        }
     }
 }

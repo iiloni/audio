@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.yield
+import org.iloni.swell.dsp.AutoEqSettings
+import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingSettings
+import org.iloni.swell.dsp.autoEqCurve
 import org.iloni.swell.routing.Connection
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -457,5 +460,109 @@ class RoomProfileRepositoryTest {
             assertEquals("Car", library.profile(library.defaultId)!!.name)
             assertEquals("Car", library.profile(library.boundTo(carScreen)!!)!!.name)
             assertEquals(ProfileId.BYPASS, library.boundTo(Connection.Wired))
+        }
+
+    private val shared = GraphicEqSettings(gainsDb = List(10) { it / 2f })
+    private val other = GraphicEqSettings(gainsDb = List(10) { -3f })
+    private val corrected = flat.copy(autoEq = AutoEqSettings(curve = autoEqCurve()))
+    private val withShared = Backup(listOf(BackupProfile("Buds", corrected)), sharedEq = shared)
+
+    @Test
+    fun `the Shared EQ is one for all profiles, after a restart too`() =
+        runBlocking {
+            val buds = profiles.create("Buds", corrected)
+            profiles.updateSharedEq(shared)
+            db.close()
+            db = UserDatabase.open(app, "Another name")
+            val library = RoomProfileRepository(settings) { db }.library.first()
+
+            assertEquals(shared, library.sharedEq)
+            assertEquals(corrected.copy(sharedEq = shared), library.profile(buds)!!.settings)
+            assertEquals(flat.copy(sharedEq = shared), library.activeSettings)
+            assertEquals("only with a curve", 1, library.sharedEqProfiles)
+        }
+
+    @Test
+    fun `storing a profile leaves the Shared EQ as it is`() =
+        runBlocking {
+            profiles.updateSharedEq(shared)
+            profiles.update(idOf("My profile"), flat.copy(sharedEq = other))
+
+            assertEquals(shared, library().sharedEq)
+            assertEquals(shared, library().activeSettings!!.sharedEq)
+        }
+
+    @Test
+    fun `a Shared EQ that cannot be read is flat, and the profiles stay`() =
+        runBlocking {
+            profiles.updateSharedEq(shared)
+            db.openHelper.writableDatabase.execSQL("UPDATE shared_eq SET settings = '{}'")
+
+            assertEquals(flat, library().activeSettings)
+        }
+
+    @Test
+    fun `an import brings the Shared EQ along where there is none`() =
+        runBlocking {
+            profiles.import(withShared)
+
+            assertEquals(shared, library().sharedEq)
+            assertEquals(corrected.copy(sharedEq = shared), library().profile(idOf("Buds"))!!.settings)
+        }
+
+    @Test
+    fun `an import replaces the user's Shared EQ only if they choose so`() =
+        runBlocking {
+            profiles.updateSharedEq(other)
+            assertTrue(ImportPreview.of(withShared, library(), paired = null).hasOtherSharedEq)
+            profiles.import(withShared, ImportChoices(replaceProfiles = true, replaceSettings = true))
+            assertEquals(other, library().profile(idOf("Buds"))!!.settings.sharedEq)
+
+            profiles.import(withShared, ImportChoices(replaceSharedEq = true))
+            assertEquals(shared, library().sharedEq)
+            assertEquals(listOf("Buds", "My profile"), names())
+            assertFalse(ImportPreview.of(withShared, library(), paired = null).hasOtherSharedEq)
+
+            // A file without one leaves it alone, whatever is chosen.
+            profiles.import(backup, ImportChoices(true, true, true, true))
+            assertEquals(shared, library().sharedEq)
+        }
+
+    @Test
+    fun `a flat Shared EQ is the user's too, where that would change how a profile sounds`() =
+        runBlocking {
+            profiles.update(idOf("My profile"), corrected)
+            assertTrue(ImportPreview.of(withShared, library(), paired = null).hasOtherSharedEq)
+            profiles.import(withShared)
+
+            assertEquals(GraphicEqSettings(), library().sharedEq)
+        }
+
+    @Test
+    fun `importing the user's own backup again is no conflict`() =
+        runBlocking {
+            profiles.import(withShared)
+            val before = library()
+            val mine = Backup.of(before, AppSettings())
+
+            val preview = ImportPreview.of(mine, before, paired = null)
+            assertEquals(emptyList<String>(), preview.conflictingProfiles)
+            assertFalse(preview.hasOtherSharedEq)
+            profiles.import(mine)
+            assertEquals(before, library())
+        }
+
+    @Test
+    fun `an import that fails leaves the Shared EQ, too`() =
+        runBlocking {
+            profiles.updateSharedEq(other)
+            settings.fails = true
+            val file = withShared.copy(settings = backup.settings!!.copy(defaultProfile = "Buds"))
+
+            assertThrows(IOException::class.java) {
+                runBlocking { profiles.import(file, ImportChoices(true, true, true, true)) }
+            }
+
+            assertEquals(other, library().sharedEq)
         }
 }

@@ -101,6 +101,7 @@ class TuneScreenTest {
     private var isSpectrumOn by mutableStateOf(true)
     private var isGraphWide by mutableStateOf(false)
     private var spanDb by mutableIntStateOf(18)
+    private var sharedEqProfiles by mutableIntStateOf(1)
     private var changes = 0
     private var stored = 0
     private val asked = mutableListOf<String>()
@@ -134,6 +135,7 @@ class TuneScreenTest {
                                 settings,
                                 settings.plan(certain48, limits),
                                 limits,
+                                sharedEqProfiles = sharedEqProfiles,
                                 profileKey = profile,
                             ),
                         actions = actions,
@@ -245,6 +247,83 @@ class TuneScreenTest {
         assertEquals(GraphicEqPreset.BASS_BOOST, settings.graphicEq.preset)
         assertEquals(1, stored)
         button("Bass boost").assertIsSelected()
+    }
+
+    private val headphones = AutoEqSettings(curve = autoEqCurve(), reference = CurveReference("HD 600"))
+
+    @Test
+    fun `AutoEq has the Shared EQ, and says how many profiles a change is heard in`() {
+        settings = ProcessingSettings(autoEq = headphones)
+        sharedEqProfiles = 3
+        show()
+        title("AutoEq").assert(hasText("HD 600"))
+        open("AutoEq")
+        compose.onNodeWithText("Changes all 3 profiles with AutoEq on").performScrollTo().assertIsDisplayed()
+        button("Bass boost").performScrollTo().performClick()
+        importButton.performScrollTo().assertIsEnabled()
+
+        assertEquals(GraphicEqPreset.BASS_BOOST, settings.sharedEq.preset)
+        assertEquals(ProcessingSettings(autoEq = headphones), settings.own)
+        slider("1 kHz").performScrollTo().performSemanticsAction(SemanticsActions.SetProgress) { it(1f) }
+        assertEquals(12f, settings.sharedEq.customDb!![5])
+        sharedEqProfiles = 1
+        compose.onNodeWithText("Changes 1 profile, the only one with AutoEq on").assertExists()
+        compose.closeCard()
+        title("AutoEq").assert(hasText("HD 600, with Shared EQ"))
+    }
+
+    @Test
+    fun `the Shared EQ goes on and off with AutoEq, and needs a curve`() {
+        sharedEqProfiles = 0
+        show()
+        open("AutoEq")
+        compose.onNodeWithText("Choose headphones first to use it in this profile").assertExists()
+        importButton.assertIsNotEnabled()
+
+        settings = ProcessingSettings(autoEq = headphones, sharedEq = withCustom)
+        importButton.assertIsEnabled()
+        switchOf("AutoEq").performClick()
+        importButton.assertIsNotEnabled()
+        compose.onNodeWithText("Changes every profile with AutoEq on").assertExists()
+        assertEquals(withCustom, settings.sharedEq)
+    }
+
+    @Test
+    fun `removing the curve leaves the Shared EQ, which is not this profile's alone`() {
+        settings = ProcessingSettings(autoEq = headphones, sharedEq = withCustom)
+        show()
+        open("AutoEq")
+        button("Remove").performScrollTo().performClick()
+
+        assertEquals(ProcessingSettings(sharedEq = withCustom), settings)
+    }
+
+    @Test
+    fun `replacing the Shared EQ's Custom can be undone`() {
+        val before = withCustom.withPreset(GraphicEqPreset.BASS_BOOST).withBand(5, 3f)
+        settings = ProcessingSettings(autoEq = headphones, sharedEq = before)
+        show()
+        open("AutoEq")
+        button("Replace Custom").performScrollTo().performClick()
+        assertEquals(before.gainsDb, settings.sharedEq.customDb)
+        button("Undo").performScrollTo().performClick()
+
+        assertEquals(before, settings.sharedEq)
+    }
+
+    @Test
+    fun `the graph's points change the graphic EQ and never the Shared EQ`() {
+        settings = ProcessingSettings(autoEq = headphones, sharedEq = withCustom)
+        show()
+        open("AutoEq")
+        graph.performTouchInput {
+            down(Offset(width * 0.57f, height * 0.3f))
+            repeat(10) { moveBy(Offset(0f, 8f)) }
+            up()
+        }
+
+        assertTrue(settings.graphicEq != GraphicEqSettings())
+        assertEquals(withCustom, settings.sharedEq)
     }
 
     private val own = List(10) { if (it < 5) 4f else -2f }

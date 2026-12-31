@@ -3,6 +3,7 @@ package org.iloni.swell.dsp
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -212,5 +213,81 @@ class ProcessingPlanTest {
         assertEquals(Triple(false, 1f, 0f), Triple(off.isEnabled, off.ratio, off.postGainDb))
         val on = ProcessingSettings(limiter = limiter.copy(isOn = true)).plan(certain48).spec.limiter
         assertEquals(LimiterSpec(true, 1f, 60f, 10f, -20f, 6f), on)
+    }
+
+    /** What someone likes on top of a headphone that AutoEq makes neutral: large gains. */
+    private val liked =
+        GraphicEqSettings(gainsDb = listOf(10.5f, 7.7f, 5.3f, 3.7f, 0f, -0.3f, -0.4f, 8.7f, 7.5f, 6.5f))
+
+    private fun corrected(
+        curve: EqCurve = flatCurve(0f),
+        strengthPercent: Int = 100,
+        sharedEq: GraphicEqSettings = liked,
+    ) = ProcessingSettings(
+        autoEq = AutoEqSettings(curve = curve, strengthPercent = strengthPercent),
+        sharedEq = sharedEq,
+    )
+
+    @Test
+    fun `the Shared EQ is before the dynamics, with headroom`() {
+        val plan = corrected().plan(certain48)
+
+        // The highest is in the first bin, below the lowest band.
+        assertEquals(10.5f, plan.headroom.maxPositiveGainDb, 0.01f)
+        assertEquals(-11.5f, plan.headroom.gainDb, 0.01f)
+        assertEquals(8.7f - 11.5f, plan.gainBeforeDynamicsDb(4_000.0), 0.2f)
+        assertTrue(plan.spec.postEq.all { it.gainDb == 0f })
+        assertFalse(plan.headroom.isTooLittle)
+    }
+
+    @Test
+    fun `AutoEq's strength scales the Shared EQ with the curve`() {
+        val half = corrected(flatCurve(-4f), strengthPercent = 50)
+
+        assertEquals((8.7 - 4) / 2, half.equalizerGainDb(4_000.0), 1e-6)
+        assertEquals((10.5f - 4) / 2, half.headroom().maxPositiveGainDb, 0.01f)
+        assertEquals(ProcessingSettings().plan(certain48).spec, corrected(strengthPercent = 0).plan(certain48).spec)
+    }
+
+    @Test
+    fun `without AutoEq, or a curve in it, there is no Shared EQ`() {
+        val flat = ProcessingSettings().plan(certain48)
+        val on = corrected()
+
+        assertEquals(flat.spec, on.copy(autoEq = on.autoEq.copy(isOn = false)).plan(certain48).spec)
+        assertEquals(flat, ProcessingSettings(sharedEq = liked).plan(certain48))
+        assertThrows(IllegalArgumentException::class.java) {
+            ProcessingSettings(sharedEq = GraphicEqSettings(isOn = false))
+        }
+    }
+
+    @Test
+    fun `it adds up with the graphic EQ, and so does the headroom`() {
+        val both = corrected(flatCurve(2f)).copy(graphicEq = graphicEq(12f))
+        assertEquals(24.5f, both.headroom().maxPositiveGainDb, 0.05f)
+    }
+
+    /** Both are added up at every bin first, whatever points the curve has. So the sum has all that each alone would have. */
+    @Test
+    fun `adding the Shared EQ to a curve loses nothing of either`() {
+        val imported = EqCurve(listOf(EqPoint(25f, -3f), EqPoint(90f, 6f), EqPoint(2_900f, -8f), EqPoint(15_500f, 4f)))
+        val limits = listOf(EffectLimits.FULL, EffectLimits.FULL.copy(preEqBands = 32))
+        for (curve in listOf(autoEqCurve { (it % 13) / 3f - 2 }, imported)) {
+            for (limit in limits) {
+                fun bands(settings: ProcessingSettings) = settings.plan(certain48, limit).spec.preEq
+                val curveAlone = bands(corrected(curve, sharedEq = GraphicEqSettings()))
+                val sharedAlone = bands(corrected())
+                bands(corrected(curve)).forEachIndexed { band, both ->
+                    assertEquals(curveAlone[band].gainDb + sharedAlone[band].gainDb, both.gainDb, 1e-3f)
+                }
+            }
+        }
+        // And each band has the gain that the Shared EQ has there.
+        val bins = FftBins.of(certain48)
+        val planned = corrected().plan(certain48).spec.preEq
+        for (bin in 1..bins.nearest(16_000.0)) {
+            val hz = bins.centerHz(bin)
+            assertEquals("$hz Hz", liked.gainAtDb(hz), planned.gainAtDb(bins.cutoffHz(bin)).toDouble(), 0.5)
+        }
     }
 }

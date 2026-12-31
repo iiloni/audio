@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
+import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingSettings
 import org.iloni.swell.routing.BluetoothAddress
 import org.iloni.swell.routing.Connection
@@ -32,12 +33,14 @@ internal class RoomProfileRepository(
         flow {
             emitAll(
                 db.invalidationTracker
-                    .createFlow("profiles", "bindings", "selection")
+                    .createFlow("profiles", "bindings", "selection", "shared_eq")
                     .conflate()
-                    .map { db.withTransaction { Rows(dao.profiles(), dao.bindings(), dao.selection()) } }
+                    .map { db.withTransaction { rows() } }
                     .map { it.toLibrary() },
             )
         }.distinctUntilChanged().flowOn(default)
+
+    private suspend fun rows() = Rows(dao.profiles(), dao.bindings(), dao.selection(), dao.sharedEq())
 
     override suspend fun create(
         name: String,
@@ -80,6 +83,11 @@ internal class RoomProfileRepository(
         requireNotBypass(id)
         change { dao.update(id.value, format.version, format.encode(settings)) }
     }
+
+    override suspend fun updateSharedEq(values: GraphicEqSettings) = change { setSharedEq(values) }
+
+    private suspend fun setSharedEq(values: GraphicEqSettings) =
+        dao.setSharedEq(SharedEqRow(settingsVersion = format.version, settings = format.encodeSharedEq(values)))
 
     override suspend fun delete(id: ProfileId) {
         requireNotBypass(id)
@@ -128,6 +136,9 @@ internal class RoomProfileRepository(
         withContext(NonCancellable) {
             try {
                 change {
+                    backup.sharedEq?.let {
+                        if (choices.replaceSharedEq || !rows().toLibrary().hasOtherSharedEq(it)) setSharedEq(it)
+                    }
                     val ids = importProfiles(backup.profiles, choices.replaceProfiles)
                     importBindings(backup.bindings, ids, choices.replaceBindings)
                     if (newSettings != null) {
@@ -208,6 +219,14 @@ internal class RoomProfileRepository(
             null
         }
 
+    /** Flat if it cannot be read, as all else in the profiles that use it still can. */
+    private fun SharedEqRow.toValues(): GraphicEqSettings =
+        try {
+            format.decodeSharedEq(settings, settingsVersion)
+        } catch (_: IllegalArgumentException) {
+            GraphicEqSettings()
+        }
+
     private fun Rows.toLibrary(): ProfileLibrary {
         val read = profiles.map { it to it.settingsOrNull() }
         val unreadable = read.filter { (_, settings) -> settings == null }.map { (row, _) -> row }
@@ -221,13 +240,15 @@ internal class RoomProfileRepository(
             activeId = selection.activeProfileId.toProfileId(),
             unreadable = unreadable.map { it.name }.sorted(),
             unreadableIds = unreadable.mapTo(HashSet()) { ProfileId(it.id) },
-        )
+        ).withSharedEq(sharedEq?.toValues() ?: GraphicEqSettings())
     }
 
     private class Rows(
         val profiles: List<ProfileRow>,
         val bindings: List<BindingRow>,
         val selection: SelectionRow,
+        /** Null until the user has changed it. */
+        val sharedEq: SharedEqRow?,
     )
 
     private companion object {

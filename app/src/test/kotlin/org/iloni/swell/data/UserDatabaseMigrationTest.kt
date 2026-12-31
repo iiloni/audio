@@ -29,7 +29,7 @@ class UserDatabaseMigrationTest {
     @Test
     fun `the user's data survives the update from every version`() =
         (1..UserDatabase.VERSION).forEach { version ->
-            create(version).use { fill(it) }
+            create(version).use { fill(it, version) }
 
             val db = UserDatabase.open(app, "Never used")
             runBlocking {
@@ -39,13 +39,17 @@ class UserDatabaseMigrationTest {
                 assertEquals(tuned, StoredFormat().decode(profile.settings, profile.settingsVersion))
                 assertEquals(listOf("wired" to 7L), dao.bindings().map { it.connection to it.profileId })
                 assertEquals(SelectionRow(0, null, 7), dao.selection())
+                assertEquals(if (version < 2) null else SharedEqRow(0, 6, "Kept as it is"), dao.sharedEq())
             }
             db.close()
             assertTrue(app.deleteDatabase(UserDatabase.FILE))
         }
 
-    /** With columns that are in every version so far. */
-    private fun fill(db: SQLiteDatabase) {
+    /** With columns that are in every version so far, and what is new since the first. */
+    private fun fill(
+        db: SQLiteDatabase,
+        version: Int,
+    ) {
         val settings = StoredFormat().encode(tuned)
         db.execSQL(
             "INSERT INTO profiles (id, name, settingsVersion, settings) VALUES (7, 'Car', ?, ?)",
@@ -53,6 +57,9 @@ class UserDatabaseMigrationTest {
         )
         db.execSQL("INSERT INTO bindings (connection, kind, profileId) VALUES ('wired', 'WIRED', 7)")
         db.execSQL("INSERT INTO selection (id, defaultProfileId, activeProfileId) VALUES (0, NULL, 7)")
+        if (version >= 2) {
+            db.execSQL("INSERT INTO shared_eq (id, settingsVersion, settings) VALUES (0, 6, 'Kept as it is')")
+        }
     }
 
     private fun create(version: Int): SQLiteDatabase {

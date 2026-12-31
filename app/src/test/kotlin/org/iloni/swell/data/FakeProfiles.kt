@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.update
+import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingSettings
 import org.iloni.swell.routing.Connection
 import java.io.IOException
@@ -21,6 +22,7 @@ class FakeProfiles(
 
     val state = MutableStateFlow<ProfileLibrary?>(ProfileLibrary(profiles.toList(), emptyList(), activeId, activeId))
     val updates = mutableListOf<Pair<ProfileId, ProcessingSettings>>()
+    val sharedEqUpdates = mutableListOf<GraphicEqSettings>()
     var onUpdate: suspend () -> Unit = {}
 
     /** Refuses every change of what is selected, bound or there. */
@@ -63,8 +65,16 @@ class FakeProfiles(
         onUpdate()
         updates += id to settings
         state.update { library ->
-            library?.copy(profiles = library.profiles.map { if (it.id == id) it.copy(settings = settings) else it })
+            library
+                ?.copy(profiles = library.profiles.map { if (it.id == id) it.copy(settings = settings) else it })
+                ?.withSharedEq(library.sharedEq)
         }
+    }
+
+    override suspend fun updateSharedEq(values: GraphicEqSettings) {
+        onUpdate()
+        sharedEqUpdates += values
+        state.update { it?.withSharedEq(values) }
     }
 
     suspend fun select(name: String) = select(id(name))
