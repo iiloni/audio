@@ -306,6 +306,13 @@ class ProcessingServiceTest {
     }
 
     @Test
+    fun `the tile has Swell's mark`() {
+        val tile = app.packageManager.getServiceInfo(ComponentName(app, ProcessingTile::class.java), 0)
+
+        assertEquals(R.drawable.ic_notification, tile.icon)
+    }
+
+    @Test
     fun `a long press on the tile opens the app`() {
         val intent = Intent(TileService.ACTION_QS_TILE_PREFERENCES).setPackage(app.packageName)
         val target = app.packageManager.resolveActivity(intent, 0)
