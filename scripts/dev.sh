@@ -421,10 +421,10 @@ Usage: ./scripts/dev.sh <command>
                        SWELL_VERSION_CODE and SWELL_VERSION_NAME are set
   android [--target <device>] [--static | --watch] [gradle args]
                        Build Swell Dev, install it on the device named by --target or
-                       ANDROID_SERIAL, and open it. A name is a serial, the start of one, or
-                       part of the model's name. Without one, a person at a terminal gets the
-                       only phone or is asked, and an agent an error. It sends only what
-                       changed if it can, and shows the progress for a serial like <ip>:<port>.
+                       ANDROID_SERIAL, and open it. An agent has to give the whole serial. A
+                       person at a terminal can also give the start of one or part of the
+                       model's name, or no name to get the only phone or be asked. It sends only
+                       what changed if it can, and shows the progress for a serial like <ip>:<port>.
                        --static builds the optimized devRelease, which replaces devDebug and
                        keeps its data. --watch keeps running, and builds, installs and opens
                        the app again each time a source or Gradle file is saved, until Ctrl+C.

@@ -64,7 +64,7 @@ and give queued commands a long timeout or run them in the background.
 - `./scripts/dev.sh lint`: Android lint and the formatting check.
 - `./scripts/dev.sh build [dev|stable] [debug|release]`: assemble an APK.
 - `./scripts/dev.sh android --target <device>`: install Swell Dev on that device and open it. An agent has to give
-  one, and always a whole serial: part of a model's name also works, but could be the owner's phone. `--static` installs the
+  its whole serial: part of a name is for a person at a terminal, as it could match the owner's phone. `--static` installs the
   optimized `devRelease` in its place and keeps its data. It never queues.
 - `python3 -I -m unittest discover -s scripts/tests`: the scripts' own tests, which `check` includes. They need no build.
 
