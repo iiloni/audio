@@ -84,7 +84,7 @@
         <service
             android:name=".service.ProcessingTile"
             android:exported="true"
-            android:icon="@drawable/ic_tune"
+            android:icon="@drawable/ic_notification"
             android:label="@string/app_name"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>
