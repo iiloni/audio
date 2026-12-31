@@ -22,6 +22,7 @@ import com.google.common.collect.ImmutableList
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.iloni.swell.MainActivity
+import org.iloni.swell.R
 import org.iloni.swell.SwellApplication
 import org.iloni.swell.data.AudioSession
 import org.iloni.swell.data.ProfileId
@@ -119,6 +120,7 @@ class ProcessingServiceTest {
 
         await("It has the profile") { shown()?.title == "My profile" }
         assertEquals("No output", shown()?.text)
+        assertEquals(R.drawable.ic_notification, shown()?.smallIcon?.resId)
         assertEquals("Bypass", notification.actions.single().title)
         assertEquals(
             ComponentName(app, MainActivity::class.java),
@@ -230,6 +232,7 @@ class ProcessingServiceTest {
 
         await("It says so") { status == ProcessingStatus.Failed(ServiceFailure.START_REFUSED, "background") }
         assertEquals("Sound processing isn't running", shown(ProcessingNotifications.FAILURE_ID)?.title)
+        assertEquals(R.drawable.ic_notification, shown(ProcessingNotifications.FAILURE_ID)?.smallIcon?.resId)
     }
 
     @Test

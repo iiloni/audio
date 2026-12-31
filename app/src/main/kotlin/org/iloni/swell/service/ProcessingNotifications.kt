@@ -69,7 +69,7 @@ class ProcessingNotifications(
         )
         return Notification
             .Builder(context, CHANNEL)
-            .setSmallIcon(R.drawable.ic_tune)
+            .setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(openApp())
             .setCategory(Notification.CATEGORY_SERVICE)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
