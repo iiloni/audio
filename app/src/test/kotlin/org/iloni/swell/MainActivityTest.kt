@@ -10,6 +10,7 @@ import android.media.AudioManager
 import android.os.Looper
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.SemanticsMatcher.Companion.expectValue
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsDisplayed
@@ -20,6 +21,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isOff
+import androidx.compose.ui.test.isOn
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
@@ -150,12 +153,26 @@ class MainActivityTest {
 
         power.performClick()
         awaitButton("Active profile: Bypass / Off. Output: No output.")
+        // Tune and the power button read the profiles on their own, so they can be later than the profile button.
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose.onAllNodesWithText("Bypass is on").fetchSemanticsNodes().isNotEmpty()
+        }
         compose.onNodeWithText("Bypass is on").assertIsDisplayed()
+        awaitPower(isOff())
         power.assertIsOff().performClick()
 
         awaitButton("Active profile: My profile. Output: No output.")
+        awaitPower(isOn())
         power.assertIsOn()
     }
+
+    private fun awaitPower(state: SemanticsMatcher) =
+        compose.waitUntil(timeoutMillis = 10_000) {
+            compose
+                .onAllNodes(hasContentDescription("Sound processing") and isToggleable() and state)
+                .fetchSemanticsNodes()
+                .isNotEmpty()
+        }
 
     private fun awaitButton(description: String) =
         compose.waitUntil(timeoutMillis = 10_000) {
