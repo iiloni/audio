@@ -305,7 +305,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - While processing is off or has failed, it shows off. A tap then turns processing on, asks for the permission for notifications if that is missing, and leaves Bypass if there is a
     profile to resume.
   - With nothing to resume, a tap opens the profile window.
-- **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. `Soundstage`, the third choice, puts a picture in its place that only shows (3.7). Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
+- **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. `Soundstage`, the third choice, puts a picture in its place that only shows (3.7). Everything in the graph can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it takes about a third of the height, up to 280 dp, and stays while the cards scroll or one of them is open. Nothing is written below the switch: a module that is off is turned on in its card.
 - **The cards are a list of single lines, and one at a time opens over the whole settings area.** A line has the module's name, what it is set to, its switch and any warning. None is open at first.
   - A tapped card grows from its line until it fills the area, and the others fade. The graph stays where it is, live, and its points can be dragged. The arrow in the card's heading, the back gesture and
