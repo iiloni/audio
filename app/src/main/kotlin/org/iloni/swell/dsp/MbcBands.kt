@@ -11,6 +11,8 @@ private data class Segment(
     val first: Int,
     val last: Int,
     val dynamics: RangeDynamics?,
+    /** A range that is off keeps its band, neutral, so that switching it needs no new effect. */
+    val isOn: Boolean = true,
 ) {
     val size get() = last - first + 1
 }
@@ -38,7 +40,7 @@ internal fun FftBins.mbcBands(
     val bands =
         segments.map { segment ->
             val cutoffHz = cutoffHz(segment.last)
-            val dynamics = segment.dynamics?.takeIf { settings.isOn }
+            val dynamics = segment.dynamics?.takeIf { settings.isOn && segment.isOn }
             if (dynamics == null) MbcBandSpec.neutral(cutoffHz) else MbcBandSpec.of(cutoffHz, dynamics)
         }
     return MbcBands(bands, omittedRanges = audible.size - kept)
@@ -72,7 +74,7 @@ private fun FftBins.snap(ranges: List<DynamicsRange>): List<Segment> {
             first = maxOf(first, next)
             last = maxOf(last, first)
             next = last + 1
-            Segment(first, last, range.dynamics)
+            Segment(first, last, range.dynamics, range.isOn)
         }
     // Narrow ranges side by side may have pushed each other over the end.
     var end = last

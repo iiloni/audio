@@ -33,8 +33,22 @@ val tuned =
                 isOn = false,
                 ranges =
                     listOf(
-                        DynamicsRange(60f, 150f, RangeDynamics(-20.5f, 3.3f, 11f, 210f, 5f, 1.5f, -2.5f)),
-                        DynamicsRange(150f, 4_000.7f, RangeDynamics(-30f, 1.1f, 0f, 5_000f, 24f, -24f, 24f)),
+                        DynamicsRange(
+                            60f,
+                            150f,
+                            RangeDynamics(-20.5f, 3.3f, 11f, 210f, 5f, 1.5f, -2.5f),
+                            3,
+                            "Kick 🥁",
+                            false,
+                        ),
+                        DynamicsRange(
+                            150f,
+                            4_000.7f,
+                            RangeDynamics(-30f, 1.1f, 0f, 5_000f, 24f, -24f, 24f),
+                            2,
+                            null,
+                            true,
+                        ),
                     ),
             ),
         graphicEq =
@@ -56,8 +70,20 @@ val tuned =
             ),
     )
 
+/** [tuned] as a version before the names of ranges knew it, which then get their numbers by their order. */
+val tunedWithPlainRanges =
+    tuned.copy(
+        bandDynamics =
+            tuned.bandDynamics.copy(
+                ranges =
+                    tuned.bandDynamics.ranges.mapIndexed { index, range ->
+                        range.copy(number = index + 1, name = null, isOn = true)
+                    },
+            ),
+    )
+
 /** [tuned] as a version before the strength of AutoEq knew it. */
-val tunedAtFullStrength = tuned.copy(autoEq = tuned.autoEq.copy(strengthPercent = 100))
+val tunedAtFullStrength = tunedWithPlainRanges.copy(autoEq = tuned.autoEq.copy(strengthPercent = 100))
 
 // All addresses in tests are invented.
 val buds = Connection.Bluetooth(BluetoothAddress.parse("AA:BB:CC:00:00:01"), "Buds")

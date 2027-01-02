@@ -93,4 +93,23 @@ class LevelsInChainTest {
         // Its edges are lowered less than its middle, and the loudest place counts.
         assertTrue(ProcessingSettings(graphicEq = GraphicEqSettings(gainsDb = lowered)).overshootDb(range) in 2f..4f)
     }
+
+    @Test
+    fun `a range that is off cannot clip`() {
+        val loud = range(60, 150, RangeDynamics(-10f, 1f, 1f, 100f, postGainDb = 6f))
+        assertTrue(ProcessingSettings(bandDynamics = dynamicsOf(loud)).overshootDb(loud) > 0)
+        val off = loud.copy(isOn = false)
+        assertEquals(0f, ProcessingSettings(bandDynamics = dynamicsOf(off)).overshootDb(off))
+    }
+
+    @Test
+    fun `a range turns nothing down below its knee, and by its whole ratio above it`() {
+        val dynamics = RangeDynamics(-20f, 4f, 1f, 100f, kneeDb = 6f)
+        assertEquals(-23f to -17f, dynamics.kneeStartDb to dynamics.kneeEndDb)
+        assertEquals(0f, dynamics.changeAtDb(dynamics.kneeStartDb))
+        assertTrue(dynamics.changeAtDb(dynamics.kneeStartDb + 0.5f) < 0)
+        assertEquals(-0.75f * 3, dynamics.changeAtDb(dynamics.kneeEndDb), 1e-4f)
+        val hard = dynamics.copy(kneeDb = 0f)
+        assertEquals(hard.thresholdDb to hard.thresholdDb, hard.kneeStartDb to hard.kneeEndDb)
+    }
 }

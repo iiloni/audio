@@ -16,9 +16,10 @@ fun ProcessingPlan.gainBeforeDynamicsDb(frequencyHz: Double): Float =
  * How far a tone that enters at full scale can leave this range above full scale, or 0 if it cannot. Automatic headroom does
  * not count what a range adds, and nothing after it is quick enough to prevent clipping: the limiter goes by RMS.
  *
- * This is for one tone, at its loudest frequency in the range. Several at once can go a little higher.
+ * A range that is off adds nothing. This is for one tone, at its loudest frequency in the range. Several at once can go a little higher.
  */
 fun ProcessingPlan.overshootDb(range: DynamicsRange): Float {
+    if (!range.isOn) return 0f
     val dynamics = range.dynamics
     val frequencies =
         (spec.preEq + spec.postEq).map { it.cutoffHz }.filter { it > range.lowHz && it < range.highHz } +
@@ -32,15 +33,21 @@ fun ProcessingPlan.overshootDb(range: DynamicsRange): Float {
     }
 }
 
+/** The level at which a range begins to turn sound down. The knee is centered on the threshold. */
+val RangeDynamics.kneeStartDb: Float get() = thresholdDb - kneeDb / 2
+
+/** The level from which a range turns sound down by its whole ratio. */
+val RangeDynamics.kneeEndDb: Float get() = thresholdDb + kneeDb / 2
+
 /** How much a steady sound at [levelDb] is turned down, by AOSP's rule (docs/dsp-reference.md, "MBC"), without post-gain. */
 internal fun RangeDynamics.changeAtDb(levelDb: Float): Float {
     val over = levelDb - thresholdDb
     val slope = 1 / ratio - 1
     return when {
-        over >= kneeDb / 2 -> slope * over
+        levelDb >= kneeEndDb -> slope * over
 
         // From none at the start of the knee to the full slope at its end.
-        over > -kneeDb / 2 -> slope * (over + kneeDb / 2) * (over + kneeDb / 2) / (2 * kneeDb)
+        levelDb > kneeStartDb -> slope * (levelDb - kneeStartDb) * (levelDb - kneeStartDb) / (2 * kneeDb)
 
         else -> 0f
     }

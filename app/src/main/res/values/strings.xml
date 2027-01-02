@@ -625,15 +625,29 @@
         <item quantity="one">%1$d range</item>
         <item quantity="other">%1$d ranges</item>
     </plurals>
+    <plurals name="dynamics_ranges_on">
+        <item quantity="one">%1$d of %2$d range on</item>
+        <item quantity="other">%1$d of %2$d ranges on</item>
+    </plurals>
     <string name="dynamics_unavailable">Band Dynamics isn\'t supported on this device.</string>
     <plurals name="dynamics_omitted">
         <item quantity="one">Device band limit reached. The highest range won\'t be applied.</item>
         <item quantity="other">Device band limit reached. The %1$d highest ranges won\'t be applied.</item>
     </plurals>
     <string name="range_add">Add range</string>
-    <string name="range_remove">Remove range %1$d</string>
+    <string name="range_remove">Remove</string>
     <string name="range_title">Range %1$d</string>
-    <string name="range_field">Range %1$d, %2$s</string>
+    <!-- The range's name or number, and what of it: "Snare, Threshold". -->
+    <string name="range_field">%1$s, %2$s</string>
+    <!-- The frequencies of a range that is turned off: "60 Hz to 150 Hz, off". -->
+    <string name="range_state_off">%1$s, off</string>
+    <string name="range_open">show controls</string>
+    <string name="range_close">hide controls</string>
+    <string name="range_rename_title">Rename range</string>
+    <string name="range_move_lower">Move lower</string>
+    <string name="range_move_higher">Move higher</string>
+    <string name="range_move">Move lower and Move higher</string>
+    <string name="range_move_help">Moves the range past the next one, to where it fits. You can also drag it across in the graph. Ranges never overlap.</string>
     <string name="range_low">From</string>
     <string name="range_high">To</string>
     <string name="range_edges">From and To</string>
@@ -658,7 +672,7 @@
     <string name="release">Release</string>
     <string name="release_help">How fast the sound returns to normal afterwards.</string>
     <string name="knee">Knee</string>
-    <string name="knee_help">How gently it starts around the threshold. 0 dB starts abruptly.</string>
+    <string name="knee_help">How gently it starts around the threshold. 0 dB starts abruptly. In the graph, it is the band around the threshold line.</string>
     <string name="pre_gain">Detector gain (pre-gain)</string>
     <string name="pre_gain_help">Makes the range react sooner or later, without making it louder.</string>
     <string name="post_gain">Output gain (post-gain)</string>

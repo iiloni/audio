@@ -596,4 +596,25 @@ class EffectControllerTest {
         (this as SessionState.Processing).copy(
             adjustments = adjustments.filterNot { it.asked is EffectParameter.InputGain },
         )
+
+    private fun withRange(change: (DynamicsRange) -> DynamicsRange) =
+        settings.copy(bandDynamics = settings.bandDynamics.copy(ranges = settings.bandDynamics.ranges.map(change)))
+
+    @Test
+    fun `a name does not touch the running effect, and a range is switched without a new one`() {
+        controller.apply(settings)
+        attach(7)
+        startLog()
+        controller.apply(withRange { it.copy(name = "Kick") })
+        assertEquals(emptyList<EffectParameter>(), effects.alive.single().writes)
+
+        controller.apply(withRange { it.copy(isOn = false) })
+        assertEquals(
+            1,
+            effects.alive
+                .single()
+                .writes.size,
+        )
+        assertEquals(emptyList<String>(), effects.log)
+    }
 }

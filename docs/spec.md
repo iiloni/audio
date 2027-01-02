@@ -120,7 +120,9 @@ its band to the neutral values; `enabled` does nothing.
 
 - **Number of ranges:** any in the data model. The device's probed maximum of MBC bands, less the fillers needed, is the limit. The screen is designed for one to
   three and scrolls for more.
-- **Ranges never overlap.** The controls enforce it.
+- **Ranges never overlap,** as the effect gives each frequency to one band only. The controls enforce it: an edge stops at the neighbor, and a whole range goes past it to the other side, if it fits there.
+- **Each range can be turned off and have a name.** One that is off keeps its place, name and settings, and its band is neutral. So switching it needs no new effect, and it never warns of clipping. A name has up to 24 characters.
+  Each range also has a number that stays with it, wherever it is moved, and that it goes by without a name: "Range 2". A new one gets the lowest number that is free.
 - **Edges are FFT bins.** The effect works on discrete bins, 23.4 Hz wide at 48 kHz and 21.5 Hz at 44.1 kHz for a block of 2048 samples. That
   block needs a `preferredFrameDuration` of **40 ms**: Android's default of 10 ms gives 512 samples and bins of about 90 Hz. Every edge snaps to a bin, and a range is at least one bin
   wide: narrower ones would do nothing.
@@ -169,6 +171,9 @@ of the other app letting go. If the other app takes over an effect of ours that 
 - **The spectrum is our own FFT of `getWaveForm()`, and not `getFft()`.** AOSP's halves its values until they fit 8 bits, so a tone at full scale and one 12 dB below it look the same
   (`docs/dsp-reference.md`). Those are the levels that thresholds are set at.
 - It is drawn on a Compose `Canvas` behind the EQ curve, with each active range's threshold as a line across it.
+- **The knee is a band around the threshold's line,** from where a range begins to turn sound down to where it does so by its whole ratio. In the bar of the range's level, what is held back gets stronger over the same
+  way. With a knee of 0 dB there is only the line.
+- A range has its name in the graph where that fits, and its number otherwise. One that is off is only outlined and dashed, without a level, and cannot be dragged.
 - The horizontal axis is logarithmic, 20 Hz to 20 kHz, and the vertical one in dBFS, by RMS as the thresholds are. The curve is smoothed over time and interpolated over the coarse
   bins at the low end, and peaks are held and fall slowly.
 - **It is captured about 30 times a second and moves at the screen's own rate.** With every picture, the spectrum, its peaks and the ranges' levels go on towards the latest capture: up within
@@ -338,6 +343,11 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - It is in the graph's curve like all equalizers. The points in the graph always are the graphic EQ's, so that no drag there changes another profile by accident.
   - `Undo` takes back an import or `Replace Custom` for all profiles, as those were for all.
   - AutoEq's line in the list and in a profile's summary ends in "with Shared EQ", unless that is flat.
+- **Each range of Band Dynamics folds to one line** with its name, its frequencies, its switch and any warning. A new range is open, and so is one that is alone. What is open stays with its range when that moves.
+  - In the graph a whole range can be dragged past another. It stops at the neighbor, and goes to the other side when that is less than half as far from the finger's place, so about two thirds of the way. The same
+    holds on the way back, so it does not jump to and fro at the border. Where it does not fit, it stays, or goes on to the next gap where it does.
+  - `Move lower` and `Move higher` do the same without a drag, and are off where there is no room.
+  - It keeps its name, settings and number, and the drag goes on with it.
 - **The cards have no help text,** as it would take the height that the controls need. The line below a card's title says what the module is set to, in the list and open: "Off", "Flat", "Above -6 dB". On an open card
   a help button beside the title opens a dialog that says what the module does and then what each control does. Band Dynamics has one for all its ranges. Only warnings, errors and current values are on the card itself.
 - With `Bypass / Off` Tune shows the graph without anything to drag, and leads to the profiles.

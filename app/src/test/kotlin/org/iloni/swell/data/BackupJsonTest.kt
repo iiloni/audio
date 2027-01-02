@@ -48,7 +48,7 @@ class BackupJsonTest {
     fun `everything comes back`() {
         assertEquals(BackupResult.Success(everything), json.decode(text))
         assertEquals(BackupResult.Success(everything), json.decode("\uFEFF$text\n"))
-        assertTrue(text, text.startsWith("{\"schemaVersion\":6,"))
+        assertTrue(text, text.startsWith("{\"schemaVersion\":7,"))
     }
 
     @Test
@@ -94,10 +94,10 @@ class BackupJsonTest {
 
     @Test
     fun `a newer backup says so, whatever else is in it`() {
-        assertEquals(BackupError.NewerVersion(7), errorIn("{\"schemaVersion\":7,\"new\":[{\"a\":null}]}"))
+        assertEquals(BackupError.NewerVersion(8), errorIn("{\"schemaVersion\":8,\"new\":[{\"a\":null}]}"))
         assertEquals(
             BackupError.NewerVersion(9),
-            errorIn(text.replaceFirst("\"schemaVersion\":6", "\"schemaVersion\":9")),
+            errorIn(text.replaceFirst("\"schemaVersion\":7", "\"schemaVersion\":9")),
         )
     }
 
@@ -167,7 +167,7 @@ class BackupJsonTest {
 
     @Test
     fun `a backup from before a setting gets its default`() {
-        val second = withoutCustom(withoutStrength(text)).replaceFirst("\"schemaVersion\":6", "\"schemaVersion\":2")
+        val second = withoutCustom(withoutStrength(text)).replaceFirst("\"schemaVersion\":7", "\"schemaVersion\":2")
         val first = second.replaceFirst("\"schemaVersion\":2", "\"schemaVersion\":1")
         val withoutSpectrum = second.replaceFirst(",\"spectrumNormalized\":true", "")
         val withoutBoth =
@@ -196,14 +196,31 @@ class BackupJsonTest {
             val old =
                 withoutCustom(
                     withoutStrength(shared),
-                ).replaceFirst("\"schemaVersion\":6", "\"schemaVersion\":$it")
+                ).replaceFirst("\"schemaVersion\":7", "\"schemaVersion\":$it")
             assertEquals(BackupResult.Success(Backup(listOf(car))), json.decode(old))
         }
     }
 
+    /** As before version 7, in which a range had no number, name or switch. */
+    private fun withoutNames(text: String): String =
+        text.replace(Regex("\"number\":[0-9]+,\"name\":[^,]*,\"on\":(true|false),"), "").also {
+            assertFalse(it, "\"number\"" in it)
+        }
+
+    @Test
+    fun `a backup from before the names of ranges has them on and without one`() {
+        val sixth = withoutNames(text).replaceFirst("\"schemaVersion\":7", "\"schemaVersion\":6")
+        val car = BackupProfile("Car", tunedWithPlainRanges)
+
+        assertEquals(
+            BackupResult.Success(everything.copy(profiles = listOf(car, everything.profiles[1]))),
+            json.decode(sixth),
+        )
+    }
+
     /** As before version 6, which has the Shared EQ. */
     private fun withoutSharedEq(text: String): String =
-        text.replace("\"sharedEq\":null,", "").also {
+        withoutNames(text).replace("\"sharedEq\":null,", "").also {
             assertFalse(it, "sharedEq" in it)
         }
 
@@ -218,7 +235,7 @@ class BackupJsonTest {
 
     @Test
     fun `a backup from before the strength applies its curves in full`() {
-        val fourth = withoutStrength(text).replaceFirst("\"schemaVersion\":6", "\"schemaVersion\":4")
+        val fourth = withoutStrength(text).replaceFirst("\"schemaVersion\":7", "\"schemaVersion\":4")
         val car = BackupProfile("Car", tunedAtFullStrength)
 
         assertEquals(
@@ -246,7 +263,7 @@ class BackupJsonTest {
                     JsonObject(old + ("settings" to JsonObject(settings + ("legacyMode" to JsonPrimitive(false)))))
                 },
             )
-        val later = BackupJson(StoredFormat(List(5) { FormatUpgrade() } + upgrade))
+        val later = BackupJson(StoredFormat(List(6) { FormatUpgrade() } + upgrade))
         val backup = (later.decode(text) as BackupResult.Success).backup
 
         assertEquals(listOf(200f, 200f), backup.profiles.map { it.settings.bassTuner.cutoffHz })

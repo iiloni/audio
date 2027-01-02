@@ -119,6 +119,7 @@ data class BandDynamicsSettings(
         require(ranges.zipWithNext().all { (a, b) -> a.highHz <= b.lowHz }) {
             "Ranges must be in ascending order without overlapping"
         }
+        require(ranges.distinctBy { it.number }.size == ranges.size) { "Two ranges have the same number" }
     }
 }
 
@@ -127,14 +128,25 @@ data class DynamicsRange(
     val lowHz: Float,
     val highHz: Float,
     val dynamics: RangeDynamics = DynamicsPreset.SOFT_LIMITER.dynamics,
+    /** Tells it apart from the others, and stays when it is moved past them: the order says nothing about it. */
+    val number: Int = 1,
+    /** What the user calls it. Without a name it goes by its [number]. */
+    val name: String? = null,
+    /** While it is off, its sound passes unchanged. */
+    val isOn: Boolean = true,
 ) {
     init {
+        require(number >= 1) { "Invalid range number: $number" }
+        require(name == null || isPlainName(name, MAX_NAME_LENGTH)) { "Invalid range name" }
         require(lowHz in EDGE_RANGE_HZ && highHz in EDGE_RANGE_HZ) { "Edges out of range: $lowHz to $highHz Hz" }
         require(lowHz < highHz) { "Invalid range: $lowHz to $highHz Hz" }
     }
 
     companion object {
         val EDGE_RANGE_HZ = 20f..20_000f
+
+        /** Enough for a few words, and short enough for a line on a phone. */
+        const val MAX_NAME_LENGTH = 24
     }
 }
 

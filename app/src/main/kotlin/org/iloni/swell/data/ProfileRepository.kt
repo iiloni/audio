@@ -3,6 +3,7 @@ package org.iloni.swell.data
 import kotlinx.coroutines.flow.Flow
 import org.iloni.swell.dsp.GraphicEqSettings
 import org.iloni.swell.dsp.ProcessingSettings
+import org.iloni.swell.dsp.isPlainName
 import org.iloni.swell.routing.Connection
 
 @JvmInline
@@ -25,13 +26,7 @@ data class Profile(
     companion object {
         const val MAX_NAME_LENGTH = 60
 
-        fun isValidName(name: String): Boolean =
-            name.isNotBlank() &&
-                name == name.trim() &&
-                name.length <= MAX_NAME_LENGTH &&
-                name.none(Char::isISOControl) &&
-                // Half an emoji would be stored as something else.
-                name == name.encodeToByteArray().decodeToString()
+        fun isValidName(name: String): Boolean = isPlainName(name, MAX_NAME_LENGTH)
     }
 }
 

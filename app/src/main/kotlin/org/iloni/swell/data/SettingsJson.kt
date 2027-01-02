@@ -124,6 +124,8 @@ internal class StoredFormat(
                 FormatUpgrade(settings = ::withFullStrength),
                 // 6: the Shared EQ, which profiles have nothing of.
                 FormatUpgrade(backup = { JsonObject(it + (SHARED_EQ to JsonNull)) }),
+                // 7: a number, a name and a switch for each range.
+                FormatUpgrade(settings = ::withNumberedRanges),
             )
 
         /** The presets of version 3, which had only gains. These stay as they are when a preset gets others. */
@@ -150,6 +152,23 @@ internal class StoredFormat(
         private fun withFullStrength(old: JsonObject): JsonObject {
             val autoEq = old["autoEq"] as? JsonObject ?: return old
             return JsonObject(old + ("autoEq" to JsonObject(autoEq + ("strengthPercent" to JsonPrimitive(100)))))
+        }
+
+        /** Until version 6 a range was known by its place, had no name and was always on. */
+        private fun withNumberedRanges(old: JsonObject): JsonObject {
+            val dynamics = old["bandDynamics"] as? JsonObject ?: return old
+            val stored = dynamics["ranges"] as? JsonArray ?: return old
+            val ranges =
+                stored.mapIndexed { index, range ->
+                    val added =
+                        mapOf(
+                            "number" to JsonPrimitive(index + 1),
+                            "name" to JsonNull,
+                            "on" to JsonPrimitive(true),
+                        )
+                    if (range is JsonObject) JsonObject(range + added) else range
+                }
+            return JsonObject(old + ("bandDynamics" to JsonObject(dynamics + ("ranges" to JsonArray(ranges)))))
         }
 
         /** An older backup gets [value], the default, for a setting it does not know. */
@@ -291,6 +310,9 @@ internal class BandDynamicsDto(
 
 @Serializable
 internal class RangeDto(
+    private val number: Int,
+    private val name: String?,
+    private val on: Boolean,
     private val lowHz: Float,
     private val highHz: Float,
     private val thresholdDb: Float,
@@ -315,12 +337,18 @@ internal class RangeDto(
                     preGainDb = preGainDb,
                     postGainDb = postGainDb,
                 ),
+            number = number,
+            name = name,
+            isOn = on,
         )
 
     companion object {
         fun of(range: DynamicsRange) =
             with(range.dynamics) {
                 RangeDto(
+                    number = range.number,
+                    name = range.name,
+                    on = range.isOn,
                     lowHz = range.lowHz,
                     highHz = range.highHz,
                     thresholdDb = thresholdDb,

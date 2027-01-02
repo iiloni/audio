@@ -45,8 +45,8 @@ internal fun GraphLayout.handleAt(
             if (!settings.bandDynamics.isOn) return null
             when (val handle = scale.rangeHandleAt(at.x, isVertical, settings.bandDynamics, reach)) {
                 is GraphHandle.Threshold -> {
-                    val dynamics = settings.bandDynamics.ranges[handle.range].dynamics
-                    handle.takeIf { isNear(scale.levelY(dynamics.thresholdDb)) }
+                    val range = settings.bandDynamics.range(handle.range)
+                    handle.takeIf { range != null && isNear(scale.levelY(range.dynamics.thresholdDb)) }
                 }
 
                 else -> {
@@ -69,36 +69,54 @@ internal fun dragged(
     by: Offset,
     scale: GraphScale,
     began: ProcessingSettings = start,
-): (ProcessingSettings) -> ProcessingSettings {
-    if (handle is GraphHandle.EqBand) {
-        val startDb = start.graphicEq.gainsDb[handle.index]
-        val gainDb = ValueSpec.EqBand.roundInDrag(startDb + scale.gainsOver(by.y), startDb)
-        return { it.copy(graphicEq = it.graphicEq.withBand(handle.index, gainDb, began.graphicEq)) }
+): (ProcessingSettings) -> ProcessingSettings =
+    when (handle) {
+        is GraphHandle.EqBand -> draggedBand(start, handle, by, scale, began)
+        is GraphHandle.OfRange -> draggedRange(start, handle, by, scale)
     }
-    val ranges = start.bandDynamics.dragged(handle, by, scale).ranges
-    return { it.copy(bandDynamics = it.bandDynamics.copy(ranges = ranges)) }
-}
 
-private fun BandDynamicsSettings.dragged(
-    handle: GraphHandle,
+private fun draggedBand(
+    start: ProcessingSettings,
+    handle: GraphHandle.EqBand,
     by: Offset,
     scale: GraphScale,
-): BandDynamicsSettings =
-    when (handle) {
-        is GraphHandle.EqBand -> {
-            this
-        }
+    began: ProcessingSettings,
+): (ProcessingSettings) -> ProcessingSettings {
+    val startDb = start.graphicEq.gainsDb[handle.index]
+    val gainDb = ValueSpec.EqBand.roundInDrag(startDb + scale.gainsOver(by.y), startDb)
+    return { it.copy(graphicEq = it.graphicEq.withBand(handle.index, gainDb, began.graphicEq)) }
+}
 
+private fun draggedRange(
+    start: ProcessingSettings,
+    handle: GraphHandle.OfRange,
+    by: Offset,
+    scale: GraphScale,
+): (ProcessingSettings) -> ProcessingSettings =
+    {
+        // Which side of a neighbor the range is on also depends on where it is now.
+        val ranges = start.bandDynamics.dragged(handle, by, scale, now = it.bandDynamics).ranges
+        it.copy(bandDynamics = it.bandDynamics.copy(ranges = ranges))
+    }
+
+private fun BandDynamicsSettings.dragged(
+    handle: GraphHandle.OfRange,
+    by: Offset,
+    scale: GraphScale,
+    now: BandDynamicsSettings,
+): BandDynamicsSettings {
+    val range = range(handle.range) ?: return this
+    return when (handle) {
         is GraphHandle.LowEdge -> {
-            withLow(handle.range, ValueSpec.Edge.round(ranges[handle.range].lowHz * scale.factorOver(by.x)))
+            withLow(handle.range, ValueSpec.Edge.round(range.lowHz * scale.factorOver(by.x)))
         }
 
         is GraphHandle.HighEdge -> {
-            withHigh(handle.range, ValueSpec.Edge.round(ranges[handle.range].highHz * scale.factorOver(by.x)))
+            withHigh(handle.range, ValueSpec.Edge.round(range.highHz * scale.factorOver(by.x)))
         }
 
         is GraphHandle.WholeRange -> {
-            movedBy(handle.range, scale.factorOver(by.x))
+            movedBy(handle.range, scale.factorOver(by.x), now)
         }
 
         is GraphHandle.Threshold -> {
@@ -107,6 +125,7 @@ private fun BandDynamicsSettings.dragged(
             }
         }
     }
+}
 
 /** What a drag needs to know, as it is when the finger goes down. */
 internal class GraphDrags(
@@ -168,7 +187,10 @@ internal suspend fun PointerInputScope.detectGraphDrags(current: () -> GraphDrag
     }
 
 private fun ProcessingSettings.hasRangesLike(other: ProcessingSettings) =
-    bandDynamics.ranges.size == other.bandDynamics.ranges.size
+    bandDynamics.ranges.map { it.number }.toSet() ==
+        other.bandDynamics.ranges
+            .map { it.number }
+            .toSet()
 
 /** Half a touch target. */
 private val REACH = 24.dp

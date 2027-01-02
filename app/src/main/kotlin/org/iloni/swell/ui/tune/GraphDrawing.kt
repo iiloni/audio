@@ -5,6 +5,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
@@ -18,6 +19,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -29,6 +31,9 @@ import org.iloni.swell.R
 import org.iloni.swell.dsp.BandDynamicsSettings
 import org.iloni.swell.dsp.DynamicsRange
 import org.iloni.swell.dsp.GraphicEqSettings
+import org.iloni.swell.dsp.RangeDynamics
+import org.iloni.swell.dsp.kneeEndDb
+import org.iloni.swell.dsp.kneeStartDb
 import org.iloni.swell.visualizer.SpectrumPoints
 import kotlin.math.sqrt
 
@@ -103,7 +108,7 @@ internal fun rememberGraphStyle(): GraphStyle {
         gainUnit = stringResource(R.string.graph_gain_unit),
         gainLabel = { gainDb -> String.format(locale, if (gainDb == 0f) "%.0f" else "%+.0f", gainDb) },
         // All labels at once: they are drawn again with every frame of the spectrum.
-        measurer = rememberTextMeasurer(cacheSize = 40),
+        measurer = rememberTextMeasurer(cacheSize = 80),
         density = LocalDensity.current,
     )
 }
@@ -159,9 +164,9 @@ private fun GraphHandle.x(
     dynamics: BandDynamicsSettings?,
 ): Float {
     fun ofRange(
-        index: Int,
+        number: Int,
         hz: (DynamicsRange) -> Float,
-    ) = dynamics?.ranges?.getOrNull(index)?.let { scale.x(hz(it).toDouble()) } ?: 0f
+    ) = dynamics?.range(number)?.let { scale.x(hz(it).toDouble()) } ?: 0f
     return when (this) {
         is GraphHandle.EqBand -> scale.x(GraphicEqSettings.CENTERS_HZ[index].toDouble())
         is GraphHandle.LowEdge -> ofRange(range) { it.lowHz }
@@ -268,8 +273,9 @@ private fun DrawScope.drawBands(
 }
 
 /**
- * Each range as a column with its number, its threshold as a line, and its level now as a bar. The part of the bar above the
- * line is what the range holds back.
+ * Each range as a column with its name or number, its threshold as a line with the knee around it, and its level now as a bar.
+ * The stronger part of the bar is what the range holds back: it begins with the knee and has its full strength where that ends.
+ * A range that is off is only outlined, and dashed.
  */
 private fun DrawScope.drawRanges(
     style: GraphStyle,
@@ -281,15 +287,60 @@ private fun DrawScope.drawRanges(
 ) = dynamics.ranges.forEachIndexed { index, range ->
     val left = scale.x(range.lowHz.toDouble())
     val width = scale.x(range.highHz.toDouble()) - left
-    val thresholdY = scale.levelY(range.dynamics.thresholdDb)
+    if (range.isOn) {
+        drawRange(style, scale, range.dynamics, left, width, isActive, levelsDb.getOrNull(index))
+    } else {
+        drawRangeThatIsOff(style, scale, range.dynamics, left, width, isActive)
+    }
+    if (isActive) {
+        val color = if (range.isOn) style.range else style.text
+        val label = rangeLabel(style, range, width)
+        drawText(label, color, Offset(left + (width - label.size.width) / 2, 2.dp.toPx()))
+    }
+}
+
+/** The name, smaller if that makes it fit, or the number where there is no room for it. */
+private fun DrawScope.rangeLabel(
+    style: GraphStyle,
+    range: DynamicsRange,
+    width: Float,
+): TextLayoutResult {
+    val room = width - 2 * LABEL_GAP.toPx()
+    return range.name?.let { name ->
+        listOf(style.strong, style.small)
+            .map { style.measurer.measure(name, it, softWrap = false) }
+            .find { it.size.width <= room }
+    } ?: style.measurer.measure(range.number.toString(), style.strong)
+}
+
+private fun DrawScope.drawRange(
+    style: GraphStyle,
+    scale: GraphScale,
+    dynamics: RangeDynamics,
+    left: Float,
+    width: Float,
+    isActive: Boolean,
+    levelDb: Float?,
+) {
+    val thresholdY = scale.levelY(dynamics.thresholdDb)
     drawRect(style.range.copy(alpha = if (isActive) 0.16f else 0.08f), Offset(left, 0f), Size(width, scale.height))
-    levelsDb.getOrNull(index)?.let { levelDb ->
+    val kneeStartY = scale.levelY(dynamics.kneeStartDb)
+    val kneeEndY = scale.levelY(dynamics.kneeEndDb)
+    if (levelDb != null) {
         val levelY = scale.levelY(levelDb).coerceIn(0f, scale.height)
         drawRect(style.range.copy(alpha = 0.2f), Offset(left, levelY), Size(width, scale.height - levelY))
-        if (levelY < thresholdY) {
-            drawRect(style.range.copy(alpha = 0.45f), Offset(left, levelY), Size(width, thresholdY - levelY))
+        if (levelY < kneeStartY) {
+            val held = style.range.copy(alpha = 0.45f)
+            val from = Offset(left, levelY)
+            val size = Size(width, kneeStartY.coerceAtMost(scale.height) - levelY)
+            if (dynamics.kneeDb == 0f) {
+                drawRect(held, from, size)
+            } else {
+                drawRect(Brush.verticalGradient(listOf(held, held.copy(alpha = 0f)), kneeEndY, kneeStartY), from, size)
+            }
         }
     }
+    if (dynamics.kneeDb > 0) drawKnee(style, scale, left, width, kneeEndY, kneeStartY, isActive)
     val line = if (isActive) 3.dp.toPx() else 2.dp.toPx()
     drawLine(style.range, Offset(left, thresholdY), Offset(left + width, thresholdY), line)
     if (isActive) {
@@ -298,9 +349,46 @@ private fun DrawScope.drawRanges(
             drawGrip(style, Offset(x, scale.height / 2), Size(4.dp.toPx(), 28.dp.toPx()))
         }
         drawGrip(style, Offset(left + width / 2, thresholdY), Size(28.dp.toPx().coerceAtMost(width), 8.dp.toPx()))
-        val number = style.measurer.measure((index + 1).toString(), style.strong)
-        drawText(number, style.range, Offset(left + (width - number.size.width) / 2, 2.dp.toPx()))
     }
+}
+
+/** A band around the threshold, with a thin line where it begins and where it ends unless that is beyond the graph. */
+private fun DrawScope.drawKnee(
+    style: GraphStyle,
+    scale: GraphScale,
+    left: Float,
+    width: Float,
+    top: Float,
+    bottom: Float,
+    isActive: Boolean,
+) {
+    val shownTop = top.coerceAtLeast(0f)
+    val shownBottom = bottom.coerceAtMost(scale.height)
+    val fill = style.range.copy(alpha = if (isActive) 0.16f else 0.08f)
+    drawRect(fill, Offset(left, shownTop), Size(width, shownBottom - shownTop))
+    listOf(top, bottom).filter { it in 0f..scale.height }.forEach { y ->
+        val color = style.range.copy(alpha = if (isActive) 0.8f else 0.5f)
+        drawLine(color, Offset(left, y), Offset(left + width, y), 1.dp.toPx())
+    }
+}
+
+private fun DrawScope.drawRangeThatIsOff(
+    style: GraphStyle,
+    scale: GraphScale,
+    dynamics: RangeDynamics,
+    left: Float,
+    width: Float,
+    isActive: Boolean,
+) {
+    val color = style.text.copy(alpha = if (isActive) 0.7f else 0.4f)
+    val dash = 4.dp.toPx()
+    val dashes = PathEffect.dashPathEffect(floatArrayOf(dash, dash))
+    val thresholdY = scale.levelY(dynamics.thresholdDb)
+    listOf(
+        Offset(left, 0f) to Offset(left, scale.height),
+        Offset(left + width, 0f) to Offset(left + width, scale.height),
+        Offset(left, thresholdY) to Offset(left + width, thresholdY),
+    ).forEach { (from, to) -> drawLine(color, from, to, 1.dp.toPx(), pathEffect = dashes) }
 }
 
 private fun DrawScope.drawGrip(

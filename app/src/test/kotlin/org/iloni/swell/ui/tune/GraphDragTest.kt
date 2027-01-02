@@ -70,17 +70,17 @@ class GraphDragTest {
 
     @Test
     fun `a range is held by an edge, as a whole, or by its threshold`() {
-        assertEquals(GraphHandle.LowEdge(1), handleAt(950.0, isVertical = false))
-        assertEquals(GraphHandle.LowEdge(1), handleAt(1_100.0, isVertical = false))
-        assertEquals(GraphHandle.WholeRange(1), handleAt(2_800.0, isVertical = false))
-        assertEquals(GraphHandle.HighEdge(1), handleAt(9_000.0, isVertical = false))
-        assertEquals(GraphHandle.Threshold(1), handleAt(950.0, isVertical = true))
+        assertEquals(GraphHandle.LowEdge(2), handleAt(950.0, isVertical = false))
+        assertEquals(GraphHandle.LowEdge(2), handleAt(1_100.0, isVertical = false))
+        assertEquals(GraphHandle.WholeRange(2), handleAt(2_800.0, isVertical = false))
+        assertEquals(GraphHandle.HighEdge(2), handleAt(9_000.0, isVertical = false))
+        assertEquals(GraphHandle.Threshold(2), handleAt(950.0, isVertical = true))
         assertNull(handleAt(330.0, isVertical = true))
     }
 
     @Test
     fun `a narrow range can still be moved as a whole`() {
-        assertEquals(GraphHandle.WholeRange(0), handleAt(95.0, isVertical = false))
+        assertEquals(GraphHandle.WholeRange(1), handleAt(95.0, isVertical = false))
     }
 
     @Test
@@ -130,7 +130,7 @@ class GraphDragTest {
     fun `a drag changes nothing that something else has changed meanwhile`() {
         val meanwhile = settings.copy(bassTuner = BassTunerSettings(gainDb = 6f))
         val band = dragged(settings, GraphHandle.EqBand(3), Offset(0f, -60f), scale)
-        val threshold = dragged(settings, GraphHandle.Threshold(0), Offset(0f, 50f), scale)
+        val threshold = dragged(settings, GraphHandle.Threshold(1), Offset(0f, 50f), scale)
 
         assertEquals(6f, band(meanwhile).bassTuner.gainDb)
         assertEquals(meanwhile.graphicEq, threshold(meanwhile).graphicEq)
@@ -146,11 +146,35 @@ class GraphDragTest {
 
         // An octave is a tenth of the width, to a hair.
         val octave = Offset(300f * 0.30103f / 3, 0f)
-        assertEquals(500f, after(GraphHandle.LowEdge(1), -octave).lowHz)
-        assertEquals(16_000f, after(GraphHandle.HighEdge(1), octave).highHz)
-        val moved = after(GraphHandle.WholeRange(1), octave)
+        assertEquals(500f, after(GraphHandle.LowEdge(2), -octave).lowHz)
+        assertEquals(16_000f, after(GraphHandle.HighEdge(2), octave).highHz)
+        val moved = after(GraphHandle.WholeRange(2), octave)
         assertTrue("$moved", moved.lowHz == 2_000f && moved.highHz == 16_000f)
-        assertEquals(-28f, after(GraphHandle.Threshold(1), Offset(0f, 50f)).dynamics.thresholdDb)
+        assertEquals(-28f, after(GraphHandle.Threshold(2), Offset(0f, 50f)).dynamics.thresholdDb)
+    }
+
+    @Test
+    fun `a drag stays with its range when that goes past another`() {
+        val named = settings.copy(bandDynamics = settings.bandDynamics.withName(1, "Kick"))
+        val handle = GraphHandle.WholeRange(1)
+        val past = Offset(scale.x(8_000.0) - scale.x(60.0), 0f)
+        val moved = dragged(named, handle, past, scale)(named)
+
+        assertEquals(listOf(2, 1), moved.bandDynamics.ranges.map { it.number })
+        assertEquals("Kick", moved.bandDynamics.ranges[1].name)
+        assertEquals(8_000f, moved.bandDynamics.ranges[1].lowHz)
+        // The graph has moved meanwhile, and the drag goes on from where the range is now.
+        val down = dragged(moved, handle, Offset(-3f, 0f), scale, began = named)(moved)
+        assertEquals(listOf(2, 1), down.bandDynamics.ranges.map { it.number })
+        assertEquals(named, dragged(named, handle, Offset.Zero, scale)(moved))
+    }
+
+    @Test
+    fun `a range that is off cannot be dragged, and leaves the finger to the one beside it`() {
+        val off = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150), range(150, 400)).withRangeOn(1, false))
+
+        assertNull(handleAt(70.0, isVertical = true, settings = off))
+        assertEquals(GraphHandle.LowEdge(2), handleAt(140.0, isVertical = false, settings = off))
     }
 
     private companion object {

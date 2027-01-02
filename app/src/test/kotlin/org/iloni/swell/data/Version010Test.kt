@@ -15,7 +15,7 @@ import org.junit.runner.RunWith
 
 /**
  * Reads what Swell 0.1.0 wrote, the first version that was released. The files in `resources/0.1.0` were made by its own code,
- * from [tuned] and from gains of the user's own. Never make them again: they stand for what is on the users' devices.
+ * from [tunedWithPlainRanges] and from gains of the user's own. Never make them again: they stand for what is on the users' devices.
  */
 @RunWith(AndroidJUnit4::class)
 class Version010Test {
@@ -36,7 +36,7 @@ class Version010Test {
             val library = repository.library.first()
 
             assertEquals(
-                mapOf("Car" to tuned, "My profile" to ProcessingSettings(), "Own" to own),
+                mapOf("Car" to tunedWithPlainRanges, "My profile" to ProcessingSettings(), "Own" to own),
                 library.profiles.associate { it.name to it.settings },
             )
             assertEquals(emptyList<String>(), library.unreadable)
@@ -53,12 +53,12 @@ class Version010Test {
     @Test
     fun `its backups and shared profiles import`() {
         val everything = backup("backup.json")
-        val expected = mapOf("Car" to tuned, "My profile" to ProcessingSettings(), "Own" to own)
+        val expected = mapOf("Car" to tunedWithPlainRanges, "My profile" to ProcessingSettings(), "Own" to own)
         assertEquals(expected, everything.profiles.associate { it.name to it.settings })
         assertEquals(BackupSettings("Car", settings), everything.settings)
         assertEquals(3, everything.bindings.size)
         assertEquals(null, everything.sharedEq)
 
-        assertEquals(Backup(listOf(BackupProfile("Car", tuned))), backup("profile.json"))
+        assertEquals(Backup(listOf(BackupProfile("Car", tunedWithPlainRanges))), backup("profile.json"))
     }
 }

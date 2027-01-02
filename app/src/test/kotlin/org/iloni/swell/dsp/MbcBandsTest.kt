@@ -81,6 +81,15 @@ class MbcBandsTest {
     }
 
     @Test
+    fun `a range that is off is neutral, and the bands stay the same`() {
+        val settings = dynamicsOf(range(60, 150), range(150, 400), range(2_000, 4_000))
+        val off = settings.copy(ranges = settings.ranges.map { if (it.number == 2) it.copy(isOn = false) else it })
+
+        assertEquals(bandsOf(settings).map { it.first }, bandsOf(off).map { it.first })
+        assertEquals(listOf(bandsOf(settings).active()[0], bandsOf(settings).active()[2]), bandsOf(off).active())
+    }
+
+    @Test
     fun `ranges that touch share an edge without gap or overlap`() {
         val active = bandsOf(dynamicsOf(range(60, 150), range(150, 400), range(400, 1_000))).active()
 
