@@ -47,25 +47,30 @@ enum class GraphMode { Equalizer, Dynamics }
 
 /** Something in the graph that a finger can hold. */
 sealed interface GraphHandle {
+    /** Of a range, by its number. So a drag stays with its range when that goes past another. */
+    sealed interface OfRange : GraphHandle {
+        val range: Int
+    }
+
     data class EqBand(
         val index: Int,
     ) : GraphHandle
 
     data class LowEdge(
-        val range: Int,
-    ) : GraphHandle
+        override val range: Int,
+    ) : OfRange
 
     data class HighEdge(
-        val range: Int,
-    ) : GraphHandle
+        override val range: Int,
+    ) : OfRange
 
     data class WholeRange(
-        val range: Int,
-    ) : GraphHandle
+        override val range: Int,
+    ) : OfRange
 
     data class Threshold(
-        val range: Int,
-    ) : GraphHandle
+        override val range: Int,
+    ) : OfRange
 }
 
 /** The band of the graphic equalizer whose column [x] is in. */
@@ -76,7 +81,7 @@ fun GraphScale.eqBandAt(x: Float): GraphHandle.EqBand =
 
 /**
  * What a finger that goes down at [x] holds once it moves: the threshold if that is up or down, and otherwise the edge it is
- * near, or the whole range. Null if it is further than [reach] from every range.
+ * near, or the whole range. Null if it is further than [reach] from every range that is on.
  */
 fun GraphScale.rangeHandleAt(
     x: Float,
@@ -84,9 +89,11 @@ fun GraphScale.rangeHandleAt(
     settings: BandDynamicsSettings,
     reach: Float,
 ): GraphHandle? {
-    val spans = settings.ranges.map { x(it.lowHz.toDouble())..x(it.highHz.toDouble()) }
-    val range = spans.indices.minByOrNull { spans[it].distanceTo(x) } ?: return null
-    val span = spans[range]
+    val ranges = settings.ranges.filter { it.isOn }
+    val spans = ranges.map { x(it.lowHz.toDouble())..x(it.highHz.toDouble()) }
+    val closest = spans.indices.minByOrNull { spans[it].distanceTo(x) } ?: return null
+    val span = spans[closest]
+    val range = ranges[closest].number
     if (span.distanceTo(x) > reach) return null
     if (isVertical) return GraphHandle.Threshold(range)
     // At least the middle half of a narrow range is left for moving all of it.

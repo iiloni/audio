@@ -58,8 +58,8 @@ fun ProcessingSettings.summary(resources: Resources): List<SummaryLine> =
                 resources.getString(R.string.summary_below, gainDb(bassTuner.gainDb), bassTuner.cutoffHz),
             )
         }
-        if (bandDynamics.isOn && bandDynamics.ranges.isNotEmpty()) {
-            val count = bandDynamics.ranges.size
+        val count = bandDynamics.ranges.count { it.isOn }
+        if (bandDynamics.isOn && count > 0) {
             line(R.string.summary_dynamics, resources.getQuantityString(R.plurals.summary_ranges, count, count))
         }
         if (limiter.isOn) {

@@ -116,7 +116,7 @@ class ProfilesStateTest {
                 "AutoEq: Sony WF-1000XM4, 65%",
                 "Graphic EQ: Vocal boost, edited",
                 "Bass Tuner: +4.4 dB below 111 Hz",
-                "Band Dynamics: 2 ranges",
+                "Band Dynamics: 1 range",
             ),
             on.summary(resources).take(4).map { "${it.module}: ${it.value}" },
         )

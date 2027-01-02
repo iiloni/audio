@@ -26,6 +26,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.assertTouchHeightIsEqualTo
 import androidx.compose.ui.test.assertTouchWidthIsEqualTo
 import androidx.compose.ui.test.assertWidthIsAtLeast
+import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.hasAnyAncestor
@@ -620,7 +621,7 @@ class TuneScreenTest {
         button("Advanced").performScrollTo().performClick()
         slider("Range 1, Attack").performScrollTo().assert(says("5 ms"))
 
-        compose.onNodeWithContentDescription("Remove range 1").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Range 1, Remove").performScrollTo().performClick()
         assertEquals(BandDynamicsSettings(), settings.bandDynamics)
     }
 
@@ -653,22 +654,100 @@ class TuneScreenTest {
         compose.onNodeWithText("can be up to", substring = true).assertDoesNotExist()
     }
 
+    private fun heading(range: String) = compose.onNode(hasText(range) and hasClickAction())
+
+    private fun action(
+        range: String,
+        name: String,
+    ) = compose.onNode(hasContentDescription("$range, $name") and hasClickAction())
+
     @Test
-    fun `advanced controls stay with their range when another is added or removed`() {
+    fun `ranges are folded to their name and frequencies, and what is open stays with its range`() {
+        val two = dynamicsOf(range(60, 150), range(2_000, 4_000)).withName(2, "Snare")
+        settings = ProcessingSettings(bandDynamics = two)
+        show()
+        open("Band Dynamics")
+        heading("Snare").performScrollTo().assert(hasText("2 kHz to 4 kHz")).assertHeightIsAtLeast(48.dp)
+        slider("Snare, From").assertDoesNotExist()
+
+        heading("Snare").performClick()
+        button("Advanced").performScrollTo().performClick()
+        slider("Snare, Attack").assertExists()
+        slider("Range 1, From").assertDoesNotExist()
+
+        button("Add range").performScrollTo().performClick()
+        slider("Range 3, From").assertExists()
+        slider("Snare, Attack").assertExists()
+
+        action("Snare", "Move lower").performScrollTo().performClick()
+        assertEquals(
+            listOf(1, 2, 3),
+            settings.bandDynamics.ranges.map { it.number },
+        )
+        slider("Snare, Attack").assertExists()
+
+        action("Range 3", "Remove").performScrollTo().performClick()
+        slider("Snare, Attack").assertExists()
+        slider("Range 1, From").assertDoesNotExist()
+    }
+
+    @Test
+    fun `a range is moved without a drag where there is room`() {
         settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150), range(2_000, 4_000)))
         show()
         open("Band Dynamics")
-        compose.onAllNodes(hasText("Advanced") and hasClickAction())[1].performScrollTo().performClick()
-        slider("Range 2, Attack").assertExists()
+        heading("Range 1").performScrollTo().performClick()
+        action("Range 1", "Move lower").assertIsNotEnabled()
+        action("Range 1", "Move higher").performScrollTo().performClick()
 
-        button("Add range").performScrollTo().performClick()
-        assertEquals(2_000f, settings.bandDynamics.ranges[2].lowHz)
-        slider("Range 3, Attack").assertExists()
-        slider("Range 2, Attack").assertDoesNotExist()
+        assertEquals(listOf(2, 1), settings.bandDynamics.ranges.map { it.number })
+        assertEquals(1, stored)
+        action("Range 1", "Move higher").assertIsNotEnabled()
+        action("Range 1", "Move lower").assertIsEnabled()
+    }
 
-        compose.onNodeWithContentDescription("Remove range 1").performScrollTo().performClick()
-        slider("Range 2, Attack").assertExists()
-        slider("Range 1, Attack").assertDoesNotExist()
+    @Test
+    fun `a range that is off says so, keeps its settings and does not warn`() {
+        val loud = RangeDynamics(thresholdDb = -10f, ratio = 1f, attackMs = 1f, releaseMs = 100f, postGainDb = 6f)
+        settings = ProcessingSettings(bandDynamics = dynamicsOf(range(60, 150, loud), range(2_000, 4_000)))
+        show()
+        open("Band Dynamics")
+        val warnings = compose.onAllNodes(hasText("can be up to", substring = true))
+        assertTrue("also while it is folded", warnings.fetchSemanticsNodes().indices.any { warnings[it].isDisplayed() })
+
+        switchOf("Range 1")
+            .performScrollTo()
+            .assertIsOn()
+            .performClick()
+            .assertIsOff()
+
+        heading("Range 1").assert(hasText("60 Hz to 150 Hz, off"))
+        title("Band Dynamics").assert(hasText("1 of 2 ranges on"))
+        compose.onNodeWithText("can be up to", substring = true).assertDoesNotExist()
+        assertEquals(loud, settings.bandDynamics.range(1)!!.dynamics)
+        heading("Range 1").performClick()
+        button("Hard limiter").performScrollTo().assertIsNotEnabled()
+        action("Range 1", "Remove").assertIsEnabled()
+    }
+
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun `the graph draws names, knees and a range that is off, also where there is little room`() {
+        val soft = DynamicsPreset.SOFT_LIMITER.dynamics
+        val high = soft.copy(thresholdDb = -1f, kneeDb = 24f)
+        val ranges = dynamicsOf(range(60, 68, high), range(200, 4_000, soft), range(5_000, 9_000, soft))
+        settings =
+            ProcessingSettings(bandDynamics = ranges.withName(1, "Kick").withName(2, "Snare").withRangeOn(3, false))
+        frame = frameOf(SpectrumTap.Player)
+        show()
+        button("Dynamics").performClick()
+
+        graph.captureToImage()
+        compose
+            .onNodeWithContentDescription(
+                "Kick: 60 Hz to 68 Hz, above -1.0 dB, Snare: 200 Hz to 4 kHz, above -18.0 dB, 5 kHz to 9 kHz, off.",
+                substring = true,
+            ).assertExists()
     }
 
     private fun help(module: String) = compose.onNodeWithContentDescription("Help for $module")

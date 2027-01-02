@@ -264,17 +264,8 @@ private fun heldLabel(
     handle: GraphHandle,
     settings: ProcessingSettings?,
 ): String? {
-    val ranges = settings?.bandDynamics?.ranges ?: return null
-
-    @Composable
-    fun edges(index: Int) =
-        ranges.getOrNull(index)?.let {
-            stringResource(
-                R.string.graph_range_value,
-                ValueUnit.Frequency.format(it.lowHz),
-                ValueUnit.Frequency.format(it.highHz),
-            )
-        }
+    if (settings == null) return null
+    val range = (handle as? GraphHandle.OfRange)?.let { settings.bandDynamics.range(it.range) }
     return when (handle) {
         is GraphHandle.EqBand -> {
             stringResource(
@@ -284,20 +275,12 @@ private fun heldLabel(
             )
         }
 
-        is GraphHandle.LowEdge -> {
-            edges(handle.range)
-        }
-
-        is GraphHandle.HighEdge -> {
-            edges(handle.range)
-        }
-
-        is GraphHandle.WholeRange -> {
-            edges(handle.range)
-        }
-
         is GraphHandle.Threshold -> {
-            ranges.getOrNull(handle.range)?.let { ValueUnit.Level.format(it.dynamics.thresholdDb) }
+            range?.let { ValueUnit.Level.format(it.dynamics.thresholdDb) }
+        }
+
+        is GraphHandle.LowEdge, is GraphHandle.HighEdge, is GraphHandle.WholeRange -> {
+            range?.edges()
         }
     }
 }
@@ -321,13 +304,19 @@ private fun graphDescription(
             .orEmpty()
     if (ranges.isEmpty()) return curve
     val list =
-        ranges.map {
-            stringResource(
-                R.string.graph_description_range,
-                ValueUnit.Frequency.format(it.lowHz),
-                ValueUnit.Frequency.format(it.highHz),
-                ValueUnit.Level.format(it.dynamics.thresholdDb),
-            )
+        ranges.map { range ->
+            val text =
+                if (range.isOn) {
+                    stringResource(
+                        R.string.graph_description_range,
+                        ValueUnit.Frequency.format(range.lowHz),
+                        ValueUnit.Frequency.format(range.highHz),
+                        ValueUnit.Level.format(range.dynamics.thresholdDb),
+                    )
+                } else {
+                    stringResource(R.string.range_state_off, range.edges())
+                }
+            range.name?.let { stringResource(R.string.graph_band_value, it, text) } ?: text
         }
     return stringResource(R.string.graph_description_ranges, curve, list.joinToString())
 }

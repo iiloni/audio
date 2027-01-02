@@ -41,11 +41,13 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import org.iloni.swell.R
+import org.iloni.swell.data.Profile
 import org.iloni.swell.data.ProfileId
 import org.iloni.swell.routing.Connection
 import org.iloni.swell.ui.ActionRow
 import org.iloni.swell.ui.Destination
 import org.iloni.swell.ui.InfoRow
+import org.iloni.swell.ui.NameDialog
 import org.iloni.swell.ui.PageScaffold
 import org.iloni.swell.ui.RowGroup
 import org.iloni.swell.ui.ScrollingColumn
@@ -141,6 +143,7 @@ fun ProfilesScreen(
                 title = stringResource(R.string.new_profile),
                 confirm = stringResource(R.string.create),
                 initial = "",
+                maxLength = Profile.MAX_NAME_LENGTH,
                 taken = names,
                 onDismiss = { onDialog(ProfileDialog.None) },
                 onConfirm = {
@@ -156,6 +159,7 @@ fun ProfilesScreen(
                     title = stringResource(R.string.rename_title),
                     confirm = stringResource(R.string.rename),
                     initial = shown.name,
+                    maxLength = Profile.MAX_NAME_LENGTH,
                     taken = names - shown.name,
                     onDismiss = { onDialog(ProfileDialog.None) },
                     onConfirm = {

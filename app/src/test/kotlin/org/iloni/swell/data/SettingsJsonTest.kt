@@ -5,7 +5,9 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.jsonObject
 import org.iloni.swell.dsp.AutoEqSettings
+import org.iloni.swell.dsp.BandDynamicsSettings
 import org.iloni.swell.dsp.CurveReference
+import org.iloni.swell.dsp.DynamicsRange
 import org.iloni.swell.dsp.EqCurve
 import org.iloni.swell.dsp.EqPoint
 import org.iloni.swell.dsp.GraphicEqPreset
@@ -91,14 +93,60 @@ class SettingsJsonTest {
         listOf("", "{}", "[]", text.replace("0.0]", "13.0]"), text.replace("\"flat\"", "\"loud\"")).forEach {
             assertThrows(it, IllegalArgumentException::class.java) { format.decodeSharedEq(it, 6) }
         }
-        listOf(5, 7).forEach {
+        listOf(5, 8).forEach {
             assertThrows(IllegalArgumentException::class.java) { format.decodeSharedEq(text, it) }
+        }
+    }
+
+    /** The settings of version 6, whose ranges had no number, name or switch. */
+    private fun version6(): String {
+        val now = format.encode(tuned)
+        return now.replace(Regex("\"number\":[0-9]+,\"name\":[^,]*,\"on\":(true|false),"), "").also {
+            assertTrue(it != now && "Kick" !in it)
+        }
+    }
+
+    @Test
+    fun `ranges from before their names are numbered in order, without a name and on`() {
+        assertEquals(tunedWithPlainRanges, format.decode(version6(), 6))
+        assertRefused(version6())
+        val now = Json.parseToJsonElement(version6()).jsonObject
+        listOf("null", "3", "{\"on\":true}", "{\"on\":true,\"ranges\":[3]}", "{\"on\":true,\"ranges\":{}}").forEach {
+            assertRefused(JsonObject(now + ("bandDynamics" to Json.parseToJsonElement(it))).toString(), version = 6)
+        }
+    }
+
+    /** Profiles on devices are in this format. If this fails, raise the version instead of changing the text. */
+    @Test
+    fun `version 7 writes the number, name and switch of a range`() {
+        val range = DynamicsRange(60f, 150f, number = 2, name = "Kick", isOn = false)
+        val settings = ProcessingSettings(bandDynamics = BandDynamicsSettings(ranges = listOf(range)))
+        val written =
+            Json
+                .parseToJsonElement(format.encode(settings))
+                .jsonObject
+                .getValue("bandDynamics")
+                .toString()
+
+        assertEquals(
+            """{"on":true,"ranges":[{"number":2,"name":"Kick","on":false,"lowHz":60.0,"highHz":150.0,""" +
+                """"thresholdDb":-18.0,"ratio":4.0,"attackMs":10.0,"releaseMs":200.0,"kneeDb":6.0,"preGainDb":0.0,"postGainDb":0.0}]}""",
+            written,
+        )
+    }
+
+    @Test
+    fun `a range with a number that is taken or a name that is not valid is refused`() {
+        val text = format.encode(tuned)
+        listOf("\"number\":2", "\"number\":0").forEach { assertRefused(text.replace("\"number\":3", it)) }
+        listOf("", " ", " Kick", "a\\u0000", "\\ud800", "a".repeat(25)).forEach {
+            assertRefused(text.replace("Kick 🥁", it))
         }
     }
 
     /** The settings of version 4, whose AutoEq had no strength. */
     private fun version4(): String {
-        val now = format.encode(tuned)
+        val now = version6()
         return now.replace("\"strengthPercent\":65,", "").also { assertTrue(it != now) }
     }
 

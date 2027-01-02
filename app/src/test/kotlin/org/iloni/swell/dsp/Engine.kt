@@ -27,7 +27,9 @@ fun range(
     dynamics: RangeDynamics = DynamicsPreset.HARD_LIMITER.dynamics,
 ) = DynamicsRange(lowHz.toFloat(), highHz.toFloat(), dynamics)
 
-fun dynamicsOf(vararg ranges: DynamicsRange) = BandDynamicsSettings(ranges = ranges.toList())
+/** With numbers from 1, in the order of the ranges. */
+fun dynamicsOf(vararg ranges: DynamicsRange) =
+    BandDynamicsSettings(ranges = ranges.mapIndexed { index, range -> range.copy(number = index + 1) })
 
 /** As many points as an AutoEq curve has, at [gainDb]. */
 fun autoEqCurve(gainDb: (Int) -> Float = { 0f }) =
