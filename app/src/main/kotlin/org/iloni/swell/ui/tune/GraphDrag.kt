@@ -54,6 +54,10 @@ internal fun GraphLayout.handleAt(
                 }
             }
         }
+
+        GraphMode.Soundstage -> {
+            null
+        }
     }
 }
 

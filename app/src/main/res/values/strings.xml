@@ -474,6 +474,7 @@
 
     <string name="graph_equalizer">Equalizer</string>
     <string name="graph_dynamics">Dynamics</string>
+    <string name="graph_soundstage">Soundstage</string>
     <string name="graph_description">Frequency graph, 20 Hz to 20 kHz. EQ curve from %1$s to %2$s. All values are editable in the cards below.</string>
     <string name="graph_description_ranges">%1$s Band Dynamics ranges: %2$s.</string>
     <string name="graph_description_range">%1$s to %2$s, above %3$s</string>
@@ -487,6 +488,13 @@
     <string name="graph_band_value">%1$s: %2$s</string>
     <string name="graph_range_value">%1$s to %2$s</string>
     <string name="graph_full_width">Full-width graph</string>
+
+    <!-- In a corner of the picture, where there is little room. -->
+    <string name="soundstage_note">Preview, not a measurement</string>
+    <!-- How wide the sound is, and then "Centered" or how much each side is turned down by. -->
+    <string name="soundstage_description">Soundstage preview, not a measurement. %1$d%% width. Balance: %2$s.</string>
+    <string name="soundstage_help">Shows where sound seems to come from, with you at the dot: bass in the center, mids on both sides, and highs around them. It moves with the music and shifts with Balance.</string>
+    <string name="soundstage_help_mono">It can\'t measure how wide the music itself is, because Android gives apps only a mono copy of the sound.</string>
 
     <string name="spectrum_offer">Show live spectrum</string>
     <string name="spectrum_offer_title">Show live spectrum</string>

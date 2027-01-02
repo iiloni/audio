@@ -213,7 +213,7 @@ private fun SpanButton(
 
 /** Where the spectrum would be. A drag that begins on it is the graph's. */
 @Composable
-private fun SpectrumOffer(
+internal fun SpectrumOffer(
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) = AssistChip(

@@ -90,6 +90,9 @@ fun TuneScreen(
     val motion = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
     LaunchedEffect(line, motion) { line.follow(motion) }
 
+    // Here for the same reason.
+    val stage = remember { Soundstage() }
+
     TuneLayout(
         isGraphWide = isGraphWide,
         insets = insets,
@@ -101,6 +104,7 @@ fun TuneScreen(
                     state = shown,
                     actions = tracked,
                     line = line,
+                    stage = stage,
                     mode = mode,
                     onModeChange = { mode = it },
                     isSpectrumOn = isSpectrumOn,

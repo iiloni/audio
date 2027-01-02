@@ -76,6 +76,7 @@ One job each, all under `org.iloni.swell`.
 - A ripple jumps to the middle when its surface changes size. What is tapped and then grows or shrinks draws it on one that keeps its size, as `HeadingText` does.
 - The controls of a card are one `ControlColumns`, which chooses the number of columns. What needs the whole width has `Modifier.wholeLine()`. Controls are disabled while `fold.isBypassed`.
 - Nothing may move below a finger: what comes, goes or grows because of a value, such as a warning, goes through `steady()`. Every value is a `ValueSlider` or `ValueSliderRow`, with its buttons for steps.
+- A `RuntimeShader` only draws on a hardware canvas. In Robolectric that takes native graphics and `robolectric.pixelCopyRenderMode` set to `hardware`, as in `SoundstageViewTest`, which then draws it for real.
 - To keep something from touch and screen readers, a layout must not place it. A `Modifier.layout` that does not place leaves it where it was.
 - Rows of settings are a `RowGroup` (`ui/Rows.kt`). What the user changes is stored through `rememberStoring()`, which says so if storage refuses it.
 - Whatever Diagnostics tells about an app, a device or a profile goes through `Names`, or it ends up in the debug bundle.

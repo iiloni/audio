@@ -50,7 +50,7 @@ Swell is a native Android app, without root, that replaces Wavelet for its owner
 | Headroom | Automatic attenuation against clipping, with a safety margin of -1.0 dB by default and a manual override |
 | Channel balance | Attenuation only, 0 to -12 dB per channel, stored per profile |
 | Profiles and routing | Standalone profiles, bindings to connections, automatic switching, JSON export and import |
-| Visualizer | A smooth filled spectrum with peak hold, behind the graphs |
+| Visualizer | A smooth filled spectrum with peak hold, behind the graphs, and a preview of the soundstage in their place (3.7) |
 | Session detection | Works without ADB, and better with Shizuku or ADB |
 | Diagnostics | An event log, a debug bundle to copy, and banners for known conflicts |
 | Outside the app | A quick settings tile and a minimal notification |
@@ -193,6 +193,24 @@ of the other app letting go. If the other app takes over an effect of ours that 
 - `SCALING_MODE_AS_PLAYED` is the default, as it shows the real level. On session 0 that can be compared with the thresholds only at full volume or with absolute volume, and quiet
   sound is lost in its 8 bits. A setting switches to `SCALING_MODE_NORMALIZED`.
 
+### 3.7 The soundstage
+
+The third view of Tune's graph is a picture of where the sound seems to come from, seen from above with the listener near the bottom. Its look comes from the owner's own MVP.
+
+- **It is a preview and not a measurement,** and says so in its corner. Android gives apps only a mono copy of the sound, so how wide the music itself is cannot be seen. What is drawn is what the settings do to width and
+  balance, and the music only brings it to life. A help button beside the note says why.
+- **The music moves it in three ranges,** by the level of all sound in each: 20 to 160 Hz a core around the listener (`secondary`), 160 Hz to 2.5 kHz two lobes ahead (`primary`), and 2.5 to 16 kHz a rim around them (`tertiary`).
+  They come from the frames that the spectrum has (3.6), with its delay and without a capture of their own, and go by the sound before the equalizers where the spectrum does.
+- Each range goes from nothing to all over 32 to 34 dB, with levels of its own, as music has less power the higher it gets. The upper two begin one and a half bins of the capture later, about 70 Hz, or a kick would be seen in the mids too. Sound that is captured as quiet as the volume makes it is raised by up to 24 dB, by the loudest of the
+  last moments, so that the picture moves at any volume. More would show the rounding to 8 bits.
+- **Balance** turns both the picture and the loudness of its sides: a side that is turned down by 12 dB, the most there is, fades to 18%, and the picture turns to the other by up to 20 degrees, by the difference between the two. With both turned
+  down as much, both fade and it stays in the middle.
+- **Width** moves the lobes apart, from 16 to 79 degrees on either side, and strengthens the rim. It is 0 as long as no module makes the sound wider.
+- It is an AGSL `RuntimeShader` with lines over it, drawn without composing anything. It glides at the screen's own rate like the spectrum, and nothing is drawn once it has arrived or while it is scrolled out of sight.
+- **With Android's setting that removes animations, the music does not move it at all,** unlike the spectrum, which then shows each capture as it is: the spectrum is there to be read, and this movement is not. Width and balance follow
+  their sliders at once.
+- Without the microphone permission or without sound it still shows width and balance, faintly. With `Bypass / Off` it is centered and narrow.
+
 ## 4. Profiles and routing
 
 ### 4.1 Profiles
@@ -287,7 +305,7 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - While processing is off or has failed, it shows off. A tap then turns processing on, asks for the permission for notifications if that is missing, and leaves Bypass if there is a
     profile to resume.
   - With nothing to resume, a tap opens the profile window.
-- **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
+- **Tune's graph changes one thing at a time:** `Equalizer` or `Dynamics`. `Soundstage`, the third choice, puts a picture in its place that only shows (3.7). Everything in it can also be set in the cards, with a slider or as a number. On a compact window that is
   high enough it takes about a third of the height, up to 280 dp, and stays while the cards scroll or one of them is open. Nothing is written below the switch: a module that is off is turned on in its card.
 - **The cards are a list of single lines, and one at a time opens over the whole settings area.** A line has the module's name, what it is set to, its switch and any warning. None is open at first.
   - A tapped card grows from its line until it fills the area, and the others fade. The graph stays where it is, live, and its points can be dragged. The arrow in the card's heading, the back gesture and
@@ -301,6 +319,8 @@ Three destinations: **Tune**, **Profiles** and **Settings**.
   - `Bypass / Off` from the open card's power button leaves the card open for comparing, with its controls off and the graph flat. Once it is closed, Tune is as below for `Bypass / Off`.
   - The card stays open when the phone is folded or rotated, the layout, the profile or the output changes, and the process is ended. No announcement of an update comes up over it.
   - A screen reader's or keyboard's focus goes to the heading of the open card, and stays on it on the way back. What is hidden cannot be reached.
+- **The three names of that switch always have the same size,** from 14 down to 11 sp. Where they don't fit beside the buttons at the end of their row, those get a row of their own below. Where they don't fit there either, as with
+  large text, the switch has icons, and screen readers hear the names.
 - **The spectrum's delay is set in a small window,** which a button at the end of the `Equalizer` / `Dynamics` row opens while there is a spectrum. It names the output and lies over the cards, so that the graph stays in sight. With `Bypass / Off`
   a compact window has no such row, and none is added for it.
 - **The scale for gains only changes when the user changes it,** and never with the curve, so that changes, presets and profiles can be compared by eye. A tap on its numbers, at the right of the graph, goes from

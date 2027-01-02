@@ -16,6 +16,7 @@ sound to your taste, and can switch to other settings when you connect something
 - **Band Dynamics:** turns down only a part of the sound, such as the bass, when it gets too loud.
 - **Limiter:** does the same for the whole sound.
 - **Headroom and balance:** lowers the level so that boosts don't distort, and turns down the left or right side.
+- **Soundstage preview:** a picture that moves with the music and shows what Balance does to it.
 - **Live spectrum:** shows the sound behind the curve while you tune. If it runs ahead of what you hear over Bluetooth, you can delay it for
   each output.
 

@@ -42,8 +42,8 @@ data class GraphScale(
     }
 }
 
-/** What a finger in the graph changes. */
-enum class GraphMode { Equalizer, Dynamics }
+/** What is in the graph's place: the graph, with what a finger changes in it, or the [SoundstageView], which only shows. */
+enum class GraphMode { Equalizer, Dynamics, Soundstage }
 
 /** Something in the graph that a finger can hold. */
 sealed interface GraphHandle {
